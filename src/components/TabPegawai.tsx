@@ -1,0 +1,133 @@
+import React, { useState, useEffect } from "react";
+import { Employee } from "@/types";
+import { EmployeeDB } from "@/lib/database";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
+import { generateId } from "@/lib/utils";
+import { Trash2, UserPlus, Users2 } from "lucide-react";
+
+export function TabPegawai() {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", jabatan: "" });
+
+  useEffect(() => {
+    setEmployees(EmployeeDB.get());
+  }, []);
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.nama || !form.nip) return alert("Nama dan NIP wajib diisi");
+    
+    const newEmp: Employee = { id: generateId(), ...form };
+    EmployeeDB.add(newEmp);
+    setEmployees(EmployeeDB.get());
+    setForm({ nama: "", nip: "", pangkat: "", jabatan: "" });
+  };
+
+  const handleDelete = (id: string, nama: string) => {
+    if (confirm(`Hapus data pegawai "${nama}"?`)) {
+      EmployeeDB.delete(id);
+      setEmployees(EmployeeDB.get());
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="lg:col-span-4">
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-blue-600" />
+              Pendaftaran Pegawai
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleAdd} className="space-y-5">
+              <div className="space-y-2">
+                <Label className="text-slate-600">Nama Lengkap & Gelar</Label>
+                <Input className="h-10 border-slate-300" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-slate-600">NIP / NIK</Label>
+                <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={(e) => setForm({...form, nip: e.target.value})} placeholder="19800101 200501 1 001" required />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-slate-600">Pangkat / Golongan</Label>
+                <Input className="h-10 border-slate-300" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I (III/d)" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-slate-600">Jabatan Internal</Label>
+                <Input className="h-10 border-slate-300" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
+              </div>
+              <div className="pt-2">
+                <Button type="submit" className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                  Simpan Pegawai Baru
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+      
+      <div className="lg:col-span-8">
+        <Card className="border-slate-200 shadow-sm h-full max-h-[700px] flex flex-col">
+          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Users2 className="w-5 h-5 text-slate-600" />
+              Direktori Pegawai
+            </CardTitle>
+            <div className="text-xs font-semibold px-2.5 py-1 bg-slate-200 text-slate-700 rounded-full">
+              {employees.length} Terdaftar
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 flex-1 overflow-auto">
+            {employees.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-center px-4">
+                <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
+                  <Users2 className="w-8 h-8 text-slate-400" />
+                </div>
+                <h3 className="text-base font-semibold text-slate-900">Belum ada data</h3>
+                <p className="text-sm text-slate-500 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri untuk menggunakan sistem ini.</p>
+              </div>
+            ) : (
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-slate-500 sticky top-0 uppercase bg-white border-b border-slate-200 shadow-sm z-10">
+                  <tr>
+                    <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
+                    <th className="px-6 py-4 font-semibold">Struktur Organisasi</th>
+                    <th className="px-6 py-4 font-semibold text-right">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {employees.map((emp) => (
+                    <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="px-6 py-4 align-top">
+                        <div className="font-semibold text-slate-900 text-[15px]">{emp.nama}</div>
+                        <div className="text-slate-500 font-mono text-xs mt-1 bg-slate-100 inline-block px-1.5 py-0.5 rounded border border-slate-200">
+                          {emp.nip}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 align-top">
+                        <div className="text-slate-900 font-medium">{emp.jabatan || "-"}</div>
+                        <div className="text-slate-500 text-xs mt-0.5">{emp.pangkat || "-"}</div>
+                      </td>
+                      <td className="px-6 py-4 text-right align-top">
+                        <Button 
+                          variant="ghost" 
+                          className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                          onClick={() => handleDelete(emp.id, emp.nama)}
+                          title="Hapus"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

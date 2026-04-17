@@ -1,0 +1,90 @@
+import PizZip from "pizzip";
+import Docxtemplater from "docxtemplater";
+import { saveAs } from "file-saver";
+import { formatTanggal, calculateDuration } from "./utils";
+import { Employee, SuratData } from "@/types";
+import { terbilang } from "./terbilang";
+
+interface DocxPayload {
+  nosurat: string;
+  maksud: string;
+  tujuan: string;
+  tgl_berangkat: string;
+  tgl_kembali: string;
+  tgl_surat: string;
+  durasi_angka: string;
+  durasi_terbilang: string;
+  namaketua: string;
+  nipketua: string;
+  pangkatketua: string;
+  jabatanketua: string;
+  pejabat_nama: string;
+  pejabat_nip: string;
+  pejabat_jabatan: string;
+  pengikut: Array<{
+    no: number;
+    nama: string;
+    nip: string;
+    pangkat: string;
+    jabatan: string;
+  }>;
+}
+
+export const generateWord = async (
+  templateBuffer: ArrayBuffer,
+  surat: SuratData,
+  pegawaiArr: Employee[]
+) => {
+  if (!pegawaiArr || pegawaiArr.length === 0) {
+    throw new Error("Minimal harus ada 1 pegawai (Ketua).");
+  }
+
+  const ketua = pegawaiArr[0];
+  const pengikutRaw = pegawaiArr.slice(1);
+  const pengikut = pengikutRaw.map((p, idx) => ({
+    no: idx + 1,
+    nama: p.nama,
+    nip: p.nip,
+    pangkat: p.pangkat,
+    jabatan: p.jabatan,
+  }));
+
+  const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
+  const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
+
+  const data: DocxPayload = {
+    nosurat: surat.noSurat || "........",
+    maksud: surat.maksudPerjalanan || "........",
+    tujuan: surat.tempatTujuan || "........",
+    tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
+    tgl_kembali: formatTanggal(surat.tglKembali) || "........",
+    tgl_surat: formatTanggal(surat.tglSurat) || "........",
+    durasi_angka: durasiAngka.toString(),
+    durasi_terbilang: durasiTerbilangStr,
+    namaketua: ketua.nama,
+    nipketua: ketua.nip,
+    pangkatketua: ketua.pangkat,
+    jabatanketua: ketua.jabatan,
+    pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
+    pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
+    pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
+    pengikut: pengikut,
+  };
+
+  const zip = new PizZip(templateBuffer);
+  const doc = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    // By default docxtemplater uses { } delimiters.
+    delimiters: { start: "{", end: "}" }
+  });
+
+  doc.render(data);
+
+  const out = doc.getZip().generate({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  });
+  
+  saveAs(out, `Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.docx`);
+};

@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Administrasi Perjalanan Dinas",
+  "description": "Sistem Otomasi Administrasi Perjalanan Dinas Terpadu. Menghasilkan Surat Tugas (Word) dan Rincian Biaya (Excel) terotomatisasi secara client-side.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

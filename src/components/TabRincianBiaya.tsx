@@ -1,0 +1,347 @@
+import React, { useState } from "react";
+import { Employee, SuratData, BiayaPegawaiMap, BiayaItem } from "@/types";
+import { generateExcel, fileToBase64 } from "@/lib/excel-generator";
+import { generateId } from "@/lib/utils";
+import { terbilang } from "@/lib/terbilang";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
+import { Download, Plus, Trash2, Calculator, FileText, Image as ImageIcon } from "lucide-react";
+
+interface Props {
+  suratData: SuratData;
+  selectedEmployees: Employee[];
+  biayaMap: BiayaPegawaiMap;
+  setBiayaMap: (b: BiayaPegawaiMap) => void;
+  logoUrl: string;
+  setLogoUrl: (l: string) => void;
+}
+
+export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl }: Props) {
+  const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
+  
+  // Custom smart calculator state tied to a row
+  const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
+  const [calcInput, setCalcInput] = useState("");
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const base64 = await fileToBase64(e.target.files[0]);
+      setLogoUrl(base64);
+    }
+  };
+
+  const addBiaya = (empId: string) => {
+    const map = { ...biayaMap };
+    if (!map[empId]) map[empId] = [];
+    map[empId].push({
+      id: generateId(),
+      keterangan: "Uang Harian",
+      detail: "",
+      jumlah: 0
+    });
+    setBiayaMap(map);
+  };
+
+  const updateBiaya = (empId: string, itemId: string, field: keyof BiayaItem, value: any) => {
+    const map = { ...biayaMap };
+    const idx = map[empId].findIndex(i => i.id === itemId);
+    if (idx > -1) {
+      map[empId][idx] = { ...map[empId][idx], [field]: value };
+      setBiayaMap(map);
+    }
+  };
+
+  const removeBiaya = (empId: string, itemId: string) => {
+    const map = { ...biayaMap };
+    map[empId] = map[empId].filter(i => i.id !== itemId);
+    setBiayaMap(map);
+  };
+
+  const handleDownloadExcel = async () => {
+    if (selectedEmployees.length === 0) return alert("Belum ada pegawai ditugaskan.");
+    try {
+      await generateExcel(suratData, selectedEmployees, biayaMap, logoUrl);
+    } catch(err: any) {
+      console.error("EXCEL GENERATION ERROR:", err);
+      alert("Gagal membuat Excel: " + err.message);
+    }
+  };
+
+  if (selectedEmployees.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center bg-slate-50 border border-slate-200 rounded-xl">
+        <Calculator className="w-12 h-12 text-slate-300 mb-4" />
+        <h3 className="text-lg font-medium text-slate-900">Belum ada pegawai</h3>
+        <p className="text-slate-500 mt-2">Silakan pilih pegawai yang ditugaskan di tab "Surat Tugas" terlebih dahulu.</p>
+      </div>
+    );
+  }
+
+  // Ensure active emp id exists in selected
+  const activeEmp = selectedEmployees.find(e => e.id === activeEmpId) || selectedEmployees[0];
+  const currentBiaya = biayaMap[activeEmp.id] || [];
+  const totalBiaya = currentBiaya.reduce((acc, crr) => acc + (crr.jumlah || 0), 0);
+
+  const grandTotalSemuaPegawai = selectedEmployees.reduce((sum, emp) => {
+    const arr = biayaMap[emp.id] || [];
+    return sum + arr.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
+  }, 0);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 relative">
+      <div className="lg:col-span-1 space-y-4">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Pegawai Tersinkron</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {selectedEmployees.map((emp, i) => (
+              <button
+                key={emp.id}
+                onClick={() => setActiveEmpId(emp.id)}
+                className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border ${
+                  activeEmpId === emp.id || (activeEmpId===null && i===0) 
+                  ? "bg-slate-900 border-slate-900 text-white" 
+                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }`}
+              >
+                <div className="font-medium truncate">{emp.nama}</div>
+                <div className={activeEmpId === emp.id ? "text-slate-300 text-xs" : "text-slate-500 text-xs"}>
+                  Tab {i + 1}
+                </div>
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Kop / Logo Bukti</CardTitle>
+          </CardHeader>
+          <CardContent>
+             <input type="file" accept="image/png, image/jpeg" onChange={handleLogoUpload} id="logo-upload" className="opacity-0 w-0 h-0 absolute" />
+             <label htmlFor="logo-upload" className="cursor-pointer border-2 border-dashed border-green-200 bg-green-50 rounded-md p-4 flex flex-col items-center justify-center text-green-700 hover:bg-green-100 transition-colors">
+               {logoUrl ? (
+                 <img src={logoUrl} alt="Logo" className="h-16 object-contain mb-2 drop-shadow-sm" />
+               ) : (
+                 <ImageIcon className="w-8 h-8 mb-2 text-slate-300" />
+               )}
+               <span className="text-xs font-bold text-center">✅ Logo Jember Tertanam</span>
+               <span className="text-[10px] text-center mt-1 text-green-600 font-medium">Otomatis dilampirkan pada Excel. Klik untuk ganti (opsional).</span>
+             </label>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-3 mt-4">
+          <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm">
+            <Download className="w-4 h-4 mr-2" />
+            Unduh Excel (Rincian, Kwitansi & Rekap)
+          </Button>
+        </div>
+      </div>
+
+      <div className="lg:col-span-3">
+        <Card className="min-h-[500px]">
+          <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
+            <div>
+              <CardTitle>Rincian Biaya: {activeEmp.nama}</CardTitle>
+              <p className="text-sm text-slate-500 mt-1">{activeEmp.jabatan} | Lampiran: {suratData.noSurat || "-"}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => addBiaya(activeEmp.id)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Tambah Biaya Baru
+              </Button>
+            </div>
+          </CardHeader>
+
+          {/* Calculator Floating Widget */}
+          {activeCalc && (
+             <div className="bg-[#202020] absolute top-1/4 right-8 rounded-xl shadow-2xl border border-[#333] z-50 w-[320px] overflow-hidden flex flex-col select-none font-sans">
+               <div className="flex justify-between items-center p-3 text-xs font-medium text-slate-300 bg-[#202020]">
+                 <div className="flex items-center gap-2 text-blue-400">
+                   <Calculator className="w-4 h-4" />
+                   Alat Hitung
+                 </div>
+                 <button onClick={() => setActiveCalc(null)} className="text-slate-400 hover:text-white hover:bg-red-500 rounded px-2 py-1 transition-colors">✕ Tutup</button>
+               </div>
+               
+               <div className="px-1 pb-1 pt-2">
+                 <div className="text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] overflow-hidden whitespace-nowrap overflow-ellipsis tracking-wide">
+                   {calcInput ? calcInput.replace(/\*/g, '×').replace(/\//g, '÷') : "0"}
+                 </div>
+                 
+                 <div className="grid grid-cols-4 gap-[2px] bg-black/50 p-1">
+                    {[
+                      { l: 'CE', a: 'CE' }, { l: 'C', a: 'C' }, { l: '⌫', a: 'BACK' }, { l: '÷', a: '/' },
+                      { l: '7', a: '7' }, { l: '8', a: '8' }, { l: '9', a: '9' }, { l: '×', a: '*' },
+                      { l: '4', a: '4' }, { l: '5', a: '5' }, { l: '6', a: '6' }, { l: '−', a: '-' },
+                      { l: '1', a: '1' }, { l: '2', a: '2' }, { l: '3', a: '3' }, { l: '+', a: '+' },
+                      { l: '±', a: '+/-' }, { l: '0', a: '0' }, { l: ',', a: '.' }, { l: '=', a: '=' }
+                    ].map((btn, i) => (
+                      <button 
+                        key={i}
+                        onClick={() => {
+                          if (btn.a === 'C' || btn.a === 'CE') setCalcInput("");
+                          else if (btn.a === 'BACK') setCalcInput(prev => prev.slice(0, -1));
+                          else if (btn.a === '+/-') {
+                            if (!calcInput || calcInput === "0" || calcInput === "Error") return;
+                            if (calcInput.startsWith('-')) setCalcInput(calcInput.slice(1));
+                            else setCalcInput('-' + calcInput);
+                          }
+                          else if (btn.a === '=') {
+                            try {
+                              const evalStr = calcInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
+                              const result = new Function('return ' + (evalStr || '0'))();
+                              if (!isFinite(result)) setCalcInput("Error");
+                              else {
+                                setCalcInput(result.toString());
+                                updateBiaya(activeCalc.empId, activeCalc.itemId, 'jumlah', result);
+                              }
+                            } catch (e) {
+                              setCalcInput("Error");
+                            }
+                          }
+                          else if (btn.a) {
+                            if (calcInput === "Error") setCalcInput(btn.a);
+                            else setCalcInput(prev => prev + btn.a);
+                          }
+                        }}
+                        className={`h-14 font-medium text-lg transition-colors flex items-center justify-center ${
+                          btn.a === '=' ? "bg-blue-500 text-white hover:bg-blue-400" :
+                          ['/','*','-','+','C','CE','BACK'].includes(btn.a) ? "bg-[#333333] text-white hover:bg-[#3b3b3b]" :
+                          "bg-[#2a2a2a] text-white hover:bg-[#323232]"
+                        }`}
+                      >
+                        {btn.l}
+                      </button>
+                    ))}
+                 </div>
+                 <div className="p-2 text-center text-[11px] text-slate-400 mt-1">
+                   Tekan <strong className="text-blue-400">(=)</strong> untuk menyimpan hasil hitungan ke kolom biaya.
+                 </div>
+               </div>
+             </div>
+          )}
+
+          <CardContent className="pt-6">
+            {currentBiaya.length === 0 ? (
+              <div className="text-center py-10 text-slate-500 bg-slate-50 border border-slate-200 rounded-lg border-dashed">
+                Belum ada rincian biaya. Klik <strong>"Tambah Biaya Baru"</strong> untuk mulai.
+              </div>
+            ) : (
+              <div className="overflow-x-auto space-y-4">
+                <table className="w-full text-sm">
+                  <thead className="text-slate-500 font-medium border-b border-t uppercase text-[11px] tracking-wider bg-slate-50">
+                    <tr>
+                      <th className="py-3 px-3 text-left w-1/4">Kategori Biaya</th>
+                      <th className="py-3 px-2 text-left">Detail Perjalanan / Keterangan Tambahan</th>
+                      <th className="py-3 px-2 text-right w-[200px]">Jumlah Biaya (Rp)</th>
+                      <th className="py-3 px-2 text-center w-12">Hapus</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {currentBiaya.map((item) => (
+                      <tr key={item.id} className="group hover:bg-slate-50/50 transition-colors">
+                        <td className="py-2 px-1">
+                          <select 
+                            className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
+                            value={item.keterangan || "Lainnya"} 
+                            onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
+                          >
+                            <option value="Uang Harian">Uang Harian</option>
+                            <option value="Tiket Kereta">Tiket Kereta (KAI)</option>
+                            <option value="Tiket Pesawat">Tiket Pesawat</option>
+                            <option value="Penginapan">Penginapan</option>
+                            <option value="Gojek">Gojek</option>
+                            <option value="Grab">Grab</option>
+                            <option value="Lainnya">Lainnya...</option>
+                          </select>
+                        </td>
+                        <td className="py-2 px-1">
+                          <Input 
+                            className="h-10 text-[13px] bg-white"
+                            placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
+                            value={item.detail || ""} 
+                            onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
+                          />
+                        </td>
+                        <td className="py-2 px-1">
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <Input 
+                              type="text" 
+                              className="text-right font-mono font-bold text-[15px] bg-white h-10 w-full" 
+                              value={item.jumlah === 0 ? "" : item.jumlah.toLocaleString("id-ID")} 
+                              onChange={e => {
+                                const val = e.target.value.replace(/\D/g, "");
+                                updateBiaya(activeEmp.id, item.id, 'jumlah', val ? Number(val) : 0);
+                              }} 
+                            />
+                            <Button 
+                              title="Buka Kalkulator"
+                              variant="outline" 
+                              className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 border-blue-300 text-blue-600" : "bg-white text-slate-500 hover:text-blue-600 hover:bg-slate-50"}`} 
+                              onClick={() => {
+                                setActiveCalc({ empId: activeEmp.id, itemId: item.id });
+                                setCalcInput(item.jumlah ? item.jumlah.toString() : "");
+                              }}
+                            >
+                              <Calculator className="w-[18px] h-[18px]" />
+                            </Button>
+                          </div>
+                        </td>
+                        <td className="py-2 px-1 text-center align-middle">
+                          <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-slate-200 bg-slate-50">
+                      <td colSpan={2} className="py-4 text-right font-bold text-slate-700 pr-5 uppercase text-xs tracking-wider">Total Biaya (Pegawai Ini):</td>
+                      <td className="py-4 px-2 text-right font-bold font-mono text-[18px] text-blue-700 pr-14">
+                        Rp {totalBiaya.toLocaleString("id-ID")}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+            
+            {/* Show Grand Total & Terbilang */}
+            {grandTotalSemuaPegawai > 0 && (
+              <div className="mt-6 space-y-3">
+                {/* Grand Total All */}
+                <div className="p-4 bg-green-50 justify-between items-center flex border border-green-200 rounded-lg shadow-sm">
+                  <div>
+                    <div className="text-[12px] uppercase text-green-700 font-bold tracking-wider">
+                      💵 Total Dana Keseluruhan (Semua Pegawai)
+                    </div>
+                    <div className="text-xs text-green-600 mt-0.5 font-medium">Akumulasi total rincian biaya dari seluruh pegawai</div>
+                  </div>
+                  <div className="text-2xl font-bold font-mono text-green-700">
+                    Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
+                  </div>
+                </div>
+
+                {/* Terbilang Individual */}
+                {totalBiaya > 0 && (
+                  <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg">
+                    <div className="text-[11px] uppercase text-blue-500 font-bold mb-1 tracking-wider flex items-center gap-1.5">
+                      ✨ Terbilang Otomatis (Pegawai Ini)
+                    </div>
+                    <div className="font-medium text-slate-800 italic text-[15px] leading-relaxed">
+                      "{terbilang(totalBiaya)} Rupiah"
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

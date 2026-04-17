@@ -1,0 +1,1 @@
+export const JEMBER_LOGO_BASE64 = 'data:image/png;base64,UGxlYXNlIHNldCBhIHVzZXItYWdlbnQgYW5kIHJlc3BlY3Qgb3VyIHJvYm90IHBvbGljeSBodHRwczovL3cud2lraS80d0pTLiBTZWUgYWxzbyBodHRwczovL3BoYWJyaWNhdG9yLndpa2ltZWRpYS5vcmcvVDQwMDExOS4K';

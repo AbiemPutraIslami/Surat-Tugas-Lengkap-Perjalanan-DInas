@@ -4,6 +4,7 @@ import { EmployeeDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
 import { FileText, Download, CheckCircle, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 interface Props {
   suratData: SuratData;
@@ -35,14 +36,33 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   };
 
   const handleGenerate = async () => {
-    if (!templateFile) return alert("Silakan unggah template Word terlebih dahulu.");
-    if (selectedEmployees.length === 0) return alert("Pilih minimal 1 pegawai yang ditugaskan.");
+    if (!templateFile) {
+      toast.error("Template Word belum diunggah", {
+        description: "Silakan unggah template Word (.docx) terlebih dahulu."
+      });
+      return;
+    }
+    if (selectedEmployees.length === 0) {
+      toast.error("Pegawai belum dipilih", {
+        description: "Pilih minimal 1 pegawai yang ditugaskan di daftar pegawai."
+      });
+      return;
+    }
+
+    const toastId = toast.loading("Sedang memproses dokumen...");
 
     try {
       const buffer = await templateFile.arrayBuffer();
       await generateWord(buffer, suratData, selectedEmployees);
+      toast.success("Dokumen berhasil dibuat", {
+        id: toastId,
+        description: "Surat tugas telah diunduh otomatis."
+      });
     } catch (err: any) {
-      alert("Gagal membuat dokumen: " + err.message);
+      toast.error("Gagal membuat dokumen", {
+        id: toastId,
+        description: err.message
+      });
     }
   };
 
@@ -87,20 +107,24 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
             
             <div className="border-t pt-4 space-y-4">
-              <Label className="text-base">Pejabat Penandatangan</Label>
-              <div className="space-y-1">
-                <Label>Nama</Label>
-                <Input value={suratData.pejabatPenandatangan.nama} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, nama: e.target.value}})} placeholder="Nama Kepala Dinas" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <Label>NIP</Label>
-                  <Input value={suratData.pejabatPenandatangan.nip} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, nip: e.target.value}})} placeholder="NIP Pejabat" />
+              <Label className="text-base text-slate-800">Pejabat & Bendahara (Tetap)</Label>
+              <div className="bg-slate-50 p-4 rounded-md border border-slate-200 text-sm space-y-3">
+                <div>
+                  <div className="font-semibold text-slate-700">Pengguna Anggaran / Pejabat Penandatangan</div>
+                  <div className="text-slate-600">Regar Jeane Dealen Nangka, S.STP., M.Si.</div>
+                  <div className="text-slate-500 text-xs">NIP. 19830111 200112 1 002</div>
                 </div>
-                <div className="space-y-1">
-                  <Label>Jabatan</Label>
-                  <Input value={suratData.pejabatPenandatangan.jabatan} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, jabatan: e.target.value}})} placeholder="Kepala Dinas..." />
+                <div>
+                  <div className="font-semibold text-slate-700">Pejabat Pelaksana Teknis Kegiatan</div>
+                  <div className="text-slate-600">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
+                  <div className="text-slate-500 text-xs">NIP. 19780518 200212 2 004</div>
                 </div>
+                <div>
+                  <div className="font-semibold text-slate-700">Bendahara Pengeluaran</div>
+                  <div className="text-slate-600">Prasetyo Aji Siswoyo, S.Kom.</div>
+                  <div className="text-slate-500 text-xs">NIP. 19840421 201903 1 005</div>
+                </div>
+                <div className="text-xs text-blue-600 mt-2 italic">* Data ini sudah di-lock agar tidak perlu diisi berulang kali.</div>
               </div>
             </div>
           </CardContent>

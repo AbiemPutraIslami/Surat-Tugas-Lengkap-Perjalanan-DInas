@@ -5,6 +5,7 @@ import { generateId } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Image as ImageIcon } from "lucide-react";
+import { toast } from "sonner";
 
 interface Props {
   suratData: SuratData;
@@ -57,12 +58,27 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   };
 
   const handleDownloadExcel = async () => {
-    if (selectedEmployees.length === 0) return alert("Belum ada pegawai ditugaskan.");
+    if (selectedEmployees.length === 0) {
+      toast.error("Belum ada pegawai ditugaskan", {
+        description: "Silakan pilih pegawai di tab Surat Tugas."
+      });
+      return;
+    }
+
+    const toastId = toast.loading("Mempersiapkan file Excel...");
+
     try {
       await generateExcel(suratData, selectedEmployees, biayaMap, logoUrl);
+      toast.success("Excel Berhasil Diunduh", {
+        id: toastId,
+        description: "File rincian, kwitansi, dan rekap sudah siap."
+      });
     } catch(err: any) {
       console.error("EXCEL GENERATION ERROR:", err);
-      alert("Gagal membuat Excel: " + err.message);
+      toast.error("Gagal membuat Excel", {
+        id: toastId,
+        description: err.message
+      });
     }
   };
 

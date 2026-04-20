@@ -4,6 +4,7 @@ import { EmployeeDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
 import { generateId } from "@/lib/utils";
 import { Trash2, UserPlus, Users2 } from "lucide-react";
+import { toast } from "sonner";
 
 export function TabPegawai() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -15,19 +16,34 @@ export function TabPegawai() {
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.nama || !form.nip) return alert("Nama dan NIP wajib diisi");
+    if (!form.nama || !form.nip) {
+      toast.error("Gagal menambah pegawai", {
+        description: "Nama dan NIP wajib diisi."
+      });
+      return;
+    }
     
     const newEmp: Employee = { id: generateId(), ...form };
     EmployeeDB.add(newEmp);
     setEmployees(EmployeeDB.get());
     setForm({ nama: "", nip: "", pangkat: "", jabatan: "" });
+    toast.success("Pegawai berhasil ditambahkan", {
+      description: `${form.nama} telah tersimpan di database.`
+    });
   };
 
   const handleDelete = (id: string, nama: string) => {
-    if (confirm(`Hapus data pegawai "${nama}"?`)) {
-      EmployeeDB.delete(id);
-      setEmployees(EmployeeDB.get());
-    }
+    toast.warning(`Hapus data pegawai "${nama}"?`, {
+      description: "Tindakan ini tidak dapat dibatalkan.",
+      action: {
+        label: "Hapus",
+        onClick: () => {
+          EmployeeDB.delete(id);
+          setEmployees(EmployeeDB.get());
+          toast.success("Pegawai berhasil dihapus");
+        }
+      }
+    });
   };
 
   return (

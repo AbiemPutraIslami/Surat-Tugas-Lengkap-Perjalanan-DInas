@@ -35,56 +35,64 @@ export const generateWord = async (
   surat: SuratData,
   pegawaiArr: Employee[]
 ) => {
-  if (!pegawaiArr || pegawaiArr.length === 0) {
-    throw new Error("Minimal harus ada 1 pegawai (Ketua).");
+  if (!templateBuffer || templateBuffer.byteLength === 0) {
+    throw new Error("File template Word tidak valid atau kosong.");
   }
 
-  const ketua = pegawaiArr[0];
-  const pengikutRaw = pegawaiArr.slice(1);
-  const pengikut = pengikutRaw.map((p, idx) => ({
-    no: idx + 1,
-    nama: p.nama,
-    nip: p.nip,
-    pangkat: p.pangkat,
-    jabatan: p.jabatan,
-  }));
+  if (!pegawaiArr || pegawaiArr.length === 0) {
+    throw new Error("Daftar pegawai kosong. Silakan pilih minimal satu pegawai (Ketua) di Tab Surat Tugas.");
+  }
 
-  const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
-  const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
+  try {
+    const ketua = pegawaiArr[0];
+    const pengikutRaw = pegawaiArr.slice(1);
+    const pengikut = pengikutRaw.map((p, idx) => ({
+      no: idx + 1,
+      nama: p.nama,
+      nip: p.nip,
+      pangkat: p.pangkat,
+      jabatan: p.jabatan,
+    }));
 
-  const data: DocxPayload = {
-    nosurat: surat.noSurat || "........",
-    maksud: surat.maksudPerjalanan || "........",
-    tujuan: surat.tempatTujuan || "........",
-    tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
-    tgl_kembali: formatTanggal(surat.tglKembali) || "........",
-    tgl_surat: formatTanggal(surat.tglSurat) || "........",
-    durasi_angka: durasiAngka.toString(),
-    durasi_terbilang: durasiTerbilangStr,
-    namaketua: ketua.nama,
-    nipketua: ketua.nip,
-    pangkatketua: ketua.pangkat,
-    jabatanketua: ketua.jabatan,
-    pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
-    pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
-    pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
-    pengikut: pengikut,
-  };
+    const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
+    const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
 
-  const zip = new PizZip(templateBuffer);
-  const doc = new Docxtemplater(zip, {
-    paragraphLoop: true,
-    linebreaks: true,
-    // By default docxtemplater uses { } delimiters.
-    delimiters: { start: "{", end: "}" }
-  });
+    const data: DocxPayload = {
+      nosurat: surat.noSurat || "........",
+      maksud: surat.maksudPerjalanan || "........",
+      tujuan: surat.tempatTujuan || "........",
+      tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
+      tgl_kembali: formatTanggal(surat.tglKembali) || "........",
+      tgl_surat: formatTanggal(surat.tglSurat) || "........",
+      durasi_angka: durasiAngka.toString(),
+      durasi_terbilang: durasiTerbilangStr,
+      namaketua: ketua.nama,
+      nipketua: ketua.nip,
+      pangkatketua: ketua.pangkat,
+      jabatanketua: ketua.jabatan,
+      pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
+      pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
+      pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
+      pengikut: pengikut,
+    };
 
-  doc.render(data);
+    const zip = new PizZip(templateBuffer);
+    const doc = new Docxtemplater(zip, {
+      paragraphLoop: true,
+      linebreaks: true,
+      delimiters: { start: "{", end: "}" }
+    });
 
-  const out = doc.getZip().generate({
-    type: "blob",
-    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  });
-  
-  saveAs(out, `Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.docx`);
+    doc.render(data);
+
+    const out = doc.getZip().generate({
+      type: "blob",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    
+    saveAs(out, `Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.docx`);
+  } catch (error: any) {
+    console.error("GENERATE WORD INTERNAL ERROR:", error);
+    throw new Error(`Gagal memproses template Word: ${error.message}. Pastikan file template tidak korup.`);
+  }
 };

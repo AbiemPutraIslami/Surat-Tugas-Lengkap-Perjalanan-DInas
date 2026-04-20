@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Users, FileText, Banknote, Navigation } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
@@ -10,28 +10,83 @@ import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
+import { Toaster } from "sonner";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya">("pegawai");
+  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya">(() => {
+    return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
+  });
 
-  // Shared State
-  const [suratData, setSuratData] = useState<SuratData>({
-    noSurat: "",
-    tglSurat: new Date().toISOString().split("T")[0],
-    maksudPerjalanan: "",
-    tempatTujuan: "",
-    tglBerangkat: "",
-    tglKembali: "",
-    pejabatPenandatangan: { nama: "", nip: "", jabatan: "" },
-    bendahara: { nama: "", nip: "" }
+  // Shared State with localStorage Persistence
+  const [suratData, setSuratData] = useState<SuratData>(() => {
+    const saved = localStorage.getItem("sppd_suratData");
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return {
+      noSurat: "",
+      tglSurat: new Date().toISOString().split("T")[0],
+      maksudPerjalanan: "",
+      tempatTujuan: "",
+      tglBerangkat: "",
+      tglKembali: "",
+      pejabatPenandatangan: { 
+        nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.", 
+        nip: "19830111 200112 1 002", 
+        jabatan: "Pengguna Anggaran" 
+      },
+      bendahara: { 
+        nama: "Prasetyo Aji Siswoyo, S.Kom.", 
+        nip: "19840421 201903 1 005" 
+      }
+    };
   });
   
-  const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>([]);
-  const [biayaMap, setBiayaMap] = useState<BiayaPegawaiMap>({});
-  const [logoUrl, setLogoUrl] = useState<string>(JEMBER_LOGO_BASE64);
+  const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>(() => {
+    const saved = localStorage.getItem("sppd_selectedEmployees");
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return [];
+  });
+
+  const [biayaMap, setBiayaMap] = useState<BiayaPegawaiMap>(() => {
+    const saved = localStorage.getItem("sppd_biayaMap");
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return {};
+  });
+
+  const [logoUrl, setLogoUrl] = useState<string>(() => {
+    const saved = localStorage.getItem("sppd_logoUrl");
+    return saved || JEMBER_LOGO_BASE64;
+  });
+
+  // Save to persistence
+  useEffect(() => {
+    localStorage.setItem("sppd_activeTab", activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    localStorage.setItem("sppd_suratData", JSON.stringify(suratData));
+  }, [suratData]);
+
+  useEffect(() => {
+    localStorage.setItem("sppd_selectedEmployees", JSON.stringify(selectedEmployees));
+  }, [selectedEmployees]);
+
+  useEffect(() => {
+    localStorage.setItem("sppd_biayaMap", JSON.stringify(biayaMap));
+  }, [biayaMap]);
+
+  useEffect(() => {
+    localStorage.setItem("sppd_logoUrl", logoUrl);
+  }, [logoUrl]);
 
   return (
     <div className="min-h-screen bg-[#f5f7f9] font-sans text-slate-900 pb-20">
+      <Toaster position="top-right" richColors closeButton />
       {/* HEADER */}
       <header className="bg-slate-900 text-white shadow-lg shadow-slate-900/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

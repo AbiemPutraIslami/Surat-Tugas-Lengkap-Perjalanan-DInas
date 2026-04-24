@@ -17,7 +17,9 @@ interface DocxPayload {
   namaketua: string;
   nipketua: string;
   pangkatketua: string;
+  golonganketua: string;
   jabatanketua: string;
+  bidangketua: string;
   pejabat_nama: string;
   pejabat_nip: string;
   pejabat_jabatan: string;
@@ -26,7 +28,9 @@ interface DocxPayload {
     nama: string;
     nip: string;
     pangkat: string;
+    golongan: string;
     jabatan: string;
+    bidang: string;
   }>;
 }
 
@@ -50,8 +54,10 @@ export const generateWord = async (
       no: idx + 1,
       nama: p.nama,
       nip: p.nip,
-      pangkat: p.pangkat,
+      pangkat: p.pangkat + (p.golongan ? ` (${p.golongan})` : ''),
+      golongan: p.golongan || "",
       jabatan: p.jabatan,
+      bidang: p.bidang || "",
     }));
 
     const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
@@ -68,8 +74,10 @@ export const generateWord = async (
       durasi_terbilang: durasiTerbilangStr,
       namaketua: ketua.nama,
       nipketua: ketua.nip,
-      pangkatketua: ketua.pangkat,
+      pangkatketua: ketua.pangkat + (ketua.golongan ? ` (${ketua.golongan})` : ''),
+      golonganketua: ketua.golongan || "",
       jabatanketua: ketua.jabatan,
+      bidangketua: ketua.bidang || "",
       pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
       pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
       pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",

@@ -3,17 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useState, useEffect } from "react";
-import { Users, FileText, Banknote, Navigation } from "lucide-react";
+import { Users, FileText, Banknote, Navigation, History } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
 import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
+import { TabRiwayat } from "./components/TabRiwayat";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster } from "sonner";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya">(() => {
+  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat">(() => {
     return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
 
@@ -150,6 +151,20 @@ export default function App() {
               </div>
               3. Generator Biaya (Excel)
             </button>
+            <button
+              onClick={() => setActiveTab("riwayat")}
+              className={cn(
+                "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                activeTab === "riwayat"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+              )}
+            >
+              <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                <History className="w-4 h-4" />
+              </div>
+              Riwayat
+            </button>
           </nav>
         </div>
       </div>
@@ -175,6 +190,17 @@ export default function App() {
             setBiayaMap={setBiayaMap}
             logoUrl={logoUrl}
             setLogoUrl={setLogoUrl}
+          />
+        )}
+
+        {activeTab === "riwayat" && (
+          <TabRiwayat 
+            onLoadHistory={(surat, emps, biaya) => {
+              setSuratData(surat);
+              setSelectedEmployees(emps);
+              setBiayaMap(biaya);
+              setActiveTab("biaya");
+            }} 
           />
         )}
       </main>

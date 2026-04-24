@@ -500,7 +500,7 @@ export const generateExcel = async (
 
     wsRekap.getCell(`A${currentRRow}`).value = index + 1;
     wsRekap.getCell(`B${currentRRow}`).value = emp.nama;
-    wsRekap.getCell(`C${currentRRow}`).value = emp.pangkat ? emp.pangkat.split('/')[0].trim() : "";
+    wsRekap.getCell(`C${currentRRow}`).value = emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "");
     wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jakarta";
     wsRekap.getCell(`E${currentRRow}`).value = formatDateRange(surat.tglBerangkat, surat.tglKembali);
     wsRekap.getCell(`F${currentRRow}`).value = `800.1.11.1/${surat.noSurat || "100.14"}/35.09.323/2026`;

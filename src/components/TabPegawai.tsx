@@ -3,12 +3,27 @@ import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
 import { generateId } from "@/lib/utils";
-import { Trash2, UserPlus, Users2 } from "lucide-react";
+import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 
 export function TabPegawai() {
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", jabatan: "" });
+  const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  
+  // Filtering & Sorting State
+  const [searchName, setSearchName] = useState("");
+  const [filterBidang, setFilterBidang] = useState("");
+
+  const uniqueBidang = Array.from(new Set(employees.map(e => e.bidang).filter(Boolean))) as string[];
+
+  const filteredEmployees = employees
+    .filter(emp => {
+      const matchName = emp.nama.toLowerCase().includes(searchName.toLowerCase());
+      const matchBidang = filterBidang ? emp.bidang === filterBidang : true;
+      return matchName && matchBidang;
+    })
+    .sort((a, b) => a.nama.localeCompare(b.nama));
 
   useEffect(() => {
     setEmployees(EmployeeDB.get());
@@ -17,19 +32,45 @@ export function TabPegawai() {
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.nama || !form.nip) {
-      toast.error("Gagal menambah pegawai", {
+      toast.error(editingId ? "Gagal memperbarui pegawai" : "Gagal menambah pegawai", {
         description: "Nama dan NIP wajib diisi."
       });
       return;
     }
     
-    const newEmp: Employee = { id: generateId(), ...form };
-    EmployeeDB.add(newEmp);
+    if (editingId) {
+      EmployeeDB.update(editingId, form);
+      toast.success("Pegawai berhasil diperbarui", {
+        description: `Profil ${form.nama} telah diubah.`
+      });
+      setEditingId(null);
+    } else {
+      const newEmp: Employee = { id: generateId(), ...form };
+      EmployeeDB.add(newEmp);
+      toast.success("Pegawai berhasil ditambahkan", {
+        description: `${form.nama} telah tersimpan di database.`
+      });
+    }
+    
     setEmployees(EmployeeDB.get());
-    setForm({ nama: "", nip: "", pangkat: "", jabatan: "" });
-    toast.success("Pegawai berhasil ditambahkan", {
-      description: `${form.nama} telah tersimpan di database.`
+    setForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
+  };
+
+  const handleEditClick = (emp: Employee) => {
+    setEditingId(emp.id);
+    setForm({
+      nama: emp.nama,
+      nip: emp.nip,
+      pangkat: emp.pangkat,
+      golongan: emp.golongan || "",
+      jabatan: emp.jabatan,
+      bidang: emp.bidang || "",
     });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
   };
 
   const handleDelete = (id: string, nama: string) => {
@@ -50,11 +91,16 @@ export function TabPegawai() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <div className="lg:col-span-4">
         <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
             <CardTitle className="text-lg flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-blue-600" />
-              Pendaftaran Pegawai
+              {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
             </CardTitle>
+            {editingId && (
+              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} className="text-slate-500 hover:text-slate-700 h-8 px-2 -mr-2">
+                <X className="w-4 h-4 mr-1" /> Batal
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="pt-6">
             <form onSubmit={handleAdd} className="space-y-5">
@@ -67,16 +113,24 @@ export function TabPegawai() {
                 <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={(e) => setForm({...form, nip: e.target.value})} placeholder="19800101 200501 1 001" required />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Pangkat / Golongan</Label>
-                <Input className="h-10 border-slate-300" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I (III/d)" />
+                <Label className="text-slate-600">Pangkat</Label>
+                <Input className="h-10 border-slate-300" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Jabatan Internal</Label>
+                <Label className="text-slate-600">Golongan</Label>
+                <Input className="h-10 border-slate-300" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-slate-600">Jabatan Struktural</Label>
                 <Input className="h-10 border-slate-300" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-slate-600">Bidang</Label>
+                <Input className="h-10 border-slate-300" value={form.bidang} onChange={(e) => setForm({...form, bidang: e.target.value})} placeholder="Cth: Manajemen Informasi" />
               </div>
               <div className="pt-2">
                 <Button type="submit" className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
-                  Simpan Pegawai Baru
+                  {editingId ? "Simpan Perubahan" : "Simpan Pegawai Baru"}
                 </Button>
               </div>
             </form>
@@ -86,35 +140,62 @@ export function TabPegawai() {
       
       <div className="lg:col-span-8">
         <Card className="border-slate-200 shadow-sm h-full max-h-[700px] flex flex-col">
-          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Users2 className="w-5 h-5 text-slate-600" />
-              Direktori Pegawai
-            </CardTitle>
-            <div className="text-xs font-semibold px-2.5 py-1 bg-slate-200 text-slate-700 rounded-full">
-              {employees.length} Terdaftar
+          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Users2 className="w-5 h-5 text-slate-600" />
+                Direktori Pegawai
+                <div className="text-xs font-semibold px-2.5 py-1 bg-slate-200 text-slate-700 rounded-full ml-2 leading-none">
+                  {filteredEmployees.length} dari {employees.length}
+                </div>
+              </CardTitle>
+              <div className="flex items-center gap-3">
+                <div className="relative w-48 lg:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input 
+                    placeholder="Cari A-Z..." 
+                    className="pl-9 h-9 text-sm" 
+                    value={searchName} 
+                    onChange={e => setSearchName(e.target.value)} 
+                  />
+                </div>
+                {uniqueBidang.length > 0 && (
+                  <div className="relative w-40">
+                    <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <select 
+                      className="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none"
+                      value={filterBidang}
+                      onChange={e => setFilterBidang(e.target.value)}
+                    >
+                      <option value="">Semua Bidang</option>
+                      {uniqueBidang.map(b => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
             </div>
           </CardHeader>
           <CardContent className="p-0 flex-1 overflow-auto">
-            {employees.length === 0 ? (
+            {filteredEmployees.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
                 <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-                  <Users2 className="w-8 h-8 text-slate-400" />
+                  <Search className="w-8 h-8 text-slate-400" />
                 </div>
                 <h3 className="text-base font-semibold text-slate-900">Belum ada data</h3>
-                <p className="text-sm text-slate-500 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri untuk menggunakan sistem ini.</p>
+                <p className="text-sm text-slate-500 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri atau sesuaikan filter untuk menggunakan sistem ini.</p>
               </div>
             ) : (
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-slate-500 sticky top-0 uppercase bg-white border-b border-slate-200 shadow-sm z-10">
                   <tr>
                     <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
-                    <th className="px-6 py-4 font-semibold">Struktur Organisasi</th>
+                    <th className="px-6 py-4 font-semibold">Pangkat & Gol.</th>
+                    <th className="px-6 py-4 font-semibold">Jabatan & Bidang</th>
                     <th className="px-6 py-4 font-semibold text-right">Tindakan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {employees.map((emp) => (
+                  {filteredEmployees.map((emp) => (
                     <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors group">
                       <td className="px-6 py-4 align-top">
                         <div className="font-semibold text-slate-900 text-[15px]">{emp.nama}</div>
@@ -123,10 +204,24 @@ export function TabPegawai() {
                         </div>
                       </td>
                       <td className="px-6 py-4 align-top">
-                        <div className="text-slate-900 font-medium">{emp.jabatan || "-"}</div>
-                        <div className="text-slate-500 text-xs mt-0.5">{emp.pangkat || "-"}</div>
+                        <div className="text-slate-900 font-medium">{emp.pangkat || "-"}</div>
+                        <div className="text-slate-500 text-xs mt-0.5">{emp.golongan || "-"}</div>
                       </td>
-                      <td className="px-6 py-4 text-right align-top">
+                      <td className="px-6 py-4 align-top">
+                        <div className="text-slate-900 font-medium">{emp.jabatan || "-"}</div>
+                        <div className="inline-block mt-1 px-2 py-0.5 border border-blue-200 bg-blue-50 text-blue-700 text-[11px] rounded-md font-medium">
+                          {emp.bidang || "Belum ada bidang"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-right align-top whitespace-nowrap">
+                        <Button
+                          variant="ghost" 
+                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100 mr-1" 
+                          onClick={() => handleEditClick(emp)}
+                          title="Edit"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
                         <Button 
                           variant="ghost" 
                           className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 

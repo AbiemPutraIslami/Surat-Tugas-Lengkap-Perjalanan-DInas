@@ -16,10 +16,17 @@ interface Props {
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
   const [templateFile, setTemplateFile] = useState<File | null>(null);
+  const [searchPegawai, setSearchPegawai] = useState("");
 
   useEffect(() => {
     setDbEmployees(EmployeeDB.get());
   }, []);
+
+  const filteredDbEmployees = dbEmployees.filter(emp =>
+    emp.nama.toLowerCase().includes(searchPegawai.toLowerCase()) ||
+    (emp.jabatan && emp.jabatan.toLowerCase().includes(searchPegawai.toLowerCase())) ||
+    (emp.bidang && emp.bidang.toLowerCase().includes(searchPegawai.toLowerCase()))
+  );
 
   const handleCheckboxChange = (emp: Employee, checked: boolean) => {
     if (checked) {
@@ -134,27 +141,46 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>Pegawai Ditugaskan</CardTitle>
-            <p className="text-sm text-slate-500">Pilih 1 sebagai Ketua, dan sisanya otomatis menjadi Pengikut.</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <CardTitle>Pegawai Ditugaskan</CardTitle>
+                <p className="text-sm text-slate-500 mt-1">Pilih 1 sebagai Ketua, dan sisanya otomatis menjadi Pengikut.</p>
+              </div>
+              <div className="relative w-full md:w-64">
+                <Input 
+                  placeholder="Cari pegawai..." 
+                  className="pl-8 h-9 text-sm" 
+                  value={searchPegawai} 
+                  onChange={e => setSearchPegawai(e.target.value)} 
+                />
+                <svg className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="max-h-60 overflow-y-auto border rounded-md p-2 space-y-1">
-              {dbEmployees.length === 0 ? (
-                <div className="text-sm p-2 text-slate-500">Belum ada data pegawai. Tambahkan di tab Data Pegawai.</div>
-              ) : dbEmployees.map(emp => {
+            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
+              {filteredDbEmployees.length === 0 ? (
+                <div className="text-sm p-4 text-center text-slate-500">
+                  {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
+                </div>
+              ) : filteredDbEmployees.map(emp => {
                 const isSelected = selectedEmployees.some(e => e.id === emp.id);
                 // The first selected is "Ketua"
                 const isKetua = selectedEmployees.length > 0 && selectedEmployees[0].id === emp.id;
                 
                 return (
-                  <label key={emp.id} className="flex items-center space-x-3 p-2 hover:bg-slate-50 rounded cursor-pointer border-b last:border-0">
-                    <input type="checkbox" checked={isSelected} onChange={(e) => handleCheckboxChange(emp, e.target.checked)} className="w-4 h-4 accent-slate-900 border-slate-300 rounded" />
+                  <label key={emp.id} className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer border transition-colors ${isSelected ? 'bg-blue-50/50 border-blue-200' : 'hover:bg-slate-50 border-transparent border-b-slate-100 last:border-b-transparent'}`}>
+                    <input type="checkbox" checked={isSelected} onChange={(e) => handleCheckboxChange(emp, e.target.checked)} className="w-4 h-4 accent-blue-600 border-slate-300 rounded" />
                     <div className="flex-1">
-                      <div className="font-medium text-sm flex items-center gap-2">
+                      <div className="font-medium text-sm text-slate-800 flex items-center gap-2">
                         {emp.nama}
-                        {isKetua && <span className="bg-slate-900 text-white text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide">Ketua</span>}
+                        {isKetua && <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua Tim</span>}
                       </div>
-                      <div className="text-xs text-slate-500">{emp.jabatan}</div>
+                      <div className="text-[13px] text-slate-500 mt-0.5">
+                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""}
+                      </div>
                     </div>
                   </label>
                 )
@@ -162,8 +188,23 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
             
             {selectedEmployees.length > 0 && (
-              <div className="mt-4 p-3 bg-blue-50 text-blue-800 text-sm rounded-md border border-blue-100">
-                <strong>{selectedEmployees.length} Pegawai terpilih.</strong> Pegawai pertama ({selectedEmployees[0].nama}) otomatis ditetapkan sebagai ketua pelaksana.
+              <div className="mt-4 p-4 bg-slate-50 text-slate-700 text-sm rounded-lg border border-slate-200">
+                <div className="font-semibold mb-2 flex items-center gap-2 text-slate-900">
+                  <CheckCircle className="w-4 h-4 text-green-600" />
+                  Struktur Tim Pilihan ({selectedEmployees.length} Orang)
+                </div>
+                <div className="space-y-1.5 ml-6">
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 w-16">Ketua:</span>
+                    <span className="font-medium text-blue-700">{selectedEmployees[0].nama}</span>
+                  </div>
+                  {selectedEmployees.length > 1 && (
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 w-16">Pengikut:</span>
+                      <span className="text-slate-700">{selectedEmployees.slice(1).map(e => e.nama).join(', ')}</span>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </CardContent>

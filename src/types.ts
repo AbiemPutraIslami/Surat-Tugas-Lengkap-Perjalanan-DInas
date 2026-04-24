@@ -3,7 +3,9 @@ export interface Employee {
   nama: string;
   nip: string;
   pangkat: string;
+  golongan?: string;
   jabatan: string;
+  bidang?: string;
 }
 
 export interface SuratData {
@@ -29,6 +31,15 @@ export interface BiayaItem {
   keterangan: string;
   detail?: string;
   jumlah: number;
+}
+
+export interface HistoryItem {
+  id: string;
+  createdAt: string;
+  title: string;
+  suratData: SuratData;
+  selectedEmployees: Employee[];
+  biayaMap: BiayaPegawaiMap;
 }
 
 export interface BiayaPegawaiMap {

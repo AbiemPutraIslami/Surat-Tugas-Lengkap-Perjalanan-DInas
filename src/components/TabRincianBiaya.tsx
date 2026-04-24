@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { Employee, SuratData, BiayaPegawaiMap, BiayaItem } from "@/types";
-import { generateExcel, fileToBase64 } from "@/lib/excel-generator";
+import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
+import { generateExcel } from "@/lib/excel-generator";
 import { generateId } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Image as ImageIcon } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save } from "lucide-react";
 import { toast } from "sonner";
+import { LogoUpload } from "./LogoUpload";
+import { HistoryDB } from "@/lib/database";
 
 interface Props {
   suratData: SuratData;
@@ -22,13 +24,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
   const [calcInput, setCalcInput] = useState("");
-
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const base64 = await fileToBase64(e.target.files[0]);
-      setLogoUrl(base64);
-    }
-  };
 
   const addBiaya = (empId: string) => {
     const map = { ...biayaMap };
@@ -82,6 +77,26 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     }
   };
 
+  const handleSaveToHistory = () => {
+    if (selectedEmployees.length === 0) return;
+    
+    const title = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
+    
+    const historyItem: HistoryItem = {
+      id: generateId(),
+      createdAt: new Date().toISOString(),
+      title,
+      suratData,
+      selectedEmployees,
+      biayaMap,
+    };
+    
+    HistoryDB.add(historyItem);
+    toast.success("Draf berhasil disimpan ke Riwayat", {
+      description: "Anda dapat memuat kembali draf ini kapan saja."
+    });
+  };
+
   if (selectedEmployees.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center bg-slate-50 border border-slate-200 rounded-xl">
@@ -129,28 +144,16 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Kop / Logo Bukti</CardTitle>
-          </CardHeader>
-          <CardContent>
-             <input type="file" accept="image/png, image/jpeg" onChange={handleLogoUpload} id="logo-upload" className="opacity-0 w-0 h-0 absolute" />
-             <label htmlFor="logo-upload" className="cursor-pointer border-2 border-dashed border-green-200 bg-green-50 rounded-md p-4 flex flex-col items-center justify-center text-green-700 hover:bg-green-100 transition-colors">
-               {logoUrl ? (
-                 <img src={logoUrl} alt="Logo" className="h-16 object-contain mb-2 drop-shadow-sm" />
-               ) : (
-                 <ImageIcon className="w-8 h-8 mb-2 text-slate-300" />
-               )}
-               <span className="text-xs font-bold text-center">✅ Logo Jember Tertanam</span>
-               <span className="text-[10px] text-center mt-1 text-green-600 font-medium">Otomatis dilampirkan pada Excel. Klik untuk ganti (opsional).</span>
-             </label>
-          </CardContent>
-        </Card>
+        <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
           <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm">
             <Download className="w-4 h-4 mr-2" />
             Unduh Excel (Rincian, Kwitansi & Rekap)
+          </Button>
+          <Button onClick={handleSaveToHistory} variant="outline" className="w-full text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Save className="w-4 h-4 mr-2" />
+            Simpan Draf / Riwayat
           </Button>
         </div>
       </div>
@@ -160,7 +163,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
             <div>
               <CardTitle>Rincian Biaya: {activeEmp.nama}</CardTitle>
-              <p className="text-sm text-slate-500 mt-1">{activeEmp.jabatan} | Lampiran: {suratData.noSurat || "-"}</p>
+              <p className="text-sm text-slate-500 mt-1">{activeEmp.jabatan}{activeEmp.bidang ? ` (${activeEmp.bidang})` : ""} | Lampiran: {suratData.noSurat || "-"}</p>
             </div>
             <div className="flex gap-2">
               <Button size="sm" onClick={() => addBiaya(activeEmp.id)}>

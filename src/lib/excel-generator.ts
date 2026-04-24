@@ -24,10 +24,6 @@ export const generateExcel = async (
     throw new Error("Daftar pegawai kosong. Silakan pilih minimal satu pegawai di Tab Surat Tugas.");
   }
 
-  if (!surat.noSurat) {
-    throw new Error("Nomor surat belum diisi. Mohon lengkapi data surat tugas sebelum mengunduh Excel.");
-  }
-
   const wb = new ExcelJS.Workbook();
   wb.creator = "SPPD Automator";
   wb.created = new Date();
@@ -338,13 +334,10 @@ export const generateExcel = async (
       setKVal(`E${rSigX}`, "Prasetyo Aji Siswoyo, S.Kom.");
       setKVal(`F${rSigX}`, emp.nama);
       
-      ['C','D','E'].forEach(c => {
+      ['C','D','E','F'].forEach(c => {
         wsKwitansi.getCell(`${c}${rSigX}`).font = { name: 'Arial', size: 9, bold: true, underline: true };
-        setKAlign(`${c}${rSigX}`, 'center');
+        wsKwitansi.getCell(`${c}${rSigX}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
       });
-      // Do not wrap text for the name
-      wsKwitansi.getCell(`F${rSigX}`).font = { name: 'Arial', size: 9, bold: true, underline: true };
-      wsKwitansi.getCell(`F${rSigX}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
 
       setKVal(`C${rSigX+1}`, "Pembina Tk. I");
       setKVal(`D${rSigX+1}`, "Pembina");

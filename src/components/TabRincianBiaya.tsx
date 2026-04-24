@@ -152,19 +152,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             Unduh Excel (Rincian, Kwitansi & Rekap)
           </Button>
           <div className="flex gap-3">
-            <Button onClick={() => {
-              try {
-                import("@/lib/pdf-generator").then(({ generateBiayaPDF }) => {
-                  generateBiayaPDF(suratData, selectedEmployees, biayaMap);
-                  toast.success("PDF Rincian Biaya berhasil diunduh.");
-                });
-              } catch (e: any) {
-                toast.error("Gagal membuat PDF", { description: e.message });
-              }
-            }} className="flex-1 text-sm h-11 bg-red-600 hover:bg-red-700 text-white shadow-sm">
-              <Download className="w-4 h-4 mr-2" />
-              Unduh PDF (Rekap)
-            </Button>
             <Button onClick={handleSaveToHistory} variant="outline" className="flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
               <Save className="w-4 h-4 mr-2" />
               Simpan Riwayat

@@ -260,7 +260,7 @@ export const generateExcel = async (
         { key: "c", width: 33 },  // Sign 1
         { key: "d", width: 31 },  // Sign 2
         { key: "e", width: 31 },  // Sign 3
-        { key: "f", width: 33 },  // Sign 4
+        { key: "f", width: Math.max(33, emp.nama ? Math.floor(emp.nama.length * 1.2) : 33) },  // Sign 4
         { key: "g", width: 4 },   // inner right spacer
       ];
 
@@ -334,15 +334,18 @@ export const generateExcel = async (
       setKVal(`E${rSigX}`, "Prasetyo Aji Siswoyo, S.Kom.");
       setKVal(`F${rSigX}`, emp.nama);
       
-      ['C','D','E','F'].forEach(c => {
+      ['C','D','E'].forEach(c => {
         wsKwitansi.getCell(`${c}${rSigX}`).font = { name: 'Arial', size: 9, bold: true, underline: true };
         setKAlign(`${c}${rSigX}`, 'center');
       });
+      // Do not wrap text for the name
+      wsKwitansi.getCell(`F${rSigX}`).font = { name: 'Arial', size: 9, bold: true, underline: true };
+      wsKwitansi.getCell(`F${rSigX}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
 
       setKVal(`C${rSigX+1}`, "Pembina Tk. I");
       setKVal(`D${rSigX+1}`, "Pembina");
       setKVal(`E${rSigX+1}`, "Penata Muda Tk. I");
-      setKVal(`F${rSigX+1}`, emp.jabatan || "-");
+      setKVal(`F${rSigX+1}`, emp.pangkat || "-");
 
       setKVal(`C${rSigX+2}`, "NIP. 19830111 200112 1 002");
       setKVal(`D${rSigX+2}`, "NIP. 19780518 200212 2 004");
@@ -425,6 +428,10 @@ export const generateExcel = async (
     const dStart = new Date(start);
     const dEnd = end ? new Date(end) : dStart;
     const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    
+    if (dStart.getDate() === dEnd.getDate() && dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
+      return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
+    }
     
     if (dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
        return `${dStart.getDate()} - ${dEnd.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
@@ -517,10 +524,10 @@ export const generateExcel = async (
        cell.border = { top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'} };
        cell.alignment = { vertical: 'middle', wrapText: true };
     });
-    wsRekap.getCell(`A${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
-    wsRekap.getCell(`C${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
-    wsRekap.getCell(`D${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
-    wsRekap.getCell(`E${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle' };
+    wsRekap.getCell(`A${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    wsRekap.getCell(`C${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    wsRekap.getCell(`D${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    wsRekap.getCell(`E${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
     currentRRow++;
   });
@@ -529,7 +536,7 @@ export const generateExcel = async (
   wsRekap.mergeCells(`A${currentRRow}:G${currentRRow}`);
   wsRekap.getCell(`H${currentRRow}`).value = rekapGrandTotal;
   wsRekap.getCell(`H${currentRRow}`).numFmt = '"Rp " #,##0.00';
-  wsRekap.getCell(`H${currentRRow}`).font = { bold: true, name: 'Arial', size: 10 };
+  wsRekap.getCell(`H${currentRRow}`).font = { bold: true, name: 'Calibri', size: 12 };
 
   ['A','H','I'].forEach(col => { 
      // A represents merged A-G, so we apply border to A, H, I.

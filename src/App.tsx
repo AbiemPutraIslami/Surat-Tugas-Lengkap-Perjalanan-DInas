@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useState, useEffect } from "react";
-import { Users, FileText, Banknote, Navigation, History } from "lucide-react";
+import { Users, FileText, Banknote, Navigation, History, RefreshCw, PlusCircle } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
 import { TabSuratTugas } from "./components/TabSuratTugas";
@@ -11,7 +11,26 @@ import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
+import { Button } from "./components/ui";
+
+const emptySuratData: SuratData = {
+  noSurat: "",
+  tglSurat: new Date().toISOString().split("T")[0],
+  maksudPerjalanan: "",
+  tempatTujuan: "",
+  tglBerangkat: "",
+  tglKembali: "",
+  pejabatPenandatangan: { 
+    nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.", 
+    nip: "19830111 200112 1 002", 
+    jabatan: "Pengguna Anggaran" 
+  },
+  bendahara: { 
+    nama: "Prasetyo Aji Siswoyo, S.Kom.", 
+    nip: "19840421 201903 1 005" 
+  }
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat">(() => {
@@ -24,23 +43,7 @@ export default function App() {
     if (saved) {
       try { return JSON.parse(saved); } catch (e) {}
     }
-    return {
-      noSurat: "",
-      tglSurat: new Date().toISOString().split("T")[0],
-      maksudPerjalanan: "",
-      tempatTujuan: "",
-      tglBerangkat: "",
-      tglKembali: "",
-      pejabatPenandatangan: { 
-        nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.", 
-        nip: "19830111 200112 1 002", 
-        jabatan: "Pengguna Anggaran" 
-      },
-      bendahara: { 
-        nama: "Prasetyo Aji Siswoyo, S.Kom.", 
-        nip: "19840421 201903 1 005" 
-      }
-    };
+    return { ...emptySuratData };
   });
   
   const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>(() => {
@@ -63,6 +66,18 @@ export default function App() {
     const saved = localStorage.getItem("sppd_logoUrl");
     return saved || JEMBER_LOGO_BASE64;
   });
+
+  const handleReset = () => {
+    if (window.confirm("Apakah Anda yakin ingin menghapus data surat saat ini dan membuat baru?")) {
+      setSuratData({ ...emptySuratData });
+      setSelectedEmployees([]);
+      setBiayaMap({});
+      setActiveTab("surat");
+      toast.success("Form berhasil dibersihkan", {
+        description: "Silakan buat data Surat Tugas baru."
+      });
+    }
+  };
 
   // Save to persistence
   useEffect(() => {
@@ -108,63 +123,72 @@ export default function App() {
       {/* TABS NAVIGATION */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="-mb-px flex space-x-6" aria-label="Tabs">
-            <button
-              onClick={() => setActiveTab("pegawai")}
-              className={cn(
-                "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                activeTab === "pegawai"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-              )}
-            >
-              <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
-                <Users className="w-4 h-4" />
-              </div>
-              1. Database Pegawai
-            </button>
-            <button
-              onClick={() => setActiveTab("surat")}
-              className={cn(
-                "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                activeTab === "surat"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-              )}
-            >
-              <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100/50" : "bg-slate-100")}>
-                <FileText className="w-4 h-4" />
-              </div>
-              2. Generator Surat (Word)
-            </button>
-            <button
-              onClick={() => setActiveTab("biaya")}
-              className={cn(
-                "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                activeTab === "biaya"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-              )}
-            >
-              <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100/50" : "bg-slate-100")}>
-                <Banknote className="w-4 h-4" />
-              </div>
-              3. Generator Biaya (Excel)
-            </button>
-            <button
-              onClick={() => setActiveTab("riwayat")}
-              className={cn(
-                "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                activeTab === "riwayat"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-              )}
-            >
-              <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
-                <History className="w-4 h-4" />
-              </div>
-              Riwayat
-            </button>
+          <nav className="-mb-px flex justify-between items-center" aria-label="Tabs">
+            <div className="flex space-x-6">
+              <button
+                onClick={() => setActiveTab("pegawai")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "pegawai"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <Users className="w-4 h-4" />
+                </div>
+                1. Database Pegawai
+              </button>
+              <button
+                onClick={() => setActiveTab("surat")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "surat"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <FileText className="w-4 h-4" />
+                </div>
+                2. Generator Surat (Word)
+              </button>
+              <button
+                onClick={() => setActiveTab("biaya")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "biaya"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <Banknote className="w-4 h-4" />
+                </div>
+                3. Generator Biaya (Excel)
+              </button>
+              <button
+                onClick={() => setActiveTab("riwayat")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "riwayat"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <History className="w-4 h-4" />
+                </div>
+                Riwayat
+              </button>
+            </div>
+            
+            <div className="flex items-center">
+              <Button onClick={handleReset} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
+                <RefreshCw className="w-4 h-4"/>
+                Clear & Buat Baru
+              </Button>
+            </div>
           </nav>
         </div>
       </div>

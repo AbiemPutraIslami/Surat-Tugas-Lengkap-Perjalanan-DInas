@@ -63,7 +63,7 @@ export function TabRiwayat({ onLoadHistory }: Props) {
         <div className="relative w-full md:w-80">
           <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
-            placeholder="Cari berdasarkan judul, tujuan, atau maksud..."
+            placeholder="Cari berdasarkan judul, nama pegawai, tujuan..."
             className="pl-10 h-10"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

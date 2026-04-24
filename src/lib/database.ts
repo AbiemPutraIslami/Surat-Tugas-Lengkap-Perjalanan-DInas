@@ -50,3 +50,18 @@ export const HistoryDB = {
     HistoryDB.save(filtered);
   }
 };
+
+const TEMPLATE_KEY = "sppd_word_template";
+
+export const TemplateDB = {
+  get: (): { name: string; content: string } | null => {
+    const data = localStorage.getItem(TEMPLATE_KEY);
+    return data ? JSON.parse(data) : null;
+  },
+  save: (name: string, content: string) => {
+    localStorage.setItem(TEMPLATE_KEY, JSON.stringify({ name, content }));
+  },
+  clear: () => {
+    localStorage.removeItem(TEMPLATE_KEY);
+  }
+};

@@ -17,7 +17,10 @@ import { Button } from "./components/ui";
 const emptySuratData: SuratData = {
   noSurat: "",
   tglSurat: new Date().toISOString().split("T")[0],
+  asalSurat: "",
+  noSuratAsal: "",
   maksudPerjalanan: "",
+  tempat: "",
   tempatTujuan: "",
   tglBerangkat: "",
   tglKembali: "",

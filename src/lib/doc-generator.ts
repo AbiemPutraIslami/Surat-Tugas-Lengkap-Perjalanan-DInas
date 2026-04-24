@@ -7,7 +7,10 @@ import { terbilang } from "./terbilang";
 
 interface DocxPayload {
   nosurat: string;
+  asalsurat: string;
+  nosuratasal: string;
   maksud: string;
+  tempat: string;
   tujuan: string;
   tgl_berangkat: string;
   tgl_kembali: string;
@@ -65,7 +68,10 @@ export const generateWord = async (
 
     const data: DocxPayload = {
       nosurat: surat.noSurat || "........",
+      asalsurat: surat.asalSurat || "........",
+      nosuratasal: surat.noSuratAsal || "........",
       maksud: surat.maksudPerjalanan || "........",
+      tempat: surat.tempat || "........",
       tujuan: surat.tempatTujuan || "........",
       tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
       tgl_kembali: formatTanggal(surat.tglKembali) || "........",

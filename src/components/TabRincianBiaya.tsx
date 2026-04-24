@@ -151,10 +151,25 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             <Download className="w-4 h-4 mr-2" />
             Unduh Excel (Rincian, Kwitansi & Rekap)
           </Button>
-          <Button onClick={handleSaveToHistory} variant="outline" className="w-full text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
-            <Save className="w-4 h-4 mr-2" />
-            Simpan Draf / Riwayat
-          </Button>
+          <div className="flex gap-3">
+            <Button onClick={() => {
+              try {
+                import("@/lib/pdf-generator").then(({ generateBiayaPDF }) => {
+                  generateBiayaPDF(suratData, selectedEmployees, biayaMap);
+                  toast.success("PDF Rincian Biaya berhasil diunduh.");
+                });
+              } catch (e: any) {
+                toast.error("Gagal membuat PDF", { description: e.message });
+              }
+            }} className="flex-1 text-sm h-11 bg-red-600 hover:bg-red-700 text-white shadow-sm">
+              <Download className="w-4 h-4 mr-2" />
+              Unduh PDF (Rekap)
+            </Button>
+            <Button onClick={handleSaveToHistory} variant="outline" className="flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
+              <Save className="w-4 h-4 mr-2" />
+              Simpan Riwayat
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -186,7 +201,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                
                <div className="px-1 pb-1 pt-2">
                  <div className="text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] overflow-hidden whitespace-nowrap overflow-ellipsis tracking-wide">
-                   {calcInput ? calcInput.replace(/\*/g, '×').replace(/\//g, '÷') : "0"}
+                   {calcInput ? calcInput.replace(/\d+/g, (m) => Number(m).toLocaleString("id-ID")).replace(/\*/g, '×').replace(/\//g, '÷') : "0"}
                  </div>
                  
                  <div className="grid grid-cols-4 gap-[2px] bg-black/50 p-1">
@@ -273,6 +288,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             <option value="Penginapan">Penginapan</option>
                             <option value="Gojek">Gojek</option>
                             <option value="Grab">Grab</option>
+                            <option value="BBM">BBM</option>
+                            <option value="E-Toll">E-Toll</option>
                             <option value="Lainnya">Lainnya...</option>
                           </select>
                         </td>

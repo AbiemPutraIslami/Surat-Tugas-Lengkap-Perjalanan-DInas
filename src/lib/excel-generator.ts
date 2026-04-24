@@ -271,7 +271,11 @@ export const generateExcel = async (
       const setKVal = (cellAddress: string, val: any) => { wsKwitansi.getCell(cellAddress).value = val; };
       const setKAlign = (cellAddress: string, h: any, v?: any) => { wsKwitansi.getCell(cellAddress).alignment = { horizontal: h, vertical: v || 'middle', wrapText: true }; };
 
-      setKVal('E2', "No. Rekening"); setKVal('F2', ": 5.1.02.04.01.0001");
+      const tujuanLower = (surat.tempatTujuan || "").toLowerCase();
+      const isJember = tujuanLower.includes("jember");
+      const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+
+      setKVal('E2', "No. Rekening"); setKVal('F2', `: ${kodeRekening}`);
       setKVal('E3', "Tahun Anggaran"); setKVal('F3', ": 2026");
       setKVal('E4', "Nomor Bukti"); setKVal('F4', ":");
 
@@ -473,8 +477,12 @@ export const generateExcel = async (
   wsRekap.getCell("A8").value = "SUB KEGIATAN";
   wsRekap.getCell("D8").value = ": Penyediaan Jasa Pelayanan Umum Kantor";
 
+  const tujuanLowerRekap = (surat.tempatTujuan || "").toLowerCase();
+  const isJemberRekap = tujuanLowerRekap.includes("jember");
+  const kodeRekeningRekap = isJemberRekap ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+
   wsRekap.getCell("A9").value = "KODE REKENING";
-  wsRekap.getCell("D9").value = ": 5.1.02.04.01.0001";
+  wsRekap.getCell("D9").value = `: ${kodeRekeningRekap}`;
 
   wsRekap.getCell("A10").value = "BAGIAN BULAN";
   wsRekap.getCell("D10").value = `: ${getBulanString(surat.tglSurat)}`;

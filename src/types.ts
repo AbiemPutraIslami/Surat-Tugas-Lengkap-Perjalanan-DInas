@@ -11,7 +11,10 @@ export interface Employee {
 export interface SuratData {
   noSurat: string;
   tglSurat: string; // YYYY-MM-DD
+  asalSurat?: string;
+  noSuratAsal?: string;
   maksudPerjalanan: string;
+  tempat?: string;
   tempatTujuan: string;
   tglBerangkat: string; // YYYY-MM-DD
   tglKembali: string; // YYYY-MM-DD

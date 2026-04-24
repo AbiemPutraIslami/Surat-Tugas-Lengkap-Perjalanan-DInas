@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData } from "@/types";
-import { EmployeeDB } from "@/lib/database";
+import { EmployeeDB, TemplateDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { FileText, Download, CheckCircle, Upload } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
@@ -15,11 +15,16 @@ interface Props {
 
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
-  const [templateFile, setTemplateFile] = useState<File | null>(null);
+  const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDbEmployees(EmployeeDB.get());
+    const savedTemplate = TemplateDB.get();
+    if (savedTemplate) {
+      setTemplateFile({ name: savedTemplate.name, content: savedTemplate.content });
+    }
   }, []);
 
   const filteredDbEmployees = dbEmployees.filter(emp =>
@@ -36,15 +41,53 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setTemplateFile(e.target.files[0]);
+  const arrayBufferToBase64 = (buffer: ArrayBuffer) => {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
     }
+    return window.btoa(binary);
+  };
+
+  const base64ToArrayBuffer = (base64: string) => {
+    const binary_string = window.atob(base64);
+    const len = binary_string.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binary_string.charCodeAt(i);
+    }
+    return bytes.buffer;
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      const buffer = await file.arrayBuffer();
+      const base64 = arrayBufferToBase64(buffer);
+      
+      try {
+        TemplateDB.save(file.name, base64);
+        setTemplateFile({ name: file.name, content: base64 });
+        toast.success("Template berhasil disimpan!");
+      } catch (err) {
+        toast.error("Gagal menyimpan template.", { description: "File terlalu besar untuk disimpan di browser." });
+        setTemplateFile({ name: file.name, content: buffer });
+      }
+    }
+  };
+
+  const handleDeleteTemplate = () => {
+    TemplateDB.clear();
+    setTemplateFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    toast.success("Template dihapus.");
   };
 
   const handleGenerate = async () => {
     if (!templateFile) {
-      toast.error("Template Word belum diunggah", {
+      toast.error("Template Word belum tersedia", {
         description: "Silakan unggah template Word (.docx) terlebih dahulu."
       });
       return;
@@ -59,7 +102,12 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     const toastId = toast.loading("Sedang memproses dokumen...");
 
     try {
-      const buffer = await templateFile.arrayBuffer();
+      let buffer: ArrayBuffer;
+      if (typeof templateFile.content === 'string') {
+        buffer = base64ToArrayBuffer(templateFile.content);
+      } else {
+        buffer = templateFile.content;
+      }
       await generateWord(buffer, suratData, selectedEmployees);
       toast.success("Dokumen berhasil dibuat", {
         id: toastId,
@@ -92,14 +140,31 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label>Maksud Perjalanan Dinas</Label>
-              <Input value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Asal Surat</Label>
+                <Input value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
+              </div>
+              <div className="space-y-1">
+                <Label>Nomor Surat Asal</Label>
+                <Input value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
+              </div>
             </div>
 
             <div className="space-y-1">
-              <Label>Tempat Tujuan</Label>
-              <Input value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+              <Label>Maksud Perjalanan Dinas / Tentang</Label>
+              <Input value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Tempat / Instansi Tujuan</Label>
+                <Input value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
+              </div>
+              <div className="space-y-1">
+                <Label>Kota Tujuan</Label>
+                <Input value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -220,23 +285,41 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               <div className="text-sm font-medium text-slate-700">Unggah Template Word Instance Anda</div>
               <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
               <div className="flex justify-center">
-                <input type="file" accept=".docx" onChange={handleFileChange} id="file-upload" className="opacity-0 w-0 h-0 absolute" />
+                <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="opacity-0 w-0 h-0 absolute" />
                 <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
                   Pilih File .docx
                 </label>
               </div>
               {templateFile && (
-                <div className="mt-4 flex items-center justify-center text-sm text-green-700 bg-green-50 py-2 rounded-md border border-green-100">
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  {templateFile.name} siap digunakan!
+                <div className="mt-4 flex items-center justify-center text-sm text-green-700 bg-green-50 py-2 px-4 rounded-md border border-green-100 max-w-md mx-auto">
+                  <CheckCircle className="w-4 h-4 mr-2 flex-shrink-0" />
+                  <span className="truncate" title={templateFile.name}>{templateFile.name} siap!</span>
+                  <Button variant="ghost" size="sm" onClick={handleDeleteTemplate} className="ml-2 h-7 px-2 text-slate-500 hover:text-red-600 hover:bg-red-50">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
                 </div>
               )}
             </div>
 
-            <Button onClick={handleGenerate} className="w-full h-12 text-base">
-              <FileText className="w-5 h-5 mr-2" />
-              Generate & Unduh Surat
-            </Button>
+            <div className="flex gap-4">
+              <Button onClick={handleGenerate} className="flex-1 h-12 text-base">
+                <FileText className="w-5 h-5 mr-2" />
+                Generate Surat (.docx)
+              </Button>
+              <Button onClick={() => {
+                try {
+                  import("@/lib/pdf-generator").then(({ generateSuratTugasPDF }) => {
+                    generateSuratTugasPDF(suratData, selectedEmployees);
+                    toast.success("PDF Surat Tugas berhasil diunduh.");
+                  });
+                } catch (e: any) {
+                  toast.error("Gagal membuat PDF", { description: e.message });
+                }
+              }} variant="outline" className="flex-1 h-12 text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                <Download className="w-5 h-5 mr-2" />
+                Unduh PDF
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>

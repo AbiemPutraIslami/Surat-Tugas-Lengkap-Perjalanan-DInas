@@ -131,9 +131,12 @@ export function TabRiwayat({ onLoadHistory }: Props) {
                         <span className="text-xs text-slate-600 font-normal">({formatTanggal(item.suratData.tglBerangkat)} - {formatTanggal(item.suratData.tglKembali)})</span>
                       </span>
                     </div>
-                    <div className="pt-2">
+                    <div className="pt-2 flex flex-wrap gap-2">
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold">
-                        {item.selectedEmployees.length} Pegawai
+                        {item.selectedEmployees.length} Pegawai Terlibat
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-green-50 text-green-700 text-xs font-semibold">
+                        Rp {(Object.values(item.biayaMap || {}).flat().reduce((sum: number, current: any) => sum + ((current as any).jumlah || 0), 0) as number).toLocaleString("id-ID")}
                       </span>
                     </div>
                   </div>

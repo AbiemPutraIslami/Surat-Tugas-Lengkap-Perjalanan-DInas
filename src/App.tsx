@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useState, useEffect } from "react";
-import { Users, FileText, Banknote, Navigation, History, RefreshCw, PlusCircle } from "lucide-react";
+import { Users, FileText, Banknote, Navigation, History, RefreshCw, PlusCircle, AlertTriangle } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
 import { TabSuratTugas } from "./components/TabSuratTugas";
@@ -12,7 +12,7 @@ import { TabRiwayat } from "./components/TabRiwayat";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
-import { Button } from "./components/ui";
+import { Button, ConfirmDialog } from "./components/ui";
 
 const emptySuratData: SuratData = {
   noSurat: "",
@@ -70,16 +70,16 @@ export default function App() {
     return saved || JEMBER_LOGO_BASE64;
   });
 
-  const handleReset = () => {
-    if (window.confirm("Apakah Anda yakin ingin menghapus data surat saat ini dan membuat baru?")) {
-      setSuratData({ ...emptySuratData });
-      setSelectedEmployees([]);
-      setBiayaMap({});
-      setActiveTab("surat");
-      toast.success("Form berhasil dibersihkan", {
-        description: "Silakan buat data Surat Tugas baru."
-      });
-    }
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  const confirmReset = () => {
+    setSuratData({ ...emptySuratData });
+    setSelectedEmployees([]);
+    setBiayaMap({});
+    setActiveTab("surat");
+    toast.success("Form berhasil dibersihkan", {
+      description: "Silakan buat data Surat Tugas baru."
+    });
   };
 
   // Save to persistence
@@ -187,7 +187,7 @@ export default function App() {
             </div>
             
             <div className="flex items-center">
-              <Button onClick={handleReset} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
+              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
                 <RefreshCw className="w-4 h-4"/>
                 Clear & Buat Baru
               </Button>
@@ -231,6 +231,16 @@ export default function App() {
           />
         )}
       </main>
+
+      <ConfirmDialog 
+        isOpen={resetConfirmOpen}
+        onClose={() => setResetConfirmOpen(false)}
+        onConfirm={confirmReset}
+        title="Buat Surat Baru?"
+        description="Apakah Anda yakin ingin menghapus form data surat ini? Semua inputan pada form surat akan dibersihkan, tetapi pegawai di database Anda akan tetap aman."
+        confirmText="Ya, Bersihkan"
+        icon={<AlertTriangle className="w-10 h-10 text-orange-500 mb-4 mx-auto" />}
+      />
     </div>
   );
 }

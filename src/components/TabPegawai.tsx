@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog } from "./ui";
 import { generateId } from "@/lib/utils";
-import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X } from "lucide-react";
+import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 
 export function TabPegawai() {
@@ -11,9 +11,15 @@ export function TabPegawai() {
   const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
   
+  // Dialog State
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = useState<{id: string, nama: string} | null>(null);
+
   // Filtering & Sorting State
   const [searchName, setSearchName] = useState("");
   const [filterBidang, setFilterBidang] = useState("");
+  const [sortField, setSortField] = useState<'nama' | 'nip' | 'jabatan'>('nama');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const uniqueBidang = Array.from(new Set(employees.map(e => e.bidang).filter(Boolean))) as string[];
 
@@ -23,7 +29,16 @@ export function TabPegawai() {
       const matchBidang = filterBidang ? emp.bidang === filterBidang : true;
       return matchName && matchBidang;
     })
-    .sort((a, b) => a.nama.localeCompare(b.nama));
+    .sort((a, b) => {
+      let valA = (a[sortField] || "").toLowerCase();
+      let valB = (b[sortField] || "").toLowerCase();
+      if (sortField === 'nip') {
+        valA = valA.replace(/\s/g, '');
+        valB = valB.replace(/\s/g, '');
+      }
+      const comparison = valA.localeCompare(valB);
+      return sortOrder === 'asc' ? comparison : -comparison;
+    });
 
   useEffect(() => {
     setEmployees(EmployeeDB.get());
@@ -97,17 +112,16 @@ export function TabPegawai() {
   };
 
   const handleDelete = (id: string, nama: string) => {
-    toast.warning(`Hapus data pegawai "${nama}"?`, {
-      description: "Tindakan ini tidak dapat dibatalkan.",
-      action: {
-        label: "Hapus",
-        onClick: () => {
-          EmployeeDB.delete(id);
-          setEmployees(EmployeeDB.get());
-          toast.success("Pegawai berhasil dihapus");
-        }
-      }
-    });
+    setEmployeeToDelete({ id, nama });
+    setDeleteConfirmOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (employeeToDelete) {
+      EmployeeDB.delete(employeeToDelete.id);
+      setEmployees(EmployeeDB.get());
+      toast.success("Pegawai berhasil dihapus");
+    }
   };
 
   return (
@@ -172,18 +186,18 @@ export function TabPegawai() {
                   {filteredEmployees.length} dari {employees.length}
                 </div>
               </CardTitle>
-              <div className="flex items-center gap-3">
-                <div className="relative w-48 lg:w-64">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative w-40 lg:w-48">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input 
-                    placeholder="Cari A-Z..." 
+                    placeholder="Cari..." 
                     className="pl-9 h-9 text-sm" 
                     value={searchName} 
                     onChange={e => setSearchName(e.target.value)} 
                   />
                 </div>
                 {uniqueBidang.length > 0 && (
-                  <div className="relative w-40">
+                  <div className="relative w-36 lg:w-40">
                     <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <select 
                       className="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none"
@@ -195,6 +209,27 @@ export function TabPegawai() {
                     </select>
                   </div>
                 )}
+                <div className="flex items-center gap-1.5 border border-slate-300 p-1 rounded-md bg-white">
+                  <select 
+                    className="h-7 pl-2 pr-6 text-sm bg-transparent outline-none appearance-none font-medium text-slate-700"
+                    value={sortField}
+                    onChange={e => setSortField(e.target.value as 'nama' | 'nip' | 'jabatan')}
+                    style={{ backgroundImage: `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')`, backgroundPosition: 'right 0.25rem center', backgroundRepeat: 'no-repeat', paddingRight: '1.25rem' }}
+                  >
+                    <option value="nama">Urut: Nama</option>
+                    <option value="nip">Urut: NIP</option>
+                    <option value="jabatan">Urut: Jabatan</option>
+                  </select>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-7 w-7 px-0 text-slate-500 hover:text-slate-800"
+                    onClick={() => setSortOrder(order => order === 'asc' ? 'desc' : 'asc')}
+                    title={`Urutan ${sortOrder === 'asc' ? 'Menaik' : 'Menurun'}`}
+                  >
+                    {sortOrder === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
+                  </Button>
+                </div>
               </div>
             </div>
           </CardHeader>
@@ -262,6 +297,15 @@ export function TabPegawai() {
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog 
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={confirmDelete}
+        title={`Hapus Pegawai?`}
+        description={`Apakah Anda yakin ingin menghapus "${employeeToDelete?.nama}" secara permanen dari database? Tindakan ini tidak dapat dibatalkan.`}
+        confirmText="Hapus Pegawai"
+      />
     </div>
   );
 }

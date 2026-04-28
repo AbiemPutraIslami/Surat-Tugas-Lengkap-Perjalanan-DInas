@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData } from "@/types";
-import { EmployeeDB, TemplateDB } from "@/lib/database";
+import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2 } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database } from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
@@ -15,15 +15,21 @@ interface Props {
 
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
-  const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer} | null>(null);
+  const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
+  const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDbEmployees(EmployeeDB.get());
-    const savedTemplate = TemplateDB.get();
-    if (savedTemplate) {
-      setTemplateFile({ name: savedTemplate.name, content: savedTemplate.content });
+    const templates = TemplateDB.get();
+    setSavedTemplates(templates);
+    if (templates.length > 0) {
+      setTemplateFile({ 
+        id: templates[0].id, 
+        name: templates[0].name, 
+        content: templates[0].content 
+      });
     }
   }, []);
 
@@ -68,8 +74,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
       const base64 = arrayBufferToBase64(buffer);
       
       try {
-        TemplateDB.save(file.name, base64);
-        setTemplateFile({ name: file.name, content: base64 });
+        const newId = crypto.randomUUID?.() || Date.now().toString();
+        const newTemplate = { id: newId, name: file.name, content: base64 };
+        TemplateDB.add(newTemplate);
+        
+        const templates = TemplateDB.get();
+        setSavedTemplates(templates);
+        setTemplateFile(newTemplate);
+        
         toast.success("Template berhasil disimpan!");
       } catch (err) {
         toast.error("Gagal menyimpan template.", { description: "Penyimpanan browser penuh atau file terlalu besar. Template tetap dapat digunakan pada sesi ini, namun akan hilang saat dimuat ulang." });
@@ -78,11 +90,23 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     }
   };
 
-  const handleDeleteTemplate = () => {
-    TemplateDB.clear();
-    setTemplateFile(null);
+  const handleDeleteTemplate = (id: string, name: string) => {
+    TemplateDB.delete(id);
+    const updated = TemplateDB.get();
+    setSavedTemplates(updated);
+    if (templateFile?.id === id) {
+      if (updated.length > 0) {
+        setTemplateFile(updated[0]);
+      } else {
+        setTemplateFile(null);
+      }
+    }
     if (fileInputRef.current) fileInputRef.current.value = '';
-    toast.success("Template dihapus.");
+    toast.success(`Template ${name} dihapus.`);
+  };
+
+  const selectTemplate = (template: TemplateItem) => {
+    setTemplateFile(template);
   };
 
   const handleGenerate = async () => {
@@ -280,25 +304,42 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             <CardTitle>Generator Surat (.docx)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 text-center transition-colors hover:border-slate-300 bg-slate-50">
-              <Upload className="w-8 h-8 text-slate-400 mx-auto mb-4" />
-              <div className="text-sm font-medium text-slate-700">Unggah Template Word Instance Anda</div>
-              <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
-              <div className="flex justify-center">
-                <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="opacity-0 w-0 h-0 absolute" />
-                <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
-                  Pilih File .docx
-                </label>
-              </div>
-              {templateFile && (
-                <div className="mt-4 flex items-center justify-center text-sm text-green-700 bg-green-50 py-2 px-4 rounded-md border border-green-100 max-w-md mx-auto">
-                  <CheckCircle className="w-4 h-4 mr-2 flex-shrink-0" />
-                  <span className="truncate" title={templateFile.name}>{templateFile.name} siap!</span>
-                  <Button variant="ghost" size="sm" onClick={handleDeleteTemplate} className="ml-2 h-7 px-2 text-slate-500 hover:text-red-600 hover:bg-red-50">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+            <div className="space-y-4">
+              {savedTemplates.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Pilih Template Tersimpan</Label>
+                  <div className="grid gap-2">
+                    {savedTemplates.map((tpl) => (
+                      <div key={tpl.id} className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${templateFile?.id === tpl.id ? 'bg-blue-50 border-blue-200' : 'hover:bg-slate-50'}`} onClick={() => selectTemplate(tpl)}>
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <Database className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                          <span className="text-sm font-medium text-slate-700 truncate" title={tpl.name}>{tpl.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {templateFile?.id === tpl.id && (
+                            <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                          )}
+                          <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
+
+              <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center transition-colors hover:border-slate-300 bg-slate-50">
+                <Upload className="w-6 h-6 text-slate-400 mx-auto mb-3" />
+                <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
+                <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
+                <div className="flex justify-center">
+                  <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="opacity-0 w-0 h-0 absolute" />
+                  <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
+                    Pilih File .docx
+                  </label>
+                </div>
+              </div>
             </div>
 
             <div className="flex gap-4">

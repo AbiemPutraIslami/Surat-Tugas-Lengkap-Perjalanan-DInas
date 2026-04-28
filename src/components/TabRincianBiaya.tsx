@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
-import { generateId } from "@/lib/utils";
+import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save } from "lucide-react";
@@ -25,13 +25,20 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
   const [calcInput, setCalcInput] = useState("");
 
+  const getUangHarianDetail = () => {
+    const kota = suratData.tempatTujuan || "Kota Tujuan";
+    const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+    const hari = durasi > 0 ? durasi : "...";
+    return `${kota} ${hari} hari`;
+  };
+
   const addBiaya = (empId: string) => {
     const map = { ...biayaMap };
     if (!map[empId]) map[empId] = [];
     map[empId].push({
       id: generateId(),
       keterangan: "Uang Harian",
-      detail: "",
+      detail: getUangHarianDetail(),
       jumlah: 0
     });
     setBiayaMap(map);
@@ -41,7 +48,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     const map = { ...biayaMap };
     const idx = map[empId].findIndex(i => i.id === itemId);
     if (idx > -1) {
-      map[empId][idx] = { ...map[empId][idx], [field]: value };
+      if (field === 'keterangan' && value === 'Uang Harian' && !map[empId][idx].detail) {
+        map[empId][idx] = { ...map[empId][idx], [field]: value, detail: getUangHarianDetail() };
+      } else {
+        map[empId][idx] = { ...map[empId][idx], [field]: value };
+      }
       setBiayaMap(map);
     }
   };
@@ -60,6 +71,14 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       return;
     }
 
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    if (hasInvalidBiaya) {
+      toast.error("Tidak Dapat Diunduh", {
+        description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+      });
+      return;
+    }
+
     const toastId = toast.loading("Mempersiapkan file Excel...");
 
     try {
@@ -68,6 +87,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         id: toastId,
         description: "File rincian, kwitansi, dan rekap sudah siap."
       });
+      // Auto-save to history after successful generation
+      handleSaveToHistory(true);
     } catch(err: any) {
       console.error("EXCEL GENERATION ERROR:", err);
       toast.error("Gagal Menyusun Excel", {
@@ -77,18 +98,32 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     }
   };
 
-  const handleSaveToHistory = () => {
+  const handleSaveToHistory = (isAutoSave: boolean = false) => {
     if (selectedEmployees.length === 0) {
-      toast.warning("Daftar Pegawai Kosong", {
-        description: "Silakan pilih setidaknya satu pegawai di tab Surat Tugas sebelum menyimpan draf."
-      });
+      if (!isAutoSave) {
+        toast.warning("Daftar Pegawai Kosong", {
+          description: "Silakan pilih setidaknya satu pegawai di tab Surat Tugas sebelum menyimpan draf."
+        });
+      }
       return;
     }
     
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    if (hasInvalidBiaya) {
+      if (!isAutoSave) {
+        toast.error("Tidak Dapat Disimpan", {
+          description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+        });
+      }
+      return;
+    }
+
     if (!suratData.maksudPerjalanan && !suratData.tempatTujuan) {
-      toast.warning("Data Surat Belum Lengkap", {
-        description: "Maksud perjalanan atau tempat tujuan sebaiknya diisi sebagai referensi riwayat."
-      });
+      if (!isAutoSave) {
+        toast.warning("Data Surat Belum Lengkap", {
+          description: "Maksud perjalanan atau tempat tujuan sebaiknya diisi sebagai referensi riwayat."
+        });
+      }
     }
     
     const title = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
@@ -104,9 +139,15 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     
     try {
       HistoryDB.add(historyItem);
-      toast.success("Draf Berhasil Disimpan", {
-        description: "Anda dapat memuat kembali draf ini kapan saja melalui tab Riwayat."
-      });
+      if (!isAutoSave) {
+        toast.success("Draf Berhasil Disimpan", {
+          description: "Anda dapat memuat kembali draf ini kapan saja melalui tab Riwayat."
+        });
+      } else {
+        toast.success("Riwayat Tersimpan Otomatis", {
+          description: "Data rincian biaya juga telah disimpan secara otomatis ke Riwayat."
+        });
+      }
     } catch (err: any) {
       toast.error("Gagal Menyimpan Riwayat", {
         description: err.message || "Terjadi kendala memori pada peramban. Tidak dapat menyimpan draf."
@@ -169,7 +210,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             Unduh Excel (Rincian, Kwitansi & Rekap)
           </Button>
           <div className="flex gap-3">
-            <Button onClick={handleSaveToHistory} variant="outline" className="flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
+            <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
               <Save className="w-4 h-4 mr-2" />
               Simpan Riwayat
             </Button>
@@ -204,9 +245,36 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                </div>
                
                <div className="px-1 pb-1 pt-2">
-                 <div className="text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] overflow-x-auto whitespace-nowrap tracking-wide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                   {calcInput ? calcInput.replace(/\d+/g, (m) => Number(m).toLocaleString("id-ID")).replace(/\*/g, '×').replace(/\//g, '÷') : "0"}
-                 </div>
+                 <input
+                   autoFocus
+                   type="text"
+                   className="w-full bg-transparent text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] outline-none tracking-wide placeholder-slate-500 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                   placeholder="0"
+                   value={calcInput.replace(/\*/g, '×').replace(/\//g, '÷')}
+                   onChange={(e) => {
+                     let val = e.target.value.replace(/×/g, '*').replace(/÷/g, '/');
+                     val = val.replace(/[^0-9+\-*/.,()]/g, '');
+                     setCalcInput(val);
+                   }}
+                   onKeyDown={(e) => {
+                     if (e.key === 'Enter' || e.key === '=') {
+                       e.preventDefault();
+                       try {
+                         const evalStr = calcInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
+                         const result = new Function('return ' + (evalStr || '0'))();
+                         if (!isFinite(result)) setCalcInput("Error");
+                         else {
+                           setCalcInput(result.toString());
+                           updateBiaya(activeCalc.empId, activeCalc.itemId, 'jumlah', result);
+                         }
+                       } catch (err) {
+                         setCalcInput("Error");
+                       }
+                     } else if (e.key === 'Escape') {
+                       setActiveCalc(null);
+                     }
+                   }}
+                 />
                  
                  <div className="grid grid-cols-4 gap-[2px] bg-black/50 p-1">
                     {[

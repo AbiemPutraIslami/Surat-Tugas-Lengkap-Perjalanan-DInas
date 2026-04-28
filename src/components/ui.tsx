@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
+import { AlertCircle } from "lucide-react";
 
 export const Card = ({ className, children }: { className?: string, children: React.ReactNode }) => (
   <div className={cn("rounded-xl border bg-white text-slate-950 shadow-sm", className)}>
@@ -66,3 +67,68 @@ export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
   }
 );
 Button.displayName = "Button";
+
+export interface ConfirmDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  description: string;
+  confirmText?: string;
+  cancelText?: string;
+  icon?: React.ReactNode;
+}
+
+export function ConfirmDialog({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  description,
+  confirmText = "Hapus",
+  cancelText = "Batal",
+  icon = <AlertCircle className="w-10 h-10 text-red-500 mb-4 mx-auto" />
+}: ConfirmDialogProps) {
+  // Prevent body scrolling when open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "auto";
+    }
+    return () => {
+      document.body.style.overflow = "auto";
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" style={{ margin: 0 }}>
+      <div 
+        className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 text-center animate-in zoom-in-95 duration-200 border border-slate-100 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {icon}
+        <h2 className="text-xl font-bold text-slate-800 mb-2">{title}</h2>
+        <p className="text-slate-500 text-sm mb-6 leading-relaxed">
+          {description}
+        </p>
+        <div className="flex gap-3 justify-center">
+          <Button variant="outline" onClick={onClose} className="flex-1 border-slate-300">
+            {cancelText}
+          </Button>
+          <Button 
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white" 
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            {confirmText}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

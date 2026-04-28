@@ -51,17 +51,33 @@ export const HistoryDB = {
   }
 };
 
-const TEMPLATE_KEY = "sppd_word_template";
+export interface TemplateItem {
+  id: string;
+  name: string;
+  content: string;
+}
+
+const TEMPLATE_DB_KEY = "sppd_word_templates";
 
 export const TemplateDB = {
-  get: (): { name: string; content: string } | null => {
-    const data = localStorage.getItem(TEMPLATE_KEY);
-    return data ? JSON.parse(data) : null;
+  get: (): TemplateItem[] => {
+    const data = localStorage.getItem(TEMPLATE_DB_KEY);
+    return data ? JSON.parse(data) : [];
   },
-  save: (name: string, content: string) => {
-    localStorage.setItem(TEMPLATE_KEY, JSON.stringify({ name, content }));
+  save: (templates: TemplateItem[]) => {
+    localStorage.setItem(TEMPLATE_DB_KEY, JSON.stringify(templates));
+  },
+  add: (template: TemplateItem) => {
+    const all = TemplateDB.get();
+    all.push(template);
+    TemplateDB.save(all);
+  },
+  delete: (id: string) => {
+    const all = TemplateDB.get();
+    const filtered = all.filter((e) => e.id !== id);
+    TemplateDB.save(filtered);
   },
   clear: () => {
-    localStorage.removeItem(TEMPLATE_KEY);
+    localStorage.removeItem(TEMPLATE_DB_KEY);
   }
 };

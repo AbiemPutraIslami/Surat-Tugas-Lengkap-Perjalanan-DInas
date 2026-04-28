@@ -17,19 +17,30 @@ interface Props {
 export function TabRiwayat({ onLoadHistory }: Props) {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [search, setSearch] = useState("");
+  const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
 
   useEffect(() => {
     setHistory(HistoryDB.get());
   }, []);
 
+  const uniqueEmployees = Array.from(
+    new Set(
+      history.flatMap((item) => item.selectedEmployees.map((emp) => emp.nama))
+    )
+  ).sort();
+
   const filteredHistory = history.filter((item) => {
     const searchLower = search.toLowerCase();
-    return (
+    const searchMatches =
       item.title.toLowerCase().includes(searchLower) ||
       item.suratData.maksudPerjalanan.toLowerCase().includes(searchLower) ||
       item.suratData.tempatTujuan.toLowerCase().includes(searchLower) ||
-      item.selectedEmployees.some((emp) => emp.nama.toLowerCase().includes(searchLower))
-    );
+      item.selectedEmployees.some((emp) => emp.nama.toLowerCase().includes(searchLower));
+
+    const employeeMatches = selectedEmployeeName === "" ||
+      item.selectedEmployees.some((emp) => emp.nama === selectedEmployeeName);
+
+    return searchMatches && employeeMatches;
   });
 
   const handleDelete = (id: string, title: string) => {
@@ -60,14 +71,28 @@ export function TabRiwayat({ onLoadHistory }: Props) {
           <h2 className="text-xl font-bold text-slate-900">Riwayat Perjalanan Dinas</h2>
           <p className="text-sm text-slate-500">Akses kembali data yang pernah Anda simpan sebelumnya.</p>
         </div>
-        <div className="relative w-full md:w-80">
-          <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <Input
-            placeholder="Cari berdasarkan judul, nama pegawai, tujuan..."
-            className="pl-10 h-10"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+          <select
+            className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+            value={selectedEmployeeName}
+            onChange={(e) => setSelectedEmployeeName(e.target.value)}
+          >
+            <option value="">Semua Pegawai</option>
+            {uniqueEmployees.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div className="relative w-full md:w-80">
+            <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              placeholder="Cari berdasarkan judul, nama pegawai, tujuan..."
+              className="pl-10 h-10"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 

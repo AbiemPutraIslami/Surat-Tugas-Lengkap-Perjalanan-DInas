@@ -72,7 +72,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
         setTemplateFile({ name: file.name, content: base64 });
         toast.success("Template berhasil disimpan!");
       } catch (err) {
-        toast.error("Gagal menyimpan template.", { description: "File terlalu besar untuk disimpan di browser." });
+        toast.error("Gagal menyimpan template.", { description: "Penyimpanan browser penuh atau file terlalu besar. Template tetap dapat digunakan pada sesi ini, namun akan hilang saat dimuat ulang." });
         setTemplateFile({ name: file.name, content: buffer });
       }
     }
@@ -87,14 +87,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
 
   const handleGenerate = async () => {
     if (!templateFile) {
-      toast.error("Template Word belum tersedia", {
-        description: "Silakan unggah template Word (.docx) terlebih dahulu."
+      toast.error("Template Word Belum Diunggah", {
+        description: "Silakan unggah dokumen template Surat Tugas (.docx) terlebih dahulu sebelum membuat dokumen."
       });
       return;
     }
     if (selectedEmployees.length === 0) {
-      toast.error("Pegawai belum dipilih", {
-        description: "Pilih minimal 1 pegawai yang ditugaskan di daftar pegawai."
+      toast.error("Daftar Penugasan Kosong", {
+        description: "Minimal 1 pegawai harus dipilih dari daftar pegawai di sebelah kiri."
       });
       return;
     }
@@ -109,14 +109,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
         buffer = templateFile.content;
       }
       await generateWord(buffer, suratData, selectedEmployees);
-      toast.success("Dokumen berhasil dibuat", {
+      toast.success("Dokumen Berhasil Dibuat", {
         id: toastId,
-        description: "Surat tugas telah diunduh otomatis."
+        description: "Surat tugas telah diproses dan diunduh secara otomatis."
       });
     } catch (err: any) {
-      toast.error("Gagal membuat dokumen", {
+      toast.error("Generasi Dokumen Gagal", {
         id: toastId,
-        description: err.message
+        description: err.message || "Terdapat kesalahan saat memproses data ke dalam template. Pastikan tag template Anda valid."
       });
     }
   };
@@ -307,13 +307,19 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 Generate Surat (.docx)
               </Button>
               <Button onClick={() => {
+                if (selectedEmployees.length === 0) {
+                  toast.error("Daftar Penugasan Kosong", {
+                    description: "Minimal 1 pegawai harus dipilih sebelum membuat PDF."
+                  });
+                  return;
+                }
                 try {
                   import("@/lib/pdf-generator").then(({ generateSuratTugasPDF }) => {
                     generateSuratTugasPDF(suratData, selectedEmployees);
                     toast.success("PDF Surat Tugas berhasil diunduh.");
                   });
                 } catch (e: any) {
-                  toast.error("Gagal membuat PDF", { description: e.message });
+                  toast.error("Gagal Menghasilkan PDF", { description: e.message || "Silakan cek kembali kelengkapan field surat tugas sebelum membuat PDF." });
                 }
               }} variant="outline" className="flex-1 h-12 text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
                 <Download className="w-5 h-5 mr-2" />

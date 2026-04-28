@@ -54,8 +54,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
   const handleDownloadExcel = async () => {
     if (selectedEmployees.length === 0) {
-      toast.error("Belum ada pegawai ditugaskan", {
-        description: "Silakan pilih pegawai di tab Surat Tugas."
+      toast.error("Daftar Penugasan Kosong", {
+        description: "Tampaknya belum ada pegawai yang dipilih. Silakan kembali ke tab Surat Tugas dan pilih pegawai yang akan ditugaskan."
       });
       return;
     }
@@ -70,15 +70,26 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       });
     } catch(err: any) {
       console.error("EXCEL GENERATION ERROR:", err);
-      toast.error("Gagal membuat Excel", {
+      toast.error("Gagal Menyusun Excel", {
         id: toastId,
-        description: err.message
+        description: err.message || "Terjadi kesalahan saat membuat file excel. Harap periksa kembali isian kelengkapan data."
       });
     }
   };
 
   const handleSaveToHistory = () => {
-    if (selectedEmployees.length === 0) return;
+    if (selectedEmployees.length === 0) {
+      toast.warning("Daftar Pegawai Kosong", {
+        description: "Silakan pilih setidaknya satu pegawai di tab Surat Tugas sebelum menyimpan draf."
+      });
+      return;
+    }
+    
+    if (!suratData.maksudPerjalanan && !suratData.tempatTujuan) {
+      toast.warning("Data Surat Belum Lengkap", {
+        description: "Maksud perjalanan atau tempat tujuan sebaiknya diisi sebagai referensi riwayat."
+      });
+    }
     
     const title = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
     
@@ -91,10 +102,16 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       biayaMap,
     };
     
-    HistoryDB.add(historyItem);
-    toast.success("Draf berhasil disimpan ke Riwayat", {
-      description: "Anda dapat memuat kembali draf ini kapan saja."
-    });
+    try {
+      HistoryDB.add(historyItem);
+      toast.success("Draf Berhasil Disimpan", {
+        description: "Anda dapat memuat kembali draf ini kapan saja melalui tab Riwayat."
+      });
+    } catch (err: any) {
+      toast.error("Gagal Menyimpan Riwayat", {
+        description: err.message || "Terjadi kendala memori pada peramban. Tidak dapat menyimpan draf."
+      });
+    }
   };
 
   if (selectedEmployees.length === 0) {
@@ -187,7 +204,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                </div>
                
                <div className="px-1 pb-1 pt-2">
-                 <div className="text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] overflow-hidden whitespace-nowrap overflow-ellipsis tracking-wide">
+                 <div className="text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] overflow-x-auto whitespace-nowrap tracking-wide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                    {calcInput ? calcInput.replace(/\d+/g, (m) => Number(m).toLocaleString("id-ID")).replace(/\*/g, '×').replace(/\//g, '÷') : "0"}
                  </div>
                  
@@ -197,18 +214,13 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       { l: '7', a: '7' }, { l: '8', a: '8' }, { l: '9', a: '9' }, { l: '×', a: '*' },
                       { l: '4', a: '4' }, { l: '5', a: '5' }, { l: '6', a: '6' }, { l: '−', a: '-' },
                       { l: '1', a: '1' }, { l: '2', a: '2' }, { l: '3', a: '3' }, { l: '+', a: '+' },
-                      { l: '±', a: '+/-' }, { l: '0', a: '0' }, { l: ',', a: '.' }, { l: '=', a: '=' }
+                      { l: '000', a: '000' }, { l: '0', a: '0' }, { l: ',', a: '.' }, { l: '=', a: '=' }
                     ].map((btn, i) => (
                       <button 
                         key={i}
                         onClick={() => {
                           if (btn.a === 'C' || btn.a === 'CE') setCalcInput("");
                           else if (btn.a === 'BACK') setCalcInput(prev => prev.slice(0, -1));
-                          else if (btn.a === '+/-') {
-                            if (!calcInput || calcInput === "0" || calcInput === "Error") return;
-                            if (calcInput.startsWith('-')) setCalcInput(calcInput.slice(1));
-                            else setCalcInput('-' + calcInput);
-                          }
                           else if (btn.a === '=') {
                             try {
                               const evalStr = calcInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
@@ -270,6 +282,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
                           >
                             <option value="Uang Harian">Uang Harian</option>
+                            <option value="Transportasi">Transportasi</option>
+                            <option value="Akomodasi">Akomodasi</option>
                             <option value="Tiket Kereta">Tiket Kereta (KAI)</option>
                             <option value="Tiket Pesawat">Tiket Pesawat</option>
                             <option value="Penginapan">Penginapan</option>
@@ -292,12 +306,19 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                           <div className="flex items-center gap-1.5 justify-end">
                             <Input 
                               type="text" 
+                              inputMode="numeric"
+                              pattern="[0-9]*"
                               className="text-right font-mono font-bold text-[15px] bg-white h-10 w-full" 
                               value={item.jumlah === 0 ? "" : item.jumlah.toLocaleString("id-ID")} 
                               onChange={e => {
                                 const val = e.target.value.replace(/\D/g, "");
                                 updateBiaya(activeEmp.id, item.id, 'jumlah', val ? Number(val) : 0);
                               }} 
+                              onKeyPress={(e) => {
+                                if (!/[0-9]/.test(e.key)) {
+                                  e.preventDefault();
+                                }
+                              }}
                             />
                             <Button 
                               title="Buka Kalkulator"

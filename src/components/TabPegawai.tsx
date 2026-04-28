@@ -29,11 +29,34 @@ export function TabPegawai() {
     setEmployees(EmployeeDB.get());
   }, []);
 
+  const handleNipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let digitStr = e.target.value.replace(/\D/g, "");
+    if (digitStr.length > 18) {
+      digitStr = digitStr.slice(0, 18);
+    }
+    
+    let formatted = "";
+    if (digitStr.length > 0) formatted += digitStr.slice(0, 8);
+    if (digitStr.length > 8) formatted += " " + digitStr.slice(8, 14);
+    if (digitStr.length > 14) formatted += " " + digitStr.slice(14, 15);
+    if (digitStr.length > 15) formatted += " " + digitStr.slice(15, 18);
+
+    setForm({...form, nip: formatted});
+  };
+
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.nama || !form.nip) {
       toast.error(editingId ? "Gagal memperbarui pegawai" : "Gagal menambah pegawai", {
         description: "Nama dan NIP wajib diisi."
+      });
+      return;
+    }
+
+    const nipRegex = /^\d{8}\s\d{6}\s\d{1}\s\d{3}$/;
+    if (!nipRegex.test(form.nip)) {
+      toast.error("Format NIP Tidak Valid", {
+        description: "NIP harus mengikuti format XXXXXXXX XXXXXX X XXX."
       });
       return;
     }
@@ -110,7 +133,7 @@ export function TabPegawai() {
               </div>
               <div className="space-y-2">
                 <Label className="text-slate-600">NIP / NIK</Label>
-                <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={(e) => setForm({...form, nip: e.target.value})} placeholder="19800101 200501 1 001" required />
+                <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
               </div>
               <div className="space-y-2">
                 <Label className="text-slate-600">Pangkat</Label>

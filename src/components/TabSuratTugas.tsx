@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Employee, SuratData } from "@/types";
-import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
+import { Employee, SuratData, HRDEmployee } from "@/types";
+import { TemplateDB, TemplateItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { db } from "@/lib/firebase";
+import { collection, getDocs } from "firebase/firestore";
+import { useAuth } from "./AuthProvider";
 
 interface Props {
   suratData: SuratData;
@@ -15,13 +18,48 @@ interface Props {
 
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
   const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
-    setDbEmployees(EmployeeDB.get());
+    const fetchEmployees = async () => {
+      if (!user) {
+        setDbEmployees([]);
+        return;
+      }
+      setLoadingEmployees(true);
+      try {
+        const querySnapshot = await getDocs(collection(db, "shared/data/employees"));
+        const employees: Employee[] = [];
+        querySnapshot.forEach((doc) => {
+          const hrdEmp = doc.data() as HRDEmployee;
+          employees.push({
+            id: doc.id,
+            nama: hrdEmp.nama,
+            nip: hrdEmp.nip,
+            jabatan: hrdEmp.jabatan,
+            pangkat: hrdEmp.pangkat,
+            golongan: hrdEmp.gol,
+            bidang: hrdEmp.bidang,
+          });
+        });
+        setDbEmployees(employees);
+      } catch (error) {
+        console.error("Error fetching employees:", error);
+        toast.error("Gagal Mengambil Data Pegawai", {
+          description: "Pastikan Anda memiliki akses ke database kepegawaian."
+        });
+      } finally {
+        setLoadingEmployees(false);
+      }
+    };
+
+    fetchEmployees();
+
     const templates = TemplateDB.get();
     setSavedTemplates(templates);
     if (templates.length > 0) {
@@ -249,13 +287,25 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
           </CardHeader>
           <CardContent>
-            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
-              {filteredDbEmployees.length === 0 ? (
-                <div className="text-sm p-4 text-center text-slate-500">
-                  {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
-                </div>
-              ) : filteredDbEmployees.map(emp => {
-                const isSelected = selectedEmployees.some(e => e.id === emp.id);
+            {!user ? (
+              <div className="flex flex-col items-center justify-center p-6 text-center border rounded-md bg-slate-50 border-slate-200">
+                <AlertCircle className="w-8 h-8 text-amber-500 mb-2" />
+                <h3 className="text-sm font-medium text-slate-800">Autentikasi Diperlukan</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm">Silakan Otorisasi Google di header atas untuk mengambil data pegawai dari sistem HRD pusat.</p>
+              </div>
+            ) : loadingEmployees ? (
+              <div className="flex justify-center items-center p-8 border rounded-md bg-slate-50 border-slate-200">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                <span className="ml-3 text-sm text-slate-600 font-medium">Memuat data pegawai HRD...</span>
+              </div>
+            ) : (
+              <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
+                {filteredDbEmployees.length === 0 ? (
+                  <div className="text-sm p-4 text-center text-slate-500">
+                    {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai dari HRD."}
+                  </div>
+                ) : filteredDbEmployees.map(emp => {
+                  const isSelected = selectedEmployees.some(e => e.id === emp.id);
                 // The first selected is "Ketua"
                 const isKetua = selectedEmployees.length > 0 && selectedEmployees[0].id === emp.id;
                 
@@ -268,13 +318,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                         {isKetua && <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua Tim</span>}
                       </div>
                       <div className="text-[13px] text-slate-500 mt-0.5">
-                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""}
+                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""} | NIP. {emp.nip}
                       </div>
                     </div>
                   </label>
                 )
               })}
             </div>
+            )}
             
             {selectedEmployees.length > 0 && (
               <div className="mt-4 p-4 bg-slate-50 text-slate-700 text-sm rounded-lg border border-slate-200">

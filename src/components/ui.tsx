@@ -37,13 +37,30 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
 );
 Input.displayName = "Input";
 
-export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
-  ({ className, ...props }, ref) => (
+export const Tooltip = ({ content, children, className }: { content: React.ReactNode, children: React.ReactNode, className?: string }) => {
+  return (
+    <div className={cn("relative flex items-center group", className)}>
+      {children}
+      {content && (
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-max max-w-xs px-2 py-1.5 bg-slate-900 text-white text-xs rounded shadow-md opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 whitespace-normal text-center leading-tight">
+          {content}
+          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement> & { requiredIndicator?: boolean }>(
+  ({ className, requiredIndicator, children, ...props }, ref) => (
     <label
       ref={ref}
       className={cn("text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70", className)}
       {...props}
-    />
+    >
+      {children}
+      {requiredIndicator && <span className="text-red-500 ml-1" title="Wajib diisi">*</span>}
+    </label>
   )
 );
 Label.displayName = "Label";

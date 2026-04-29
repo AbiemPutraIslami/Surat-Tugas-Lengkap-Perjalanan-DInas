@@ -8,50 +8,6 @@ export interface Employee {
   bidang?: string;
 }
 
-export interface HRDEmployee {
-  id?: string;
-  nik: string;
-  nama: string;
-  nip: string;
-  jk: 'L' | 'P';
-  tempatLahir: string;
-  tanggalLahir: string;
-  jalanDusun: string;
-  rt: string;
-  rw: string;
-  desaKelurahan: string;
-  kecamatan: string;
-  kabupaten: string;
-  kelasJabatan: string;
-  bebanKerja: string;
-  tmtKerja: string;
-  masaKerja: string;
-  pensiun: string;
-  tmtGolonganRuang: string;
-  pangkat: string;
-  gol: string;
-  pangkatGolongan: string;
-  tanggalBerkalaTerakhir: string;
-  gajiPokok: string;
-  besaranGajiKotor: string;
-  jabatan: string;
-  bidang: string;
-  status: 'PNS' | 'CPNS' | 'PPPK' | 'PPPKPW' | 'Lainnya';
-  nomorKarpeg: string;
-  pendidikan: string;
-  jurusan: string;
-  diklatJenjang: string;
-  tahunDiklat: string;
-  statusKawin: string;
-  agama: string;
-  nomorHp: string;
-  sisaCutiN: string;
-  sisaCutiN1: string;
-  sisaCutiN2: string;
-  skTerakhir: string;
-  jumlahTertanggung: number;
-}
-
 export interface SuratData {
   noSurat: string;
   tglSurat: string; // YYYY-MM-DD

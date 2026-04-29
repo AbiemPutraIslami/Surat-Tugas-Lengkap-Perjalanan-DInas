@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Employee, SuratData, HRDEmployee } from "@/types";
-import { TemplateDB, TemplateItem } from "@/lib/database";
+import { Employee, SuratData } from "@/types";
+import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, AlertCircle } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/lib/firebase";
-import { collection, getDocs } from "firebase/firestore";
-import { useAuth } from "./AuthProvider";
 
 interface Props {
   suratData: SuratData;
@@ -18,48 +15,15 @@ interface Props {
 
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
-  const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
   const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
+  const [isGeneratingWord, setIsGeneratingWord] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { user } = useAuth();
 
   useEffect(() => {
-    const fetchEmployees = async () => {
-      if (!user) {
-        setDbEmployees([]);
-        return;
-      }
-      setLoadingEmployees(true);
-      try {
-        const querySnapshot = await getDocs(collection(db, "shared/data/employees"));
-        const employees: Employee[] = [];
-        querySnapshot.forEach((doc) => {
-          const hrdEmp = doc.data() as HRDEmployee;
-          employees.push({
-            id: doc.id,
-            nama: hrdEmp.nama,
-            nip: hrdEmp.nip,
-            jabatan: hrdEmp.jabatan,
-            pangkat: hrdEmp.pangkat,
-            golongan: hrdEmp.gol,
-            bidang: hrdEmp.bidang,
-          });
-        });
-        setDbEmployees(employees);
-      } catch (error) {
-        console.error("Error fetching employees:", error);
-        toast.error("Gagal Mengambil Data Pegawai", {
-          description: "Pastikan Anda memiliki akses ke database kepegawaian."
-        });
-      } finally {
-        setLoadingEmployees(false);
-      }
-    };
-
-    fetchEmployees();
-
+    setDbEmployees(EmployeeDB.get());
     const templates = TemplateDB.get();
     setSavedTemplates(templates);
     if (templates.length > 0) {
@@ -162,6 +126,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     }
 
     const toastId = toast.loading("Sedang memproses dokumen...");
+    setIsGeneratingWord(true);
 
     try {
       let buffer: ArrayBuffer;
@@ -180,6 +145,8 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
         id: toastId,
         description: err.message || "Terdapat kesalahan saat memproses data ke dalam template. Pastikan tag template Anda valid."
       });
+    } finally {
+      setIsGeneratingWord(false);
     }
   };
 
@@ -193,11 +160,13 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label>Nomor Surat</Label>
-                <Input value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
+                <Label requiredIndicator>Nomor Surat</Label>
+                <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
+                  <Input value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
+                </Tooltip>
               </div>
               <div className="space-y-1">
-                <Label>Tanggal Surat</Label>
+                <Label requiredIndicator>Tanggal Surat</Label>
                 <Input type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
               </div>
             </div>
@@ -213,29 +182,33 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label>Maksud Perjalanan Dinas / Tentang</Label>
-              <Input value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
-            </div>
+              <div className="space-y-1">
+                <Label requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
+                <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
+                  <Input value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+                </Tooltip>
+              </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label>Tempat / Instansi Tujuan</Label>
+                <Label requiredIndicator>Tempat / Instansi Tujuan</Label>
                 <Input value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
               </div>
               <div className="space-y-1">
-                <Label>Kota Tujuan</Label>
-                <Input value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+                <Label requiredIndicator>Kota Tujuan</Label>
+                <Tooltip content="Nama kota tempat instansi/hotel berada" className="w-full">
+                  <Input value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+                </Tooltip>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label>Tanggal Berangkat</Label>
+                <Label requiredIndicator>Tanggal Berangkat</Label>
                 <Input type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
               </div>
               <div className="space-y-1">
-                <Label>Tanggal Kembali</Label>
+                <Label requiredIndicator>Tanggal Kembali</Label>
                 <Input type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
               </div>
             </div>
@@ -287,25 +260,13 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
           </CardHeader>
           <CardContent>
-            {!user ? (
-              <div className="flex flex-col items-center justify-center p-6 text-center border rounded-md bg-slate-50 border-slate-200">
-                <AlertCircle className="w-8 h-8 text-amber-500 mb-2" />
-                <h3 className="text-sm font-medium text-slate-800">Autentikasi Diperlukan</h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm">Silakan Otorisasi Google di header atas untuk mengambil data pegawai dari sistem HRD pusat.</p>
-              </div>
-            ) : loadingEmployees ? (
-              <div className="flex justify-center items-center p-8 border rounded-md bg-slate-50 border-slate-200">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                <span className="ml-3 text-sm text-slate-600 font-medium">Memuat data pegawai HRD...</span>
-              </div>
-            ) : (
-              <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
-                {filteredDbEmployees.length === 0 ? (
-                  <div className="text-sm p-4 text-center text-slate-500">
-                    {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai dari HRD."}
-                  </div>
-                ) : filteredDbEmployees.map(emp => {
-                  const isSelected = selectedEmployees.some(e => e.id === emp.id);
+            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
+              {filteredDbEmployees.length === 0 ? (
+                <div className="text-sm p-4 text-center text-slate-500">
+                  {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
+                </div>
+              ) : filteredDbEmployees.map(emp => {
+                const isSelected = selectedEmployees.some(e => e.id === emp.id);
                 // The first selected is "Ketua"
                 const isKetua = selectedEmployees.length > 0 && selectedEmployees[0].id === emp.id;
                 
@@ -318,32 +279,64 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                         {isKetua && <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua Tim</span>}
                       </div>
                       <div className="text-[13px] text-slate-500 mt-0.5">
-                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""} | NIP. {emp.nip}
+                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""}
                       </div>
                     </div>
                   </label>
                 )
               })}
             </div>
-            )}
             
             {selectedEmployees.length > 0 && (
               <div className="mt-4 p-4 bg-slate-50 text-slate-700 text-sm rounded-lg border border-slate-200">
-                <div className="font-semibold mb-2 flex items-center gap-2 text-slate-900">
+                <div className="font-semibold mb-3 flex items-center gap-2 text-slate-900">
                   <CheckCircle className="w-4 h-4 text-green-600" />
                   Struktur Tim Pilihan ({selectedEmployees.length} Orang)
+                  <span className="text-xs font-normal text-slate-500 ml-auto">Tarik & lepas untuk ubah urutan</span>
                 </div>
-                <div className="space-y-1.5 ml-6">
-                  <div className="flex gap-2">
-                    <span className="text-slate-500 w-16">Ketua:</span>
-                    <span className="font-medium text-blue-700">{selectedEmployees[0].nama}</span>
-                  </div>
-                  {selectedEmployees.length > 1 && (
-                    <div className="flex gap-2">
-                      <span className="text-slate-500 w-16">Pengikut:</span>
-                      <span className="text-slate-700">{selectedEmployees.slice(1).map(e => e.nama).join(', ')}</span>
+                <div className="space-y-2">
+                  {selectedEmployees.map((emp, index) => (
+                    <div 
+                      key={`selected-${emp.id}`}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", index.toString());
+                        e.currentTarget.classList.add("opacity-50");
+                      }}
+                      onDragEnd={(e) => {
+                        e.currentTarget.classList.remove("opacity-50");
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const draggedIdx = parseInt(e.dataTransfer.getData("text/plain"));
+                        if (isNaN(draggedIdx) || draggedIdx === index) return;
+                        
+                        const newSelected = [...selectedEmployees];
+                        const temp = newSelected[draggedIdx];
+                        newSelected.splice(draggedIdx, 1);
+                        newSelected.splice(index, 0, temp);
+                        setSelectedEmployees(newSelected);
+                      }}
+                      className="flex items-center gap-3 bg-white p-2 rounded border border-slate-200 hover:border-blue-300 hover:shadow-sm cursor-grab active:cursor-grabbing transition-all"
+                    >
+                      <div className="w-5 text-center font-medium text-slate-400 select-none">
+                        {index + 1}.
+                      </div>
+                      <div className="flex-1 font-medium text-slate-900">
+                        {emp.nama}
+                      </div>
+                      <div className="w-16">
+                        {index === 0 ? (
+                          <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua</span>
+                        ) : (
+                          <span className="text-xs text-slate-500">Anggota</span>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
             )}
@@ -385,7 +378,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
                 <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
                 <div className="flex justify-center">
-                  <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="opacity-0 w-0 h-0 absolute" />
+                  <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="hidden" />
                   <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
                     Pilih File .docx
                   </label>
@@ -394,29 +387,35 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
 
             <div className="flex gap-4">
-              <Button onClick={handleGenerate} className="flex-1 h-12 text-base">
-                <FileText className="w-5 h-5 mr-2" />
-                Generate Surat (.docx)
-              </Button>
-              <Button onClick={() => {
+              <Tooltip content="Buat dokumen Microsoft Word berdasarkan template di atas" className="flex-1 w-full">
+                <Button onClick={handleGenerate} className="w-full h-12 text-base" disabled={isGeneratingWord}>
+                  {isGeneratingWord ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <FileText className="w-5 h-5 mr-2" />}
+                  {isGeneratingWord ? "Memproses..." : "Generate Surat (.docx)"}
+                </Button>
+              </Tooltip>
+              <Tooltip content="Buat langsung dokumen PDF dengan format standar" className="flex-1 w-full">
+                <Button onClick={async () => {
                 if (selectedEmployees.length === 0) {
                   toast.error("Daftar Penugasan Kosong", {
                     description: "Minimal 1 pegawai harus dipilih sebelum membuat PDF."
                   });
                   return;
                 }
+                setIsGeneratingPdf(true);
                 try {
-                  import("@/lib/pdf-generator").then(({ generateSuratTugasPDF }) => {
-                    generateSuratTugasPDF(suratData, selectedEmployees);
-                    toast.success("PDF Surat Tugas berhasil diunduh.");
-                  });
+                  const { generateSuratTugasPDF } = await import("@/lib/pdf-generator");
+                  generateSuratTugasPDF(suratData, selectedEmployees);
+                  toast.success("PDF Surat Tugas berhasil diunduh.");
                 } catch (e: any) {
                   toast.error("Gagal Menghasilkan PDF", { description: e.message || "Silakan cek kembali kelengkapan field surat tugas sebelum membuat PDF." });
+                } finally {
+                  setIsGeneratingPdf(false);
                 }
-              }} variant="outline" className="flex-1 h-12 text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
-                <Download className="w-5 h-5 mr-2" />
-                Unduh PDF
-              </Button>
+              }} variant="outline" className="flex-1 h-12 text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
+                {isGeneratingPdf ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Download className="w-5 h-5 mr-2" />}
+                {isGeneratingPdf ? "Memproses..." : "Unduh PDF"}
+                </Button>
+              </Tooltip>
             </div>
           </CardContent>
         </Card>

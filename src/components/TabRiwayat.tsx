@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { HistoryDB } from "@/lib/database";
-import { Card, CardHeader, CardTitle, CardContent, Button, Input } from "./ui";
+import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
 import { Search, Clock, Trash2, ArrowRightCircle } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal } from "@/lib/utils";
@@ -141,21 +141,24 @@ export function TabRiwayat({ onLoadHistory }: Props) {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 mt-auto border-t border-slate-100 pt-4">
-                    <Button
-                      variant="outline"
-                      className="flex-1 border-blue-200 text-blue-700 hover:bg-blue-50"
-                      onClick={() => handleLoad(item)}
-                    >
-                      <ArrowRightCircle className="w-4 h-4 mr-2" /> Muat Data
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="text-slate-400 hover:text-red-600 hover:bg-red-50 px-3"
-                      onClick={() => handleDelete(item.id, item.title)}
-                      title="Hapus"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    <Tooltip content="Lanjutkan mengedit atau melihat data draf ini" className="flex-1">
+                      <Button
+                        variant="outline"
+                        className="w-full border-blue-200 text-blue-700 hover:bg-blue-50"
+                        onClick={() => handleLoad(item)}
+                      >
+                        <ArrowRightCircle className="w-4 h-4 mr-2" /> Muat Data
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content="Hapus riwayat permanen">
+                      <Button
+                        variant="ghost"
+                        className="text-slate-400 hover:text-red-600 hover:bg-red-50 px-3"
+                        onClick={() => handleDelete(item.id, item.title)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </Tooltip>
                   </div>
                 </CardContent>
               </Card>

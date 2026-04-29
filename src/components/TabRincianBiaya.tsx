@@ -3,8 +3,8 @@ import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/
 import { generateExcel } from "@/lib/excel-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
@@ -20,6 +20,7 @@ interface Props {
 
 export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
+  const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
@@ -80,6 +81,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     }
 
     const toastId = toast.loading("Mempersiapkan file Excel...");
+    setIsGeneratingExcel(true);
 
     try {
       await generateExcel(suratData, selectedEmployees, biayaMap, logoUrl);
@@ -95,6 +97,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         id: toastId,
         description: err.message || "Terjadi kesalahan saat membuat file excel. Harap periksa kembali isian kelengkapan data."
       });
+    } finally {
+      setIsGeneratingExcel(false);
     }
   };
 
@@ -205,15 +209,19 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
-          <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm">
-            <Download className="w-4 h-4 mr-2" />
-            Unduh Excel (Rincian, Kwitansi & Rekap)
-          </Button>
-          <div className="flex gap-3">
-            <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
-              <Save className="w-4 h-4 mr-2" />
-              Simpan Riwayat
+          <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
+            <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm" disabled={isGeneratingExcel}>
+              {isGeneratingExcel ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+              {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel (Rincian, Kwitansi & Rekap)"}
             </Button>
+          </Tooltip>
+          <div className="flex gap-3">
+            <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
+              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="w-full flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
+                <Save className="w-4 h-4 mr-2" />
+                Simpan Riwayat
+              </Button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -388,23 +396,26 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                                 }
                               }}
                             />
-                            <Button 
-                              title="Buka Kalkulator"
-                              variant="outline" 
-                              className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 border-blue-300 text-blue-600" : "bg-white text-slate-500 hover:text-blue-600 hover:bg-slate-50"}`} 
-                              onClick={() => {
-                                setActiveCalc({ empId: activeEmp.id, itemId: item.id });
-                                setCalcInput(item.jumlah ? item.jumlah.toString() : "");
-                              }}
-                            >
-                              <Calculator className="w-[18px] h-[18px]" />
-                            </Button>
+                            <Tooltip content="Buka Kalkulator">
+                              <Button 
+                                variant="outline" 
+                                className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 border-blue-300 text-blue-600" : "bg-white text-slate-500 hover:text-blue-600 hover:bg-slate-50"}`} 
+                                onClick={() => {
+                                  setActiveCalc({ empId: activeEmp.id, itemId: item.id });
+                                  setCalcInput(item.jumlah ? item.jumlah.toString() : "");
+                                }}
+                              >
+                                <Calculator className="w-[18px] h-[18px]" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </td>
                         <td className="py-2 px-1 text-center align-middle">
-                          <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <Tooltip content="Hapus baris biaya ini" className="inline-flex">
+                            <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </Tooltip>
                         </td>
                       </tr>
                     ))}

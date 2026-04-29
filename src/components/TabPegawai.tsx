@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog } from "./ui";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog, Tooltip } from "./ui";
 import { generateId } from "@/lib/utils";
 import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
@@ -142,27 +142,31 @@ export function TabPegawai() {
           <CardContent className="pt-6">
             <form onSubmit={handleAdd} className="space-y-5">
               <div className="space-y-2">
-                <Label className="text-slate-600">Nama Lengkap & Gelar</Label>
-                <Input className="h-10 border-slate-300" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+                <Label className="text-slate-600" requiredIndicator>Nama Lengkap & Gelar</Label>
+                <Tooltip content="Masukkan nama lengkap beserta gelar" className="w-full">
+                  <Input className="h-10 border-slate-300" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+                </Tooltip>
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">NIP / NIK</Label>
-                <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
+                <Label className="text-slate-600" requiredIndicator>NIP / NIK</Label>
+                <Tooltip content="Masukkan 18 digit NIP pegawai" className="w-full">
+                  <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
+                </Tooltip>
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Pangkat</Label>
+                <Label className="text-slate-600" requiredIndicator>Pangkat</Label>
                 <Input className="h-10 border-slate-300" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Golongan</Label>
+                <Label className="text-slate-600" requiredIndicator>Golongan</Label>
                 <Input className="h-10 border-slate-300" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Jabatan Struktural</Label>
+                <Label className="text-slate-600" requiredIndicator>Jabatan Struktural</Label>
                 <Input className="h-10 border-slate-300" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600">Bidang</Label>
+                <Label className="text-slate-600" requiredIndicator>Bidang</Label>
                 <Input className="h-10 border-slate-300" value={form.bidang} onChange={(e) => setForm({...form, bidang: e.target.value})} placeholder="Cth: Manajemen Informasi" />
               </div>
               <div className="pt-2">
@@ -272,22 +276,24 @@ export function TabPegawai() {
                         </div>
                       </td>
                       <td className="px-6 py-4 text-right align-top whitespace-nowrap">
-                        <Button
-                          variant="ghost" 
-                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100 mr-1" 
-                          onClick={() => handleEditClick(emp)}
-                          title="Edit"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
-                          onClick={() => handleDelete(emp.id, emp.nama)}
-                          title="Hapus"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <Tooltip content="Edit Pegawai" className="inline-flex mr-1">
+                          <Button
+                            variant="ghost" 
+                            className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            onClick={() => handleEditClick(emp)}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Hapus Pegawai" className="inline-flex">
+                          <Button 
+                            variant="ghost" 
+                            className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            onClick={() => handleDelete(emp.id, emp.nama)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </Tooltip>
                       </td>
                     </tr>
                   ))}

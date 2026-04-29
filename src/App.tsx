@@ -4,16 +4,15 @@
  */
 import React, { useState, useEffect } from "react";
 import { Users, FileText, Banknote, Navigation, History, RefreshCw, PlusCircle, AlertTriangle } from "lucide-react";
-import { SuratData, BiayaPegawaiMap, Employee } from "@/types";
+import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
+import { TabPegawai } from "./components/TabPegawai";
 import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
-import { Button, ConfirmDialog } from "./components/ui";
-import { useAuth } from "./components/AuthProvider";
-import { User, LogOut } from "lucide-react";
+import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 
 const emptySuratData: SuratData = {
   noSurat: "",
@@ -37,11 +36,8 @@ const emptySuratData: SuratData = {
 };
 
 export default function App() {
-  const { user, login, logout, loading } = useAuth();
-  const [activeTab, setActiveTab] = useState<"surat" | "biaya" | "riwayat">(() => {
-    let saved = localStorage.getItem("sppd_activeTab") as any;
-    if (saved === "pegawai") saved = "surat";
-    return saved || "surat";
+  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat">(() => {
+    return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
 
   // Shared State with localStorage Persistence
@@ -81,6 +77,9 @@ export default function App() {
     const performAutoSave = () => {
       if (selectedEmployees.length === 0 && !suratData.maksudPerjalanan) return;
       
+      const hasInvalidBiaya = Object.values(biayaMap).some((items: any) => items.some((item: any) => item.jumlah <= 0));
+      if (hasInvalidBiaya) return;
+
       const title = `${suratData.maksudPerjalanan || "Draf Baru"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
       const historyItem = {
         id: "auto-save-draft",
@@ -164,32 +163,6 @@ export default function App() {
                 <p className="text-[13px] text-slate-400 font-medium">Otomasi Surat Tugas & Laporan Biaya • V1.0</p>
               </div>
             </div>
-            {!loading && (
-              <div className="flex items-center gap-4">
-                {user ? (
-                  <div className="flex items-center gap-4">
-                    <div className="flex flex-col text-right">
-                      <span className="text-sm font-medium leading-none">{user.displayName}</span>
-                      <span className="text-xs text-slate-400 mt-1">{user.email}</span>
-                    </div>
-                    {user.photoURL ? (
-                      <img src={user.photoURL} alt="Avatar" className="w-9 h-9 rounded-full border border-slate-700" />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center">
-                        <User className="w-4 h-4 text-slate-400" />
-                      </div>
-                    )}
-                    <button onClick={logout} className="ml-2 flex items-center justify-center w-9 h-9 hover:bg-slate-800 rounded-full text-slate-400 hover:text-white transition-colors" title="Log out">
-                      <LogOut className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <Button onClick={login} variant="outline" className="border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800">
-                    Otorisasi Google
-                  </Button>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </header>
@@ -199,6 +172,20 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="-mb-px flex justify-between items-center" aria-label="Tabs">
             <div className="flex space-x-6">
+              <button
+                onClick={() => setActiveTab("pegawai")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "pegawai"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <Users className="w-4 h-4" />
+                </div>
+                1. Database Pegawai
+              </button>
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
@@ -211,7 +198,7 @@ export default function App() {
                 <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100/50" : "bg-slate-100")}>
                   <FileText className="w-4 h-4" />
                 </div>
-                1. Generator Surat (Word)
+                2. Generator Surat (Word)
               </button>
               <button
                 onClick={() => setActiveTab("biaya")}
@@ -225,7 +212,7 @@ export default function App() {
                 <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100/50" : "bg-slate-100")}>
                   <Banknote className="w-4 h-4" />
                 </div>
-                2. Generator Biaya (Excel)
+                3. Generator Biaya (Excel)
               </button>
               <button
                 onClick={() => setActiveTab("riwayat")}
@@ -244,10 +231,12 @@ export default function App() {
             </div>
             
             <div className="flex items-center">
-              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
-                <RefreshCw className="w-4 h-4"/>
-                Clear & Buat Baru
-              </Button>
+              <Tooltip content="Bersihkan semua form dan mulai membuat surat baru dari awal">
+                <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
+                  <RefreshCw className="w-4 h-4"/>
+                  Clear & Buat Baru
+                </Button>
+              </Tooltip>
             </div>
           </nav>
         </div>
@@ -255,6 +244,8 @@ export default function App() {
 
       {/* MAIN CONTENT AREA */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
+        {activeTab === "pegawai" && <TabPegawai />}
+        
         {activeTab === "surat" && (
           <TabSuratTugas 
             suratData={suratData} 

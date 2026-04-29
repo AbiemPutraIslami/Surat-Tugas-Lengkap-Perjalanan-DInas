@@ -167,7 +167,19 @@ export function TabPegawai() {
               </div>
               <div className="space-y-2">
                 <Label className="text-slate-600" requiredIndicator>Bidang</Label>
-                <Input className="h-10 border-slate-300" value={form.bidang} onChange={(e) => setForm({...form, bidang: e.target.value})} placeholder="Cth: Manajemen Informasi" />
+                <select
+                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  value={form.bidang}
+                  onChange={(e) => setForm({...form, bidang: e.target.value})}
+                  required
+                >
+                  <option value="" disabled>Pilih Bidang</option>
+                  <option value="Sekretariat">Sekretariat</option>
+                  <option value="Aspirasi dan Layanan Informasi Publik">Aspirasi dan Layanan Informasi Publik</option>
+                  <option value="Infrastruktur Teknologi Informasi Komunikasi">Infrastruktur Teknologi Informasi Komunikasi</option>
+                  <option value="Layanan Media Komunikasi Publik">Layanan Media Komunikasi Publik</option>
+                  <option value="Pengembangan Smart City dan Statistik">Pengembangan Smart City dan Statistik</option>
+                </select>
               </div>
               <div className="pt-2">
                 <Button type="submit" className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-sm">

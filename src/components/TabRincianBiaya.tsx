@@ -243,7 +243,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
           {/* Calculator Floating Widget */}
           {activeCalc && (
-             <div className="bg-[#202020] absolute top-1/4 right-8 rounded-xl shadow-2xl border border-[#333] z-50 w-[320px] overflow-hidden flex flex-col select-none font-sans">
+             <div className="bg-[#202020] fixed sm:absolute sm:top-1/4 sm:right-8 top-1/4 left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto rounded-xl shadow-2xl border border-[#333] z-50 w-[90vw] sm:w-[320px] max-w-[320px] overflow-hidden flex flex-col select-none font-sans">
                <div className="flex justify-between items-center p-3 text-xs font-medium text-slate-300 bg-[#202020]">
                  <div className="flex items-center gap-2 text-blue-400">
                    <Calculator className="w-4 h-4" />

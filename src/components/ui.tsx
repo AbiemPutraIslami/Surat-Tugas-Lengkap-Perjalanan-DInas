@@ -37,17 +37,30 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
 );
 Input.displayName = "Input";
 
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+
+export const TooltipProvider = TooltipPrimitive.Provider;
+
 export const Tooltip = ({ content, children, className }: { content: React.ReactNode, children: React.ReactNode, className?: string }) => {
   return (
-    <div className={cn("relative flex items-center group", className)}>
-      {children}
-      {content && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-max max-w-xs px-2 py-1.5 bg-slate-900 text-white text-xs rounded shadow-md opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 whitespace-normal text-center leading-tight">
-          {content}
-          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
-        </div>
-      )}
-    </div>
+    <TooltipPrimitive.Provider>
+      <TooltipPrimitive.Root delayDuration={200}>
+        <TooltipPrimitive.Trigger asChild>
+          <div className={cn("inline-flex items-center", className)}>
+            {children}
+          </div>
+        </TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            sideOffset={4}
+            className="z-50 overflow-hidden rounded-md bg-slate-900 px-3 py-1.5 text-xs text-slate-50 animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 max-w-[280px] break-words text-center shadow-md select-none"
+          >
+            {content}
+            <TooltipPrimitive.Arrow className="fill-slate-900" />
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
   );
 };
 

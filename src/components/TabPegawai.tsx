@@ -260,7 +260,7 @@ export function TabPegawai() {
                 <p className="text-sm text-slate-500 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri atau sesuaikan filter untuk menggunakan sistem ini.</p>
               </div>
             ) : (
-              <table className="w-full text-sm text-left">
+              <table className="w-full text-sm text-left min-w-[700px]">
                 <thead className="text-xs text-slate-500 sticky top-0 uppercase bg-white border-b border-slate-200 shadow-sm z-10">
                   <tr>
                     <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>

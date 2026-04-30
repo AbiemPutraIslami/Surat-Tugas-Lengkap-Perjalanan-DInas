@@ -185,7 +185,7 @@ export const generateExcel = async (
       ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
 
       ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
-      ws.getCell(`C${rowIdx}`).value = `Jember, ${formatTanggal(surat.tglSurat)}`;
+      ws.getCell(`C${rowIdx}`).value = `Jember, ${formatTanggal(surat.tglKembali)}`;
       ws.getCell(`C${rowIdx}`).alignment = { horizontal: 'center' };
       rowIdx++;
 
@@ -321,7 +321,7 @@ export const generateExcel = async (
       setKVal('C19', "Mengetahui / Menyetujui :"); setKVal('C20', "Pengguna Anggaran");
       setKVal('D19', "Setuju dibayar,"); setKVal('D20', "Pejabat Pelaksana"); setKVal('D21', "Teknis Kegiatan");
       setKVal('E19', "Lunas dibayar"); setKVal('E20', "Tanggal :"); setKVal('E21', "Bendahara Pengeluaran");
-      setKVal('F19', `Jember, ${surat.tglSurat ? formatTanggal(surat.tglSurat) : "................"}`); setKVal('F21', "Yang Menerima");
+      setKVal('F19', `Jember, ${surat.tglKembali ? formatTanggal(surat.tglKembali) : "................"}`); setKVal('F21', "Yang Menerima");
 
       for(let r=19; r<=21; r++) {
         ['C','D','E','F'].forEach(c => setKAlign(`${c}${r}`, 'center'));

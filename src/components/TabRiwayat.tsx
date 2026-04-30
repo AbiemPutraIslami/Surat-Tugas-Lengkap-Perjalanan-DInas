@@ -71,9 +71,9 @@ export function TabRiwayat({ onLoadHistory }: Props) {
           <h2 className="text-xl font-bold text-slate-900">Riwayat Perjalanan Dinas</h2>
           <p className="text-sm text-slate-500">Akses kembali data yang pernah Anda simpan sebelumnya.</p>
         </div>
-        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto mt-4 md:mt-0">
           <select
-            className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+            className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 bg-transparent px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
             value={selectedEmployeeName}
             onChange={(e) => setSelectedEmployeeName(e.target.value)}
           >

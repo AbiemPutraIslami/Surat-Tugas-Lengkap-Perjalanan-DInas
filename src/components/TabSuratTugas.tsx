@@ -158,7 +158,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             <CardTitle>Data Surat Tugas</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label requiredIndicator>Nomor Surat</Label>
                 <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
@@ -171,7 +171,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>Asal Surat</Label>
                 <Input value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
@@ -189,7 +189,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 </Tooltip>
               </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label requiredIndicator>Tempat / Instansi Tujuan</Label>
                 <Input value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
@@ -202,7 +202,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label requiredIndicator>Tanggal Berangkat</Label>
                 <Input type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
@@ -386,9 +386,9 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             </div>
 
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
               <Tooltip content="Buat dokumen Microsoft Word berdasarkan template di atas" className="flex-1 w-full">
-                <Button onClick={handleGenerate} className="w-full h-12 text-base" disabled={isGeneratingWord}>
+                <Button onClick={handleGenerate} className="w-full h-12 text-sm sm:text-base" disabled={isGeneratingWord}>
                   {isGeneratingWord ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <FileText className="w-5 h-5 mr-2" />}
                   {isGeneratingWord ? "Memproses..." : "Generate Surat (.docx)"}
                 </Button>
@@ -411,7 +411,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 } finally {
                   setIsGeneratingPdf(false);
                 }
-              }} variant="outline" className="flex-1 h-12 text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
+              }} variant="outline" className="flex-1 h-12 text-sm sm:text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
                 {isGeneratingPdf ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Download className="w-5 h-5 mr-2" />}
                 {isGeneratingPdf ? "Memproses..." : "Unduh PDF"}
                 </Button>

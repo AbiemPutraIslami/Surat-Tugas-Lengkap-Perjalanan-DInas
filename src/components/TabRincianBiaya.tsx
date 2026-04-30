@@ -339,7 +339,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               </div>
             ) : (
               <div className="overflow-x-auto space-y-4">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm min-w-[600px]">
                   <thead className="text-slate-500 font-medium border-b border-t uppercase text-[11px] tracking-wider bg-slate-50">
                     <tr>
                       <th className="py-3 px-3 text-left w-1/4">Kategori Biaya</th>

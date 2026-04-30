@@ -202,8 +202,8 @@ export function TabPegawai() {
                   {filteredEmployees.length} dari {employees.length}
                 </div>
               </CardTitle>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative w-40 lg:w-48">
+              <div className="flex flex-col sm:flex-row flex-wrap sm:items-center gap-3 w-full md:w-auto mt-3 md:mt-0">
+                <div className="relative w-full sm:w-40 lg:w-48">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input 
                     placeholder="Cari..." 
@@ -213,10 +213,10 @@ export function TabPegawai() {
                   />
                 </div>
                 {uniqueBidang.length > 0 && (
-                  <div className="relative w-36 lg:w-40">
+                  <div className="relative w-full sm:w-36 lg:w-40">
                     <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <select 
-                      className="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none"
+                      className="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"%2394a3b8\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px]"
                       value={filterBidang}
                       onChange={e => setFilterBidang(e.target.value)}
                     >
@@ -225,7 +225,7 @@ export function TabPegawai() {
                     </select>
                   </div>
                 )}
-                <div className="flex items-center gap-1.5 border border-slate-300 p-1 rounded-md bg-white">
+                <div className="flex items-center justify-between sm:justify-start gap-1.5 border border-slate-300 p-1 rounded-md bg-white w-full sm:w-auto">
                   <select 
                     className="h-7 pl-2 pr-6 text-sm bg-transparent outline-none appearance-none font-medium text-slate-700"
                     value={sortField}

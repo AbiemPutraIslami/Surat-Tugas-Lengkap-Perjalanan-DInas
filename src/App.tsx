@@ -170,8 +170,8 @@ export default function App() {
       {/* TABS NAVIGATION */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="-mb-px flex justify-between items-center" aria-label="Tabs">
-            <div className="flex space-x-6">
+          <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
+            <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
               <button
                 onClick={() => setActiveTab("pegawai")}
                 className={cn(
@@ -230,13 +230,20 @@ export default function App() {
               </button>
             </div>
             
-            <div className="flex items-center">
+            <div className="flex items-center pl-4 shrink-0 sticky right-0 bg-white shadow-[-8px_0_10px_rgba(255,255,255,1)] py-2 z-10 hidden sm:flex">
               <Tooltip content="Bersihkan semua form dan mulai membuat surat baru dari awal">
                 <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
                   <RefreshCw className="w-4 h-4"/>
-                  Clear & Buat Baru
+                  <span className="hidden md:inline">Clear & Buat Baru</span>
                 </Button>
               </Tooltip>
+            </div>
+            
+            {/* Mobile Reset Button */}
+            <div className="flex items-center pl-2 shrink-0 sm:hidden">
+              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-9 h-9 p-0 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed flex-shrink-0">
+                <RefreshCw className="w-4 h-4"/>
+              </Button>
             </div>
           </nav>
         </div>

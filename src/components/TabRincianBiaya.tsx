@@ -18,6 +18,20 @@ interface Props {
   setLogoUrl: (l: string) => void;
 }
 
+const KATEGORI_OPTIONS = [
+  { value: "Uang Harian", label: "Uang Harian" },
+  { value: "Transportasi", label: "Transportasi" },
+  { value: "Akomodasi", label: "Akomodasi" },
+  { value: "Tiket Kereta", label: "Tiket Kereta (KAI)" },
+  { value: "Tiket Pesawat", label: "Tiket Pesawat" },
+  { value: "Penginapan", label: "Penginapan" },
+  { value: "Gojek", label: "Gojek" },
+  { value: "Grab", label: "Grab" },
+  { value: "BBM", label: "BBM" },
+  { value: "E-Toll", label: "E-Toll" },
+  { value: "Lainnya", label: "Lainnya..." },
+];
+
 export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
@@ -37,11 +51,35 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const addBiaya = (empId: string) => {
     const map = { ...biayaMap };
     if (!map[empId]) map[empId] = [];
+    
+    const usedKategori = map[empId].map(b => b.keterangan);
+    const available = KATEGORI_OPTIONS.find(opt => opt.value === 'Lainnya' || !usedKategori.includes(opt.value));
+    const newVal = available ? available.value : 'Lainnya';
+
+    let detail = "";
+    let jumlah = 0;
+
+    if (newVal === "Uang Harian") {
+      const isKetua = selectedEmployees.length > 0 && empId === selectedEmployees[0].id;
+      if (!isKetua && selectedEmployees.length > 0) {
+        const ketuaId = selectedEmployees[0].id;
+        const ketuaUh = (map[ketuaId] || []).find(b => b.keterangan === 'Uang Harian');
+        if (ketuaUh) {
+          detail = ketuaUh.detail || "";
+          jumlah = ketuaUh.jumlah || 0;
+        } else {
+          detail = getUangHarianDetail();
+        }
+      } else {
+        detail = getUangHarianDetail();
+      }
+    }
+
     map[empId].push({
       id: generateId(),
-      keterangan: "Uang Harian",
-      detail: getUangHarianDetail(),
-      jumlah: 0
+      keterangan: newVal,
+      detail: detail,
+      jumlah: jumlah
     });
     setBiayaMap(map);
   };
@@ -50,11 +88,42 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     const map = { ...biayaMap };
     const idx = map[empId].findIndex(i => i.id === itemId);
     if (idx > -1) {
-      if (field === 'keterangan' && value === 'Uang Harian' && !map[empId][idx].detail) {
-        map[empId][idx] = { ...map[empId][idx], [field]: value, detail: getUangHarianDetail() };
+      const item = map[empId][idx];
+      const isKetua = selectedEmployees.length > 0 && empId === selectedEmployees[0].id;
+
+      let newDetail = item.detail;
+      let newJumlah = item.jumlah;
+
+      if (field === 'keterangan' && value === 'Uang Harian') {
+        if (!isKetua && selectedEmployees.length > 0) {
+           const ketuaUh = (map[selectedEmployees[0].id] || []).find(b => b.keterangan === 'Uang Harian');
+           if (ketuaUh) {
+               newDetail = ketuaUh.detail;
+               newJumlah = ketuaUh.jumlah;
+           } else {
+               newDetail = newDetail || getUangHarianDetail();
+           }
+        } else {
+           if (!newDetail) newDetail = getUangHarianDetail();
+        }
+        map[empId][idx] = { ...item, [field]: value, detail: newDetail, jumlah: newJumlah };
       } else {
-        map[empId][idx] = { ...map[empId][idx], [field]: value };
+        map[empId][idx] = { ...item, [field]: value };
       }
+
+      // Sync Uang Harian to all other employees if the changed item is from Ketua, and is Uang Harian
+      const updatedItem = map[empId][idx];
+      if (isKetua && updatedItem.keterangan === 'Uang Harian' && (field === 'jumlah' || field === 'detail' || field === 'keterangan')) {
+         selectedEmployees.slice(1).forEach(emp => {
+            if (map[emp.id]) {
+                const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');
+                if (uhIdx > -1) {
+                    map[emp.id][uhIdx] = { ...map[emp.id][uhIdx], detail: updatedItem.detail, jumlah: updatedItem.jumlah };
+                }
+            }
+         });
+      }
+
       setBiayaMap(map);
     }
   };
@@ -174,6 +243,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const activeEmp = selectedEmployees.find(e => e.id === activeEmpId) || selectedEmployees[0];
   const currentBiaya = biayaMap[activeEmp.id] || [];
   const totalBiaya = currentBiaya.reduce((acc, crr) => acc + (crr.jumlah || 0), 0);
+  const usedKategoriSet = new Set(currentBiaya.map(b => b.keterangan));
 
   const grandTotalSemuaPegawai = selectedEmployees.reduce((sum, emp) => {
     const arr = biayaMap[emp.id] || [];
@@ -358,17 +428,14 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             value={item.keterangan || "Lainnya"} 
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
                           >
-                            <option value="Uang Harian">Uang Harian</option>
-                            <option value="Transportasi">Transportasi</option>
-                            <option value="Akomodasi">Akomodasi</option>
-                            <option value="Tiket Kereta">Tiket Kereta (KAI)</option>
-                            <option value="Tiket Pesawat">Tiket Pesawat</option>
-                            <option value="Penginapan">Penginapan</option>
-                            <option value="Gojek">Gojek</option>
-                            <option value="Grab">Grab</option>
-                            <option value="BBM">BBM</option>
-                            <option value="E-Toll">E-Toll</option>
-                            <option value="Lainnya">Lainnya...</option>
+                            {KATEGORI_OPTIONS.map(opt => {
+                              const isUsed = usedKategoriSet.has(opt.value);
+                              const isCurrent = item.keterangan === opt.value;
+                              if (!isCurrent && isUsed && opt.value !== "Lainnya") {
+                                return null;
+                              }
+                              return <option key={opt.value} value={opt.value}>{opt.label}</option>;
+                            })}
                           </select>
                         </td>
                         <td className="py-2 px-1">

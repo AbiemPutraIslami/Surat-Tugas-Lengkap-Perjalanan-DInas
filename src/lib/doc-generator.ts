@@ -66,7 +66,7 @@ export const generateWord = async (
     const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
     const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
 
-    const data: DocxPayload = {
+    const data: Record<string, any> = {
       nosurat: surat.noSurat || "........",
       asalsurat: surat.asalSurat || "........",
       nosuratasal: surat.noSuratAsal || "........",
@@ -90,11 +90,25 @@ export const generateWord = async (
       pengikut: pengikut,
     };
 
+    // Tambahkan variabel individual (pegawai1, nip1, pegawai2, nip2, dsb)
+    pegawaiArr.forEach((p, index) => {
+      const idx = index + 1;
+      data[`pegawai${idx}`] = p.nama;
+      data[`nip${idx}`] = p.nip;
+      data[`pangkat${idx}`] = p.pangkat + (p.golongan ? ` (${p.golongan})` : '');
+      data[`golongan${idx}`] = p.golongan || "";
+      data[`jabatan${idx}`] = p.jabatan;
+      data[`bidang${idx}`] = p.bidang || "";
+    });
+
     const zip = new PizZip(templateBuffer);
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
-      delimiters: { start: "{", end: "}" }
+      delimiters: { start: "{", end: "}" },
+      nullGetter() {
+        return ""; // Supaya tag yg tidak ada / kosong tidak jadi error atau memunculkan kalimat `undefined`
+      }
     });
 
     doc.render(data);

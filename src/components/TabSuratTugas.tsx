@@ -377,12 +377,48 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 <Upload className="w-6 h-6 text-slate-400 mx-auto mb-3" />
                 <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
                 <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
-                <div className="flex justify-center">
+                <div className="flex justify-center mb-4">
                   <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="hidden" />
                   <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
                     Pilih File .docx
                   </label>
                 </div>
+                <details className="text-left bg-white border rounded-md p-3 text-xs w-full">
+                  <summary className="font-medium cursor-pointer text-slate-700 hover:text-blue-600 focus:outline-none">
+                    Daftar Lengkap Variabel Template (Klik untuk membuka)
+                  </summary>
+                  <div className="mt-3 text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <ul className="list-disc pl-4 space-y-1">
+                      <li><code>{'{nosurat}'}</code> : Nomor Surat</li>
+                      <li><code>{'{asalsurat}'}</code> : Asal Surat</li>
+                      <li><code>{'{nosuratasal}'}</code> : Nomor Surat Asal</li>
+                      <li><code>{'{maksud}'}</code> : Maksud Perjalanan Dinas</li>
+                      <li><code>{'{tempat}'}</code> : Tempat / Instansi Tujuan</li>
+                      <li><code>{'{tujuan}'}</code> : Kota Tujuan</li>
+                      <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat</li>
+                      <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali</li>
+                      <li><code>{'{tgl_surat}'}</code> : Tanggal Surat</li>
+                    </ul>
+                    <ul className="list-disc pl-4 space-y-1">
+                      <li><code>{'{durasi_angka}'}</code> : Durasi Angka (Lama Hari)</li>
+                      <li><code>{'{durasi_terbilang}'}</code> : Durasi Terbilang (Lama Hari)</li>
+                      <li><code>{'{namaketua}'}</code> : Nama Ketua</li>
+                      <li><code>{'{nipketua}'}</code> : NIP Ketua</li>
+                      <li><code>{'{pangkatketua}'}</code> : Pangkat Ketua</li>
+                      <li><code>{'{jabatanketua}'}</code> : Jabatan Ketua</li>
+                      <li><code>{'{pejabat_nama}'}</code> : Pejabat Penandatangan</li>
+                    </ul>
+                    <div className="col-span-1 sm:col-span-2 mt-2 pt-2 border-t text-[11px] bg-slate-50 p-2 rounded">
+                      <strong className="block text-slate-700 mb-1">Mencetak Daftar Pengikut (Gunakan Loop):</strong>
+                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">{'`{#pengikut}\n{no}. {nama} ({nip})\n{/pengikut}`'}</pre>
+                    </div>
+                    <div className="col-span-1 sm:col-span-2 text-[11px] bg-slate-50 p-2 rounded">
+                      <strong className="block text-slate-700 mb-1">Panggil Individu Pilihan:</strong>
+                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}</pre>
+                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'} ... dan seterusnya.</pre>
+                    </div>
+                  </div>
+                </details>
               </div>
             </div>
 

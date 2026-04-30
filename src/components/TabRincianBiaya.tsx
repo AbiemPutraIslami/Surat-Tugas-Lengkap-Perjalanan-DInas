@@ -3,7 +3,7 @@ import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/
 import { generateExcel } from "@/lib/excel-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
@@ -21,6 +21,7 @@ interface Props {
 export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
+  const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
   
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
@@ -89,8 +90,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         id: toastId,
         description: "File rincian, kwitansi, dan rekap sudah siap."
       });
-      // Auto-save to history after successful generation
-      handleSaveToHistory(true);
+      // Show confirmation dialog before auto-saving to history
+      setShowAutoSaveDialog(true);
     } catch(err: any) {
       console.error("EXCEL GENERATION ERROR:", err);
       toast.error("Gagal Menyusun Excel", {
@@ -465,6 +466,20 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        isOpen={showAutoSaveDialog}
+        onClose={() => setShowAutoSaveDialog(false)}
+        onConfirm={() => {
+          handleSaveToHistory(true);
+          setShowAutoSaveDialog(false);
+        }}
+        title="Simpan Draf ke Riwayat?"
+        description="File Excel telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
+        confirmText="Simpan ke Riwayat"
+        cancelText="Lewati"
+        icon={<Save className="w-10 h-10 text-slate-500 mb-4 mx-auto" />}
+      />
     </div>
   );
 }

@@ -152,7 +152,7 @@ export default function App() {
       <Toaster position="top-right" richColors closeButton />
       {/* HEADER */}
       <header className="bg-slate-900 text-white shadow-lg shadow-slate-900/10">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-[72px] items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="bg-blue-600/20 p-2.5 rounded-xl border border-blue-500/30 text-blue-400">
@@ -169,7 +169,7 @@ export default function App() {
 
       {/* TABS NAVIGATION */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
             <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
               <button
@@ -250,7 +250,7 @@ export default function App() {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
+      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
         {activeTab === "pegawai" && <TabPegawai />}
         
         {activeTab === "surat" && (

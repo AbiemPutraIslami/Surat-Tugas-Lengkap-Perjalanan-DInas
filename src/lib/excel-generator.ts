@@ -503,7 +503,8 @@ export const generateExcel = async (
   let rekapGrandTotal = 0;
 
   pegawaiArr.forEach((emp, index) => {
-    const sumBiaya = (biayaMap[emp.id] || []).reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
+    const empBiaya = biayaMap[emp.id] || [];
+    const sumBiaya = empBiaya.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
     rekapGrandTotal += sumBiaya;
 
     wsRekap.getCell(`A${currentRRow}`).value = index + 1;
@@ -518,7 +519,8 @@ export const generateExcel = async (
     wsRekap.getCell(`H${currentRRow}`).value = sumBiaya;
     wsRekap.getCell(`H${currentRRow}`).numFmt = '"Rp " #,##0.00';
     
-    wsRekap.getCell(`I${currentRRow}`).value = "Kendaraan Darat"; // Default
+    const hasTiketPesawat = empBiaya.some(item => item.keterangan === 'Tiket Pesawat');
+    wsRekap.getCell(`I${currentRRow}`).value = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
     ['A','B','C','D','E','F','G','H','I'].forEach(col => {
        const cell = wsRekap.getCell(`${col}${currentRRow}`);
@@ -526,7 +528,7 @@ export const generateExcel = async (
        cell.alignment = { vertical: 'middle', wrapText: true };
     });
     wsRekap.getCell(`A${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    wsRekap.getCell(`C${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    wsRekap.getCell(`C${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
     wsRekap.getCell(`D${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     wsRekap.getCell(`E${currentRRow}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 

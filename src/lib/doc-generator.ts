@@ -69,6 +69,26 @@ export const generateWord = async (
     const isJember = surat.tempatTujuan?.toLowerCase().includes("jember") ?? false;
     const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
+    let hari_gabungan = "........";
+    let tanggal_gabungan = "........";
+    let hari_tanggal_gabungan = "........";
+
+    if (surat.tglBerangkat && surat.tglKembali) {
+        if (surat.tglBerangkat === surat.tglKembali) {
+            hari_gabungan = getHari(surat.tglBerangkat);
+            tanggal_gabungan = formatTanggal(surat.tglBerangkat);
+            hari_tanggal_gabungan = `${hari_gabungan} / ${tanggal_gabungan}`;
+        } else {
+            hari_gabungan = `${getHari(surat.tglBerangkat)} - ${getHari(surat.tglKembali)}`;
+            if (surat.tglBerangkat.slice(0, 7) === surat.tglKembali.slice(0, 7)) {
+                tanggal_gabungan = `${new Date(surat.tglBerangkat).getDate()} - ${formatTanggal(surat.tglKembali)}`;
+            } else {
+                tanggal_gabungan = `${formatTanggal(surat.tglBerangkat)} - ${formatTanggal(surat.tglKembali)}`;
+            }
+            hari_tanggal_gabungan = `${hari_gabungan} / ${tanggal_gabungan}`;
+        }
+    }
+
     const data: Record<string, any> = {
       nosurat: surat.noSurat || "........",
       asalsurat: surat.asalSurat || "........",
@@ -83,6 +103,9 @@ export const generateWord = async (
       tgl_kembali_angka: surat.tglKembali ? new Date(surat.tglKembali).getDate().toString() : "........",
       hari_berangkat: getHari(surat.tglBerangkat),
       hari_kembali: getHari(surat.tglKembali),
+      hari_gabungan,
+      tanggal_gabungan,
+      hari_tanggal_gabungan,
       tgl_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getDate()) : "........",
       tgl_kembali_terbilang: surat.tglKembali ? terbilang(new Date(surat.tglKembali).getDate()) : "........",
       tahun_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getFullYear()) : "........",

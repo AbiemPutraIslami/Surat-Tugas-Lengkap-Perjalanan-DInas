@@ -462,6 +462,9 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <li><code>{'{tgl_kembali_angka}'}</code> : Tanggal Kembali Saja (Angka, cth: 20)</li>
                       <li><code>{'{hari_berangkat}'}</code> : Nama Hari Berangkat (cth: Senin)</li>
                       <li><code>{'{hari_kembali}'}</code> : Nama Hari Kembali (cth: Rabu)</li>
+                      <li><code>{'{hari_gabungan}'}</code> : Hari Jika Sama (Senin), Beda (Senin - Selasa)</li>
+                      <li><code>{'{tanggal_gabungan}'}</code> : Tgl Jika Sama (20 April), Beda (20 - 21 April)</li>
+                      <li><code>{'{hari_tanggal_gabungan}'}</code> : Cerdas format (Senin / 20 April Atau Senin - Selasa / 20 - 21 April)</li>
                       <li><code>{'{tgl_berangkat_terbilang}'}</code> : Tgl Berangkat Dlm Teks (cth: Dua Puluh Satu)</li>
                       <li><code>{'{tgl_kembali_terbilang}'}</code> : Tgl Kembali Dlm Teks</li>
                       <li><code>{'{tgl_surat}'}</code> : Tanggal Surat</li>

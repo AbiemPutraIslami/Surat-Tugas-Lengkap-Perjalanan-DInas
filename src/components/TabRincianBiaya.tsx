@@ -36,6 +36,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
+  const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
+  const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
   
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
@@ -202,19 +204,39 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     
     const title = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
     
+    // Check if duplicate history item
+    const allHistory = HistoryDB.get();
+    const existingIndex = allHistory.findIndex(h => h.suratData.noSurat && h.suratData.tglSurat && h.suratData.noSurat === suratData.noSurat && h.suratData.tglSurat === suratData.tglSurat);
+    
+    if (existingIndex !== -1) {
+      setPendingSaveContext({ id: allHistory[existingIndex].id, isAutoSave });
+      setShowOverwriteDialog(true);
+      return;
+    }
+
+    executeSaveHistory(null, isAutoSave, title);
+  };
+
+  const executeSaveHistory = (overwriteId: string | null, isAutoSave: boolean, title?: string) => {
+    const defaultTitle = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
     const historyItem: HistoryItem = {
-      id: generateId(),
+      id: overwriteId || generateId(),
       createdAt: new Date().toISOString(),
-      title,
+      title: title || defaultTitle,
       suratData,
       selectedEmployees,
       biayaMap,
     };
     
     try {
-      HistoryDB.add(historyItem);
+      if (overwriteId) {
+        HistoryDB.update(overwriteId, historyItem);
+      } else {
+        HistoryDB.add(historyItem);
+      }
+
       if (!isAutoSave) {
-        toast.success("Draf Berhasil Disimpan", {
+        toast.success(overwriteId ? "Draf Berhasil Diperbarui" : "Draf Berhasil Disimpan", {
           description: "Anda dapat memuat kembali draf ini kapan saja melalui tab Riwayat."
         });
       } else {
@@ -546,6 +568,25 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         confirmText="Simpan ke Riwayat"
         cancelText="Lewati"
         icon={<Save className="w-10 h-10 text-slate-500 mb-4 mx-auto" />}
+      />
+      <ConfirmDialog
+        isOpen={showOverwriteDialog}
+        onClose={() => setShowOverwriteDialog(false)}
+        onConfirm={() => {
+          executeSaveHistory(pendingSaveContext.id, pendingSaveContext.isAutoSave);
+          setShowOverwriteDialog(false);
+          setShowAutoSaveDialog(false); // if it was chained from autosave
+        }}
+        title="Timpa Riwayat Sebelumnya?"
+        description="Surat dengan nomor dan tanggal ini sudah pernah disimpan di Riwayat. Apakah Anda ingin memperbarui/menimpa data yang lama lama dengan data yang sekarang?"
+        confirmText="Ya, Timpa Data Lama"
+        cancelText="Simpan Sebagai Data Baru"
+        onCancel={() => {
+          executeSaveHistory(null, pendingSaveContext.isAutoSave);
+          setShowOverwriteDialog(false);
+          setShowAutoSaveDialog(false);
+        }}
+        icon={<Save className="w-10 h-10 text-orange-500 mb-4 mx-auto" />}
       />
     </div>
   );

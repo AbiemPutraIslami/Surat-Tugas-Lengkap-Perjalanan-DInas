@@ -44,6 +44,16 @@ export const HistoryDB = {
     all.unshift(item);
     HistoryDB.save(all);
   },
+  update: (id: string, updatedItem: HistoryItem) => {
+    const all = HistoryDB.get();
+    const idx = all.findIndex(e => e.id === id);
+    if (idx !== -1) {
+      all[idx] = updatedItem;
+      // move to top since it is updated recently?
+      all.unshift(all.splice(idx, 1)[0]);
+      HistoryDB.save(all);
+    }
+  },
   delete: (id: string) => {
     const all = HistoryDB.get();
     const filtered = all.filter((e) => e.id !== id);

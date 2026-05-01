@@ -102,6 +102,7 @@ export interface ConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  onCancel?: () => void;
   title: string;
   description: string;
   confirmText?: string;
@@ -113,6 +114,7 @@ export function ConfirmDialog({
   isOpen,
   onClose,
   onConfirm,
+  onCancel,
   title,
   description,
   confirmText = "Hapus",
@@ -145,7 +147,7 @@ export function ConfirmDialog({
           {description}
         </p>
         <div className="flex gap-3 justify-center">
-          <Button variant="outline" onClick={onClose} className="flex-1 border-slate-300">
+          <Button variant="outline" onClick={onCancel ? () => { onCancel(); onClose(); } : onClose} className="flex-1 border-slate-300">
             {cancelText}
           </Button>
           <Button 

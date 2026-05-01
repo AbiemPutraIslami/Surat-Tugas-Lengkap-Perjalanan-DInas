@@ -3,7 +3,7 @@ import { Employee, SuratData } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2 } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
@@ -20,6 +20,8 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const [searchPegawai, setSearchPegawai] = useState("");
   const [isGeneratingWord, setIsGeneratingWord] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editingTemplateName, setEditingTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,6 +111,31 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
 
   const selectTemplate = (template: TemplateItem) => {
     setTemplateFile(template);
+  };
+
+  const handleRenameTemplate = (id: string) => {
+    if (!editingTemplateName.trim()) {
+      setEditingTemplateId(null);
+      return;
+    }
+    
+    const all = TemplateDB.get();
+    const idx = all.findIndex((t: TemplateItem) => t.id === id);
+    if (idx > -1) {
+      all[idx].name = editingTemplateName;
+      TemplateDB.save(all);
+      
+      const updated = TemplateDB.get();
+      setSavedTemplates(updated);
+      
+      if (templateFile?.id === id) {
+        setTemplateFile(prev => prev ? { ...prev, name: editingTemplateName } : null);
+      }
+      
+      toast.success("Template berhasil diubah nama.");
+    }
+    
+    setEditingTemplateId(null);
   };
 
   const handleGenerate = async () => {
@@ -355,15 +382,48 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                   <div className="grid gap-2">
                     {savedTemplates.map((tpl) => (
                       <div key={tpl.id} className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${templateFile?.id === tpl.id ? 'bg-blue-50 border-blue-200' : 'hover:bg-slate-50'}`} onClick={() => selectTemplate(tpl)}>
-                        <div className="flex items-center gap-2 overflow-hidden">
+                        <div className="flex items-center gap-2 overflow-hidden flex-1 mr-2">
                           <Database className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                          <span className="text-sm font-medium text-slate-700 truncate" title={tpl.name}>{tpl.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {templateFile?.id === tpl.id && (
-                            <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                          {editingTemplateId === tpl.id ? (
+                            <Input
+                              autoFocus
+                              value={editingTemplateName}
+                              onChange={(e) => setEditingTemplateName(e.target.value)}
+                              onBlur={() => handleRenameTemplate(tpl.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleRenameTemplate(tpl.id);
+                                if (e.key === 'Escape') setEditingTemplateId(null);
+                              }}
+                              className="h-7 text-sm"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <span className="text-sm font-medium text-slate-700 truncate" title={tpl.name}>{tpl.name}</span>
                           )}
-                          <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50">
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {templateFile?.id === tpl.id && (
+                            <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0 mr-1" />
+                          )}
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={(e) => { 
+                              e.stopPropagation(); 
+                              setEditingTemplateId(tpl.id);
+                              setEditingTemplateName(tpl.name);
+                            }} 
+                            className="h-7 px-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                            disabled={editingTemplateId === tpl.id}
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
+                            className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                          >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>

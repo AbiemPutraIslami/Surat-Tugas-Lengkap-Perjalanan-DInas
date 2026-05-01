@@ -456,8 +456,10 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <li><code>{'{tempat}'}</code> : Tempat / Instansi Tujuan</li>
                       <li><code>{'{tujuan}'}</code> : Kota Tujuan</li>
                       <li><code>{'{kode_rekening}'}</code> : Kode Rekening (Otomatis berdasarkan kota tujuan)</li>
-                      <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat</li>
-                      <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali</li>
+                      <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat (Lengkap)</li>
+                      <li><code>{'{tgl_berangkat_angka}'}</code> : Tanggal Berangkat Saja (Angka, cth: 15)</li>
+                      <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali (Lengkap)</li>
+                      <li><code>{'{tgl_kembali_angka}'}</code> : Tanggal Kembali Saja (Angka, cth: 20)</li>
                       <li><code>{'{hari_berangkat}'}</code> : Nama Hari Berangkat (cth: Senin)</li>
                       <li><code>{'{hari_kembali}'}</code> : Nama Hari Kembali (cth: Rabu)</li>
                       <li><code>{'{tgl_berangkat_terbilang}'}</code> : Tgl Berangkat Dlm Teks (cth: Dua Puluh Satu)</li>

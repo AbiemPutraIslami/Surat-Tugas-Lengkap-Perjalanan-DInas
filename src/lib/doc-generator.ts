@@ -79,6 +79,8 @@ export const generateWord = async (
       kode_rekening: kodeRekening,
       tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
       tgl_kembali: formatTanggal(surat.tglKembali) || "........",
+      tgl_berangkat_angka: surat.tglBerangkat ? new Date(surat.tglBerangkat).getDate().toString() : "........",
+      tgl_kembali_angka: surat.tglKembali ? new Date(surat.tglKembali).getDate().toString() : "........",
       hari_berangkat: getHari(surat.tglBerangkat),
       hari_kembali: getHari(surat.tglKembali),
       tgl_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getDate()) : "........",

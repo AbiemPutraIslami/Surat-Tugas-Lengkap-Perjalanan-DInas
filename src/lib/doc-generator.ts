@@ -66,6 +66,9 @@ export const generateWord = async (
     const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
     const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
 
+    const isJember = surat.tempatTujuan?.toLowerCase().includes("jember") ?? false;
+    const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+
     const data: Record<string, any> = {
       nosurat: surat.noSurat || "........",
       asalsurat: surat.asalSurat || "........",
@@ -73,6 +76,7 @@ export const generateWord = async (
       maksud: surat.maksudPerjalanan || "........",
       tempat: surat.tempat || "........",
       tujuan: surat.tempatTujuan || "........",
+      kode_rekening: kodeRekening,
       tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
       tgl_kembali: formatTanggal(surat.tglKembali) || "........",
       hari_berangkat: getHari(surat.tglBerangkat),

@@ -455,6 +455,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <li><code>{'{maksud}'}</code> : Maksud Perjalanan Dinas</li>
                       <li><code>{'{tempat}'}</code> : Tempat / Instansi Tujuan</li>
                       <li><code>{'{tujuan}'}</code> : Kota Tujuan</li>
+                      <li><code>{'{kode_rekening}'}</code> : Kode Rekening (Otomatis berdasarkan kota tujuan)</li>
                       <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat</li>
                       <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali</li>
                       <li><code>{'{hari_berangkat}'}</code> : Nama Hari Berangkat (cth: Senin)</li>

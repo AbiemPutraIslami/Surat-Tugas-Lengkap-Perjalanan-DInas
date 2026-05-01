@@ -457,9 +457,15 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <li><code>{'{tujuan}'}</code> : Kota Tujuan</li>
                       <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat</li>
                       <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali</li>
+                      <li><code>{'{hari_berangkat}'}</code> : Nama Hari Berangkat (cth: Senin)</li>
+                      <li><code>{'{hari_kembali}'}</code> : Nama Hari Kembali (cth: Rabu)</li>
+                      <li><code>{'{tgl_berangkat_terbilang}'}</code> : Tgl Berangkat Dlm Teks (cth: Dua Puluh Satu)</li>
+                      <li><code>{'{tgl_kembali_terbilang}'}</code> : Tgl Kembali Dlm Teks</li>
                       <li><code>{'{tgl_surat}'}</code> : Tanggal Surat</li>
                     </ul>
                     <ul className="list-disc pl-4 space-y-1">
+                      <li><code>{'{tahun_berangkat_terbilang}'}</code> : Tahun Berangkat Dlm Teks</li>
+                      <li><code>{'{tahun_kembali_terbilang}'}</code> : Tahun Kembali Dlm Teks</li>
                       <li><code>{'{durasi_angka}'}</code> : Durasi Angka (Lama Hari)</li>
                       <li><code>{'{durasi_terbilang}'}</code> : Durasi Terbilang (Lama Hari)</li>
                       <li><code>{'{namaketua}'}</code> : Nama Ketua</li>

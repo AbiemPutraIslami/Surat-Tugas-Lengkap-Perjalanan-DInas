@@ -30,3 +30,10 @@ export function formatTanggal(dateString: string): string {
   ];
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
+
+export function getHari(dateString: string): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  return hari[date.getDay()];
+}

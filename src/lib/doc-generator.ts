@@ -1,7 +1,7 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { saveAs } from "file-saver";
-import { formatTanggal, calculateDuration } from "./utils";
+import { formatTanggal, calculateDuration, getHari } from "./utils";
 import { Employee, SuratData } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -75,6 +75,12 @@ export const generateWord = async (
       tujuan: surat.tempatTujuan || "........",
       tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
       tgl_kembali: formatTanggal(surat.tglKembali) || "........",
+      hari_berangkat: getHari(surat.tglBerangkat),
+      hari_kembali: getHari(surat.tglKembali),
+      tgl_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getDate()) : "........",
+      tgl_kembali_terbilang: surat.tglKembali ? terbilang(new Date(surat.tglKembali).getDate()) : "........",
+      tahun_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getFullYear()) : "........",
+      tahun_kembali_terbilang: surat.tglKembali ? terbilang(new Date(surat.tglKembali).getFullYear()) : "........",
       tgl_surat: formatTanggal(surat.tglSurat) || "........",
       durasi_angka: durasiAngka.toString(),
       durasi_terbilang: durasiTerbilangStr,

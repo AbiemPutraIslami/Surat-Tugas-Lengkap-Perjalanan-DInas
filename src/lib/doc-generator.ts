@@ -57,7 +57,7 @@ export const generateWord = async (
       no: idx + 1,
       nama: p.nama,
       nip: p.nip,
-      pangkat: p.pangkat + (p.golongan ? ` (${p.golongan})` : ''),
+      pangkat: p.pangkat,
       golongan: p.golongan || "",
       jabatan: p.jabatan,
       bidang: p.bidang || "",
@@ -92,7 +92,7 @@ export const generateWord = async (
       durasi_terbilang: durasiTerbilangStr,
       namaketua: ketua.nama,
       nipketua: ketua.nip,
-      pangkatketua: ketua.pangkat + (ketua.golongan ? ` (${ketua.golongan})` : ''),
+      pangkatketua: ketua.pangkat,
       golonganketua: ketua.golongan || "",
       jabatanketua: ketua.jabatan,
       bidangketua: ketua.bidang || "",
@@ -107,7 +107,7 @@ export const generateWord = async (
       const idx = index + 1;
       data[`pegawai${idx}`] = p.nama;
       data[`nip${idx}`] = p.nip;
-      data[`pangkat${idx}`] = p.pangkat + (p.golongan ? ` (${p.golongan})` : '');
+      data[`pangkat${idx}`] = p.pangkat;
       data[`golongan${idx}`] = p.golongan || "";
       data[`jabatan${idx}`] = p.jabatan;
       data[`bidang${idx}`] = p.bidang || "";

@@ -474,6 +474,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <li><code>{'{namaketua}'}</code> : Nama Ketua</li>
                       <li><code>{'{nipketua}'}</code> : NIP Ketua</li>
                       <li><code>{'{pangkatketua}'}</code> : Pangkat Ketua</li>
+                      <li><code>{'{golonganketua}'}</code> : Golongan Ketua</li>
                       <li><code>{'{jabatanketua}'}</code> : Jabatan Ketua</li>
                       <li><code>{'{pejabat_nama}'}</code> : Pejabat Penandatangan</li>
                     </ul>
@@ -483,8 +484,8 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                     </div>
                     <div className="col-span-1 sm:col-span-2 text-[11px] bg-slate-50 p-2 rounded">
                       <strong className="block text-slate-700 mb-1">Panggil Individu Pilihan:</strong>
-                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}</pre>
-                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'} ... dan seterusnya.</pre>
+                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
+                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ... dan seterusnya.</pre>
                     </div>
                   </div>
                 </details>

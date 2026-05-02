@@ -113,7 +113,7 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
         
-      allow delete: if isAdmin();
+      allow delete: if request.auth.token.email == 'abiemputra1@gmail.com';
     }
   }
 }

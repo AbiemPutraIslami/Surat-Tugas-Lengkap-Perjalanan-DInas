@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { RoleDB } from "@/lib/database";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
+import { Card, CardHeader, CardTitle, CardContent, Button } from "@/components/ui";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 
-export function TabManajemenUser() {
+export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: string }) {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -24,6 +24,18 @@ export function TabManajemenUser() {
       // error handled by database.ts
     }
   };
+
+  const handleDeleteUser = async (userId: string) => {
+    if (!confirm("Apakah Anda yakin ingin menghapus role pengguna ini? (Akun auth mereka akan tetap ada, namun role akan dihapus dan direset ke viewer)")) return;
+    try {
+      await RoleDB.deleteRole(userId);
+      toast.success("Pengguna berhasil dihapus!");
+    } catch (e) {
+      // error handled by database.ts
+    }
+  };
+
+  const isSuperadmin = currentUserEmail === 'abiemputra1@gmail.com';
 
   if (loading) {
     return (
@@ -45,6 +57,7 @@ export function TabManajemenUser() {
               <tr>
                 <th className="px-6 py-4 border-b border-slate-200">Email</th>
                 <th className="px-6 py-4 border-b border-slate-200 w-48">Role Askes</th>
+                {isSuperadmin && <th className="px-6 py-4 border-b border-slate-200 w-24 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody>
@@ -62,11 +75,25 @@ export function TabManajemenUser() {
                       <option value="admin">Admin</option>
                     </select>
                   </td>
+                  {isSuperadmin && (
+                    <td className="px-6 py-4 text-right">
+                      {u.email !== currentUserEmail && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 h-auto"
+                          onClick={() => handleDeleteUser(u.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
               {users.length === 0 && (
                 <tr>
-                  <td colSpan={2} className="px-6 py-8 text-center text-slate-500">
+                  <td colSpan={isSuperadmin ? 3 : 2} className="px-6 py-8 text-center text-slate-500">
                     Tidak ada pengguna terdaftar.
                   </td>
                 </tr>

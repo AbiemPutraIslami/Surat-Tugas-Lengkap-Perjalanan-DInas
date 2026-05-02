@@ -92,6 +92,13 @@ export const RoleDB = {
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `userRoles/${userId}`);
     }
+  },
+  deleteRole: async (userId: string) => {
+    try {
+      await deleteDoc(doc(db, `userRoles/${userId}`));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `userRoles/${userId}`);
+    }
   }
 };
 

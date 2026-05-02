@@ -325,7 +325,7 @@ const emptySuratData: SuratData = {
         )}
 
         {activeTab === "users" && isAdminUI && (
-          <TabManajemenUser />
+          <TabManajemenUser currentUserEmail={user?.email || ""} />
         )}
       </main>
 

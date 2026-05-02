@@ -13,100 +13,107 @@ service cloud.firestore {
     function existing() { return resource.data; }
     function isSignedIn() { return request.auth != null; }
     
+    function getUserRole() {
+      let roleDoc = get(/databases/$(database)/documents/userRoles/$(request.auth.uid));
+      return roleDoc == null ? 'viewer' : (roleDoc.data.role == 'admin' ? 'admin' : (roleDoc.data.role == 'user' ? 'user' : 'viewer'));
+    }
+    
+    function isBootstrappedAdmin() {
+      return request.auth.token.email == 'abiemputra1@gmail.com' || request.auth.token.email == 'admin@sppd.local';
+    }
+    function isAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin'); }
+    function isUserOrAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin' || getUserRole() == 'user'); }
+    function isViewerOrHigher() { return isSignedIn(); } // By default anyone signed in can view
+
     function isValidEmployee(data) {
-      return data.keys().hasAll(['id', 'nama', 'nip', 'pangkat', 'jabatan', 'userId'])
+      return data.keys().hasAll(['id', 'nama', 'nip', 'pangkat', 'jabatan'])
         && data.id is string && data.id.size() <= 128
         && data.nama is string && data.nama.size() <= 200
         && data.nip is string && data.nip.size() <= 100
         && data.pangkat is string && data.pangkat.size() <= 100
-        // golongan and bidang are optional, so if exist they must be string
         && (!data.keys().hasAny(['golongan']) || (data.golongan is string && data.golongan.size() <= 100))
         && (!data.keys().hasAny(['bidang']) || (data.bidang is string && data.bidang.size() <= 100))
-        && data.jabatan is string && data.jabatan.size() <= 100
-        && data.userId == request.auth.uid;
+        && data.jabatan is string && data.jabatan.size() <= 100;
     }
     
     function isValidHistory(data) {
-      return data.keys().hasAll(['id', 'date', 'data', 'type', 'userId'])
+      return data.keys().hasAll(['id', 'date', 'data', 'type'])
         && data.id is string && data.id.size() <= 128
         && data.date is string && data.date.size() <= 50
         && data.data is map 
-        && data.type is string && data.type.size() <= 50
-        && data.userId == request.auth.uid;
+        && data.type is string && data.type.size() <= 50;
     }
     
     function isValidTemplate(data) {
-      return data.keys().hasAll(['id', 'name', 'content', 'userId'])
+      return data.keys().hasAll(['id', 'name', 'content'])
         && data.id is string && data.id.size() <= 128
         && data.name is string && data.name.size() <= 200
-        && data.content is string && data.content.size() <= 1048576 // 1MB max roughly
-        && data.userId == request.auth.uid;
+        && data.content is string && data.content.size() <= 1048576;
     }
 
-    match /users/{userId} {
-      // It's a structured path so users/{userId} acts as a parent
-      match /employees/{employeeId} {
-        allow read: if isSignedIn() && userId == request.auth.uid;
-        allow list: if isSignedIn() && userId == request.auth.uid;
-        
-        allow create: if isSignedIn() 
-          && isValidId(userId) && isValidId(employeeId)
-          && userId == request.auth.uid
-          && isValidEmployee(incoming())
-          && incoming().keys().size() >= 6 && incoming().keys().size() <= 8;
-          
-        allow update: if isSignedIn() 
-          && isValidId(userId) && isValidId(employeeId)
-          && userId == request.auth.uid
-          && isValidEmployee(incoming())
-          && incoming().userId == existing().userId
-          && incoming().id == existing().id
-          && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nip', 'pangkat', 'golongan', 'jabatan', 'bidang']);
-          
-        allow delete: if isSignedIn() 
-          && isValidId(userId) && isValidId(employeeId)
-          && userId == request.auth.uid;
-      }
+    match /employees/{employeeId} {
+      allow read: if isViewerOrHigher();
+      allow list: if isViewerOrHigher();
+      allow create: if isAdmin()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().keys().size() >= 5 && incoming().keys().size() <= 7;
+      allow update: if isAdmin()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nip', 'pangkat', 'golongan', 'jabatan', 'bidang']);
+      allow delete: if isAdmin() && isValidId(employeeId);
+    }
+    
+    match /history/{historyId} {
+      allow read: if isViewerOrHigher();
+      allow list: if isViewerOrHigher();
+      allow create: if isUserOrAdmin() // Users can generate SPPD and write history
+        && isValidId(historyId)
+        && isValidHistory(incoming())
+        && incoming().keys().size() == 4;
+      allow update: if isUserOrAdmin() 
+        && isValidId(historyId)
+        && isValidHistory(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'data', 'type']);
+      allow delete: if isUserOrAdmin() && isValidId(historyId);
+    }
+    
+    match /templates/{templateId} {
+      allow read: if isViewerOrHigher();
+      allow list: if isViewerOrHigher();
+      allow create: if isAdmin() // Only admin can edit templates
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().keys().size() == 3;
+      allow update: if isAdmin()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'content']);
+      allow delete: if isAdmin() && isValidId(templateId);
+    }
+    
+    match /userRoles/{userId} {
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      allow get: if isSignedIn() && userId != request.auth.uid && isAdmin();
+      allow list: if isAdmin();
       
-      match /history/{historyId} {
-        allow read: if isSignedIn() && userId == request.auth.uid;
-        allow list: if isSignedIn() && userId == request.auth.uid;
+      allow create: if isSignedIn() && userId == request.auth.uid 
+        && incoming().keys().hasAll(['id', 'email', 'role'])
+        && incoming().keys().size() == 3
+        && incoming().id == request.auth.uid
+        && (incoming().role == 'viewer' || (incoming().role == 'admin' && (incoming().email == 'abiemputra1@gmail.com' || incoming().email == 'admin@sppd.local')));
+
+      allow update: if isAdmin()
+        && incoming().keys().hasAll(['id', 'email', 'role'])
+        && incoming().keys().size() == 3
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
         
-        allow create: if isSignedIn() 
-          && isValidId(userId) && isValidId(historyId)
-          && userId == request.auth.uid
-          && isValidHistory(incoming())
-          && incoming().keys().size() == 5;
-          
-        allow update: if isSignedIn() 
-          && isValidId(userId) && isValidId(historyId)
-          && userId == request.auth.uid
-          && isValidHistory(incoming())
-          && incoming().userId == existing().userId
-          && incoming().id == existing().id
-          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'data', 'type']);
-          
-        allow delete: if isSignedIn() 
-          && isValidId(userId) && isValidId(historyId)
-          && userId == request.auth.uid;
-      }
-      
-      match /templates/{templateId} {
-        allow read: if isSignedIn() && userId == request.auth.uid;
-        allow list: if isSignedIn() && userId == request.auth.uid;
-        
-        allow create: if isSignedIn() 
-          && isValidId(userId) && isValidId(templateId)
-          && userId == request.auth.uid
-          && isValidTemplate(incoming())
-          && incoming().keys().size() == 4;
-          
-        allow update: if false; // Just delete and recreate typical for templates maybe? Let's just allow no updates for now or allow all fields.
-          
-        allow delete: if isSignedIn() 
-          && isValidId(userId) && isValidId(templateId)
-          && userId == request.auth.uid;
-      }
+      allow delete: if isAdmin();
     }
   }
 }

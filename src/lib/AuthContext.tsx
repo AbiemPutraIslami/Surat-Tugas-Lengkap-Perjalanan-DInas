@@ -4,9 +4,11 @@ import { auth, loginWithGoogle, logout, loginWithEmail, registerWithEmail } from
 import { LogIn, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { toast } from "sonner";
+import { RoleDB, OperationType } from "./database";
 
 interface AuthContextType {
   user: User | null;
+  role: "admin" | "user" | "viewer";
   loading: boolean;
   login: () => void;
   logout: () => void;
@@ -14,6 +16,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
+  role: "viewer",
   loading: true,
   login: () => {},
   logout: () => {},
@@ -23,6 +26,7 @@ export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [role, setRole] = useState<"admin" | "user" | "viewer">("viewer");
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,8 +34,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (usr) => {
+    const unsubscribe = onAuthStateChanged(auth, async (usr) => {
       setUser(usr);
+      if (usr) {
+        // Ensure role exists in the database
+        await RoleDB.ensureRoleExists(usr.email || "");
+        // Fetch role from DB
+        const r = await RoleDB.getRole();
+        setRole(r);
+      } else {
+        setRole("viewer");
+      }
       setLoading(false);
     });
     return unsubscribe;
@@ -83,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
+        <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center relative z-10">
           <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
             <LogIn className="w-8 h-8" />
           </div>
@@ -154,7 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login: loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, role, loading, login: loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

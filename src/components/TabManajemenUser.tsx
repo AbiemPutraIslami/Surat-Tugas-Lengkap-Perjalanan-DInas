@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { RoleDB } from "@/lib/database";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+
+export function TabManajemenUser() {
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = RoleDB.subscribeAll((data) => {
+      setUsers(data);
+      setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  const handleRoleChange = async (userId: string, email: string, newRole: string) => {
+    try {
+      await RoleDB.updateRole(userId, email, newRole);
+      toast.success("Role berhasil diperbarui!");
+    } catch (e) {
+      // error handled by database.ts
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center p-12">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="bg-white border-b border-slate-100 pb-4">
+        <CardTitle className="text-xl font-bold text-slate-800">Manajemen Pengguna</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left text-slate-500">
+            <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+              <tr>
+                <th className="px-6 py-4 border-b border-slate-200">Email</th>
+                <th className="px-6 py-4 border-b border-slate-200 w-48">Role Askes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className="bg-white border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-6 py-4 font-medium text-slate-900">{u.email}</td>
+                  <td className="px-6 py-4">
+                    <select
+                      className="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
+                      value={u.role || "viewer"}
+                      onChange={(e) => handleRoleChange(u.id, u.email, e.target.value)}
+                    >
+                      <option value="viewer">Viewer</option>
+                      <option value="user">User</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={2} className="px-6 py-8 text-center text-slate-500">
+                    Tidak ada pengguna terdaftar.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

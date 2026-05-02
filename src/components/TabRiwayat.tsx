@@ -12,12 +12,17 @@ interface Props {
     selectedEmployees: Employee[],
     biayaMap: BiayaPegawaiMap
   ) => void;
+  role?: string;
+  email?: string;
 }
 
-export function TabRiwayat({ onLoadHistory }: Props) {
+export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
+
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
 
   useEffect(() => {
     const unsub = HistoryDB.subscribe((data) => {
@@ -152,6 +157,7 @@ export function TabRiwayat({ onLoadHistory }: Props) {
                         <ArrowRightCircle className="w-4 h-4 mr-2" /> Muat Data
                       </Button>
                     </Tooltip>
+                    {!isViewer && (
                     <Tooltip content="Hapus riwayat permanen">
                       <Button
                         variant="ghost"
@@ -161,6 +167,7 @@ export function TabRiwayat({ onLoadHistory }: Props) {
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </Tooltip>
+                    )}
                   </div>
                 </CardContent>
               </Card>

@@ -6,7 +6,7 @@ import { generateId } from "@/lib/utils";
 import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 
-export function TabPegawai() {
+export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -20,6 +20,9 @@ export function TabPegawai() {
   const [filterBidang, setFilterBidang] = useState("");
   const [sortField, setSortField] = useState<'nama' | 'nip' | 'jabatan'>('nama');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isAdmin = role === 'admin' || isBootstrappedAdmin;
 
   const uniqueBidang = Array.from(new Set(employees.map(e => e.bidang).filter(Boolean))) as string[];
 
@@ -127,6 +130,7 @@ export function TabPegawai() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      {isAdmin && (
       <div className="lg:col-span-4">
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
@@ -191,8 +195,9 @@ export function TabPegawai() {
           </CardContent>
         </Card>
       </div>
+      )}
       
-      <div className="lg:col-span-8">
+      <div className={!isAdmin ? "lg:col-span-12" : "lg:col-span-8"}>
         <Card className="border-slate-200 shadow-sm h-full max-h-[700px] flex flex-col">
           <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
             <div className="flex flex-col md:flex-row md:items-start lg:items-center justify-between gap-4">
@@ -267,7 +272,7 @@ export function TabPegawai() {
                     <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
                     <th className="px-6 py-4 font-semibold">Pangkat & Gol.</th>
                     <th className="px-6 py-4 font-semibold">Jabatan & Bidang</th>
-                    <th className="px-6 py-4 font-semibold text-right">Tindakan</th>
+                    {isAdmin && <th className="px-6 py-4 font-semibold text-right">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -289,6 +294,7 @@ export function TabPegawai() {
                           {emp.bidang || "Belum ada bidang"}
                         </div>
                       </td>
+                      {isAdmin && (
                       <td className="px-6 py-4 text-right align-top whitespace-nowrap">
                         <Tooltip content="Edit Pegawai" className="inline-flex mr-1">
                           <Button
@@ -309,6 +315,7 @@ export function TabPegawai() {
                           </Button>
                         </Tooltip>
                       </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

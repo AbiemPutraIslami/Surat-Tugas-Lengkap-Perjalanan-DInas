@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useState, useEffect } from "react";
-import { Users, FileText, Banknote, Navigation, History, RefreshCw, PlusCircle, AlertTriangle } from "lucide-react";
+import { Users, FileText, Banknote, Navigation, History, RefreshCw, AlertTriangle, ShieldCheck } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
 import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
+import { TabManajemenUser } from "./components/TabManajemenUser";
 import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
@@ -40,10 +41,20 @@ const emptySuratData: SuratData = {
 };
 
   export default function App() {
-  const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat">(() => {
+  const { user, role, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat" | "users">(() => {
     return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
+
+  const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local';
+  const isAdminUI = role === "admin" || isBootstrappedAdmin;
+  
+  // Ensure unauthorized users cannot stay on access restricted tabs
+  useEffect(() => {
+    if (activeTab === "users" && !isAdminUI) {
+      setActiveTab("surat");
+    }
+  }, [isAdminUI, activeTab]);
 
   // Shared State with localStorage Persistence
   const [suratData, setSuratData] = useState<SuratData>(() => {
@@ -111,7 +122,6 @@ const emptySuratData: SuratData = {
   }, [suratData, selectedEmployees, biayaMap]);
 
   const confirmReset = () => {
-
     setSuratData({ ...emptySuratData });
     setSelectedEmployees([]);
     setBiayaMap({});
@@ -160,7 +170,12 @@ const emptySuratData: SuratData = {
             </div>
             
             <div className="flex items-center gap-3">
-               <span className="text-sm text-slate-300 hidden md:inline-block">{user?.email}</span>
+               <span className="text-sm text-slate-300 hidden md:inline-block">
+                 {user?.email} 
+                 {role === 'admin' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900/50 text-blue-200 border border-blue-800">Admin</span>}
+                 {role === 'user' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">User</span>}
+                 {role === 'viewer' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Viewer</span>}
+               </span>
                <Button onClick={logout} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 px-3">
                  <LogOut className="w-4 h-4 mr-2" />
                  Keluar
@@ -231,6 +246,22 @@ const emptySuratData: SuratData = {
                 </div>
                 Riwayat
               </button>
+              {isAdminUI && (
+                <button
+                  onClick={() => setActiveTab("users")}
+                  className={cn(
+                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    activeTab === "users"
+                      ? "border-blue-600 text-blue-600"
+                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                  )}
+                >
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "users" ? "bg-blue-100/50" : "bg-slate-100")}>
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  Manajemen User
+                </button>
+              )}
             </div>
             
             <div className="flex items-center pl-4 shrink-0 sticky right-0 bg-white shadow-[-8px_0_10px_rgba(255,255,255,1)] py-2 z-10 hidden sm:flex">
@@ -254,7 +285,7 @@ const emptySuratData: SuratData = {
 
       {/* MAIN CONTENT AREA */}
       <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
-        {activeTab === "pegawai" && <TabPegawai />}
+        {activeTab === "pegawai" && <TabPegawai role={role} email={user?.email || ""} />}
         
         {activeTab === "surat" && (
           <TabSuratTugas 
@@ -262,6 +293,8 @@ const emptySuratData: SuratData = {
             setSuratData={setSuratData} 
             selectedEmployees={selectedEmployees} 
             setSelectedEmployees={setSelectedEmployees} 
+            role={role}
+            email={user?.email || ""}
           />
         )}
         
@@ -273,6 +306,8 @@ const emptySuratData: SuratData = {
             setBiayaMap={setBiayaMap}
             logoUrl={logoUrl}
             setLogoUrl={setLogoUrl}
+            role={role}
+            email={user?.email || ""}
           />
         )}
 
@@ -284,7 +319,13 @@ const emptySuratData: SuratData = {
               setBiayaMap(biaya);
               setActiveTab("biaya");
             }} 
+            role={role}
+            email={user?.email || ""}
           />
+        )}
+
+        {activeTab === "users" && isAdminUI && (
+          <TabManajemenUser />
         )}
       </main>
 

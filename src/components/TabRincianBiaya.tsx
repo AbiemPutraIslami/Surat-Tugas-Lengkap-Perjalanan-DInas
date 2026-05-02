@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
@@ -16,6 +16,8 @@ interface Props {
   setBiayaMap: (b: BiayaPegawaiMap) => void;
   logoUrl: string;
   setLogoUrl: (l: string) => void;
+  role?: string;
+  email?: string;
 }
 
 const KATEGORI_OPTIONS = [
@@ -32,12 +34,21 @@ const KATEGORI_OPTIONS = [
   { value: "Lainnya", label: "Lainnya..." },
 ];
 
-export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl }: Props) {
+export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
+  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
+
+  useEffect(() => {
+    const unsub = HistoryDB.subscribe(setHistoryItems);
+    return () => unsub();
+  }, []);
+
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
   
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
@@ -205,7 +216,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     const title = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
     
     // Check if duplicate history item
-    const allHistory = HistoryDB.get();
+    const allHistory = historyItems;
     const existingIndex = allHistory.findIndex(h => h.suratData.noSurat && h.suratData.tglSurat && h.suratData.noSurat === suratData.noSurat && h.suratData.tglSurat === suratData.tglSurat);
     
     if (existingIndex !== -1) {
@@ -218,6 +229,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   };
 
   const executeSaveHistory = (overwriteId: string | null, isAutoSave: boolean, title?: string) => {
+    if (isViewer) return;
+
     const defaultTitle = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
     const historyItem: HistoryItem = {
       id: overwriteId || generateId(),
@@ -308,6 +321,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel (Rincian, Kwitansi & Rekap)"}
             </Button>
           </Tooltip>
+          {!isViewer && (
           <div className="flex gap-3">
             <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
               <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="w-full flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
@@ -316,6 +330,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               </Button>
             </Tooltip>
           </div>
+          )}
         </div>
       </div>
 

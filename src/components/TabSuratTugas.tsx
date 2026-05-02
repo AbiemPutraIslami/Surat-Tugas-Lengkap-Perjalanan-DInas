@@ -11,9 +11,11 @@ interface Props {
   setSuratData: (d: SuratData) => void;
   selectedEmployees: Employee[];
   setSelectedEmployees: (e: Employee[]) => void;
+  role?: string;
+  email?: string;
 }
 
-export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees }: Props) {
+export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees, role, email }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
   const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
   const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
@@ -23,6 +25,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isAdmin = role === 'admin' || isBootstrappedAdmin;
+  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
+
 
   useEffect(() => {
     const unsubEmp = EmployeeDB.subscribe((data) => {
@@ -180,42 +187,42 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               <div className="space-y-1">
                 <Label requiredIndicator>Nomor Surat</Label>
                 <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
-                  <Input value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
+                  <Input readOnly={isViewer} value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
                 </Tooltip>
               </div>
               <div className="space-y-1">
                 <Label requiredIndicator>Tanggal Surat</Label>
-                <Input type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
+                <Input readOnly={isViewer} type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>Asal Surat</Label>
-                <Input value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
+                <Input readOnly={isViewer} value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
               </div>
               <div className="space-y-1">
                 <Label>Nomor Surat Asal</Label>
-                <Input value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
+                <Input readOnly={isViewer} value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
               </div>
             </div>
 
               <div className="space-y-1">
                 <Label requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
                 <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
-                  <Input value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+                  <Input readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
                 </Tooltip>
               </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label requiredIndicator>Tempat / Instansi Tujuan</Label>
-                <Input value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
+                <Input readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
               </div>
               <div className="space-y-1">
                 <Label requiredIndicator>Kota Tujuan</Label>
                 <Tooltip content="Nama kota tempat instansi/hotel berada" className="w-full">
-                  <Input value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+                  <Input readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
                 </Tooltip>
               </div>
             </div>
@@ -223,11 +230,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label requiredIndicator>Tanggal Berangkat</Label>
-                <Input type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
+                <Input readOnly={isViewer} type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
               </div>
               <div className="space-y-1">
                 <Label requiredIndicator>Tanggal Kembali</Label>
-                <Input type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
+                <Input readOnly={isViewer} type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
               </div>
             </div>
             
@@ -396,27 +403,31 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                           {templateFile?.id === tpl.id && (
                             <CheckCircle className="w-4 h-4 text-blue-600 flex-shrink-0 mr-1" />
                           )}
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={(e) => { 
-                              e.stopPropagation(); 
-                              setEditingTemplateId(tpl.id);
-                              setEditingTemplateName(tpl.name);
-                            }} 
-                            className="h-7 px-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50"
-                            disabled={editingTemplateId === tpl.id}
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
-                            className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          {isAdmin && (
+                            <>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                onClick={(e) => { 
+                                  e.stopPropagation(); 
+                                  setEditingTemplateId(tpl.id);
+                                  setEditingTemplateName(tpl.name);
+                                }} 
+                                className="h-7 px-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                                disabled={editingTemplateId === tpl.id}
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
+                                className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -424,21 +435,23 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 </div>
               )}
 
-              <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center transition-colors hover:border-slate-300 bg-slate-50">
-                <Upload className="w-6 h-6 text-slate-400 mx-auto mb-3" />
-                <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
-                <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
-                <div className="flex justify-center mb-4">
-                  <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="hidden" />
-                  <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
-                    Pilih File .docx
-                  </label>
-                </div>
-                <details className="text-left bg-white border border-slate-200 shadow-sm rounded-lg p-0 text-sm w-full overflow-hidden">
-                  <summary className="font-medium cursor-pointer text-slate-700 hover:bg-slate-50 p-4 focus:outline-none border-b border-transparent open:border-slate-100 transition-colors">
-                    Panduan & Daftar Variabel Template (Klik untuk membuka)
-                  </summary>
-                  <div className="p-4 bg-slate-50/50 space-y-4 h-[400px] overflow-y-auto">
+              {isAdmin && (
+                <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center transition-colors hover:border-slate-300 bg-slate-50">
+                  <Upload className="w-6 h-6 text-slate-400 mx-auto mb-3" />
+                  <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
+                  <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
+                  <div className="flex justify-center mb-4">
+                    <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="hidden" />
+                    <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
+                      Pilih File .docx
+                    </label>
+                  </div>
+                  <details className="text-left bg-white border border-slate-200 shadow-sm rounded-lg p-0 text-sm w-full overflow-hidden">
+                    <summary className="font-medium cursor-pointer text-slate-700 hover:bg-slate-50 p-4 focus:outline-none border-b border-transparent open:border-slate-100 transition-colors">
+                      Panduan & Daftar Variabel Template (Klik untuk membuka)
+                    </summary>
+                    <div className="p-4 bg-slate-50/50 space-y-4 h-[400px] overflow-y-auto">
+
                     
                     <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
                       <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
@@ -543,6 +556,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                   </div>
                 </details>
               </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">

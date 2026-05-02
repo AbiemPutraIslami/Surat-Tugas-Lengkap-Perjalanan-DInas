@@ -19,7 +19,7 @@ service cloud.firestore {
     }
     
     function isBootstrappedAdmin() {
-      return request.auth.token.email == 'abiemputra1@gmail.com' || request.auth.token.email == 'admin@sppd.local';
+      return request.auth != null && request.auth.token != null && request.auth.token.email != null && (request.auth.token.email == 'abiemputra1@gmail.com' || request.auth.token.email == 'admin@sppd.local');
     }
     function isAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin'); }
     function isUserOrAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin' || getUserRole() == 'user'); }

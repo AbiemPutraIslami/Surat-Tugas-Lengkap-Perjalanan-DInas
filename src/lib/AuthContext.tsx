@@ -37,11 +37,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (usr) => {
       setUser(usr);
       if (usr) {
-        // Ensure role exists in the database
-        await RoleDB.ensureRoleExists(usr.email || "");
-        // Fetch role from DB
-        const r = await RoleDB.getRole();
-        setRole(r);
+        try {
+          // Ensure role exists in the database
+          await RoleDB.ensureRoleExists(usr.email || "");
+          // Fetch role from DB
+          const r = await RoleDB.getRole();
+          setRole(r);
+        } catch (e) {
+          console.error("Auth init error", e);
+          setRole("viewer");
+        }
       } else {
         setRole("viewer");
       }

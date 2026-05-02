@@ -56,6 +56,7 @@ export const generateWord = async (
     const pengikut = pengikutRaw.map((p, idx) => ({
       no: idx + 1,
       nama: p.nama,
+      nama_nowrap: p.nama.replace(/ /g, '\u00A0'),
       nip: p.nip,
       pangkat: p.pangkat,
       golongan: p.golongan || "",
@@ -66,10 +67,12 @@ export const generateWord = async (
     const semua_pegawai = pegawaiArr.map((p, idx) => ({
       no: idx + 1,
       nama: p.nama,
+      nama_nowrap: p.nama.replace(/ /g, '\u00A0'),
       nip: p.nip,
       pangkat: p.pangkat,
       golongan: p.golongan || "",
       pangkat_gol: p.pangkat + (p.golongan ? ` / ${p.golongan}` : ""),
+      pangkat_gol_nowrap: (p.pangkat + (p.golongan ? ` / ${p.golongan}` : "")).replace(/ /g, '\u00A0'),
       jabatan: p.jabatan,
       bidang: p.bidang || "",
     }));

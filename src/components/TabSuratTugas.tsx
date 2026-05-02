@@ -531,12 +531,19 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                           <strong className="block text-slate-700 mb-1">Memanggil Individu Spesifik:</strong>
                           <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
                           <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ...dst.</pre>
-                            <div>
-                              <strong className="block text-slate-700 mb-1">Trik MS Word (Tabel AutoFit & Anti Wrap):</strong>
-                              <p className="text-[11px] text-slate-500 mb-1">
-                                <strong>1. AutoFit Tabel:</strong> Di MS Word, klik area tabel &gt; ke menu <strong>Layout</strong> (Table Tools) &gt; Pilih <strong>AutoFit</strong> &gt; Pilih <strong>AutoFit Contents</strong>. Ini membuat kolom menyesuaikan sendiri.<br/>
-                                <strong>2. Paksa 1 Baris (No Wrap):</strong> Tambahkan <code>_nowrap</code> pada variabel agar 1 baris utuh. Cth: <code>{'{nama_nowrap}'}</code>, <code>{'{pangkat_gol_nowrap}'}</code>.
-                              </p>
+                            <div className="mt-4 pt-3 border-t border-slate-200">
+                              <strong className="block text-slate-700 mb-2">Trik MS Word (Tabel & Lebar Kolom):</strong>
+                              <ul className="text-[11px] text-slate-500 space-y-2 list-decimal pl-4">
+                                <li>
+                                  <strong>Fixed Column Width (Agar ukuran tabel tidak berubah):</strong> Blok kolom tabel di MS Word (misal kolom "NO") &gt; pergi ke menu <strong>Layout</strong> (Table Tools) &gt; isikan angka lebarnya pada <strong>Width</strong> (contoh: <code>1 cm</code>) &gt; klik <strong>AutoFit</strong> &gt; pilih <strong>Fixed Column Width</strong>.
+                                </li>
+                                <li>
+                                  <strong>Mencegah AutoFit:</strong> Klik kanan pada tabel MS Word &gt; <strong>Table Properties</strong> &gt; klik tab <strong>Table</strong> &gt; klik tombol <strong>Options...</strong> &gt; hilangkan centang pada opsi <strong>Automatically resize to fit contents</strong>.
+                                </li>
+                                <li>
+                                  <strong>Paksa 1 Baris (No Wrap text):</strong> Tambahkan akhiran <code>_nowrap</code> pada variabel agar kata-kata tidak turun ke baris baru. Cth: <code>{'{nama_nowrap}'}</code>, <code>{'{pangkat_gol_nowrap}'}</code>.
+                                </li>
+                              </ul>
                             </div>
                         </div>
                       </div>

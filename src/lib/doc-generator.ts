@@ -1,7 +1,7 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { saveAs } from "file-saver";
-import { formatTanggal, calculateDuration, getHari } from "./utils";
+import { formatTanggal, calculateDuration, getHari, formatNIP } from "./utils";
 import { Employee, SuratData } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -57,7 +57,7 @@ export const generateWord = async (
       no: idx + 1,
       nama: p.nama,
       nama_nowrap: p.nama.replace(/ /g, '\u00A0'),
-      nip: p.nip,
+      nip: formatNIP(p.nip),
       pangkat: p.pangkat,
       golongan: p.golongan || "",
       jabatan: p.jabatan,
@@ -68,7 +68,7 @@ export const generateWord = async (
       no: idx + 1,
       nama: p.nama,
       nama_nowrap: p.nama.replace(/ /g, '\u00A0'),
-      nip: p.nip,
+      nip: formatNIP(p.nip),
       pangkat: p.pangkat,
       golongan: p.golongan || "",
       pangkat_gol: p.pangkat + (p.golongan ? ` / ${p.golongan}` : ""),
@@ -128,13 +128,13 @@ export const generateWord = async (
       durasi_angka: durasiAngka.toString(),
       durasi_terbilang: durasiTerbilangStr,
       namaketua: ketua.nama,
-      nipketua: ketua.nip,
+      nipketua: formatNIP(ketua.nip),
       pangkatketua: ketua.pangkat,
       golonganketua: ketua.golongan || "",
       jabatanketua: ketua.jabatan,
       bidangketua: ketua.bidang || "",
       pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
-      pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
+      pejabat_nip: formatNIP(surat.pejabatPenandatangan?.nip || "........"),
       pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
       pengikut: pengikut,
       semua_pegawai: semua_pegawai,
@@ -146,7 +146,7 @@ export const generateWord = async (
     pegawaiArr.forEach((p, index) => {
       const idx = index + 1;
       data[`pegawai${idx}`] = p.nama;
-      data[`nip${idx}`] = p.nip;
+      data[`nip${idx}`] = formatNIP(p.nip);
       data[`pangkat${idx}`] = p.pangkat;
       data[`golongan${idx}`] = p.golongan || "";
       data[`jabatan${idx}`] = p.jabatan;

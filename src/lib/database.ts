@@ -67,7 +67,7 @@ export const RoleDB = {
       const docRef = doc(db, `userRoles/${userId}`);
       const docSnap = await getDoc(docRef);
       if (!docSnap.exists()) {
-        const initialRole = (email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local') ? 'admin' : 'viewer';
+        const initialRole = (email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local') ? 'admin' : 'viewer';
         await setDoc(docRef, { id: userId, email, role: initialRole });
       }
     } catch (e) {

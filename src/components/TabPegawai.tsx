@@ -21,7 +21,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const [sortField, setSortField] = useState<'nama' | 'nip' | 'jabatan'>('nama');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
 
   const uniqueBidang = Array.from(new Set(employees.map(e => e.bidang).filter(Boolean))) as string[];

@@ -63,7 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     
     // Add default domain if missing to support "admin" username
-    const formattedEmail = email.includes("@") ? email : `${email}@sppd.local`;
+    let formattedEmail = email;
+    if (email.toLowerCase() === 'admin') {
+      formattedEmail = 'superadmin@sppd.local';
+    } else if (!email.includes("@")) {
+      formattedEmail = `${email}@sppd.local`;
+    }
 
     setAuthLoading(true);
     try {
@@ -134,7 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 type="text" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="misal: abiem atau abiem@email.com"
+                placeholder="misal: admin, abiem atau abiem@email.com"
                 className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>

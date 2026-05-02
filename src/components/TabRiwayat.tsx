@@ -21,7 +21,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [search, setSearch] = useState("");
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
 
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isViewer = role === 'viewer' && !isBootstrappedAdmin;
 
   useEffect(() => {

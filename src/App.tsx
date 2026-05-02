@@ -46,7 +46,7 @@ const emptySuratData: SuratData = {
     return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
 
-  const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local';
+  const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
   const isAdminUI = role === "admin" || isBootstrappedAdmin;
   
   // Ensure unauthorized users cannot stay on access restricted tabs

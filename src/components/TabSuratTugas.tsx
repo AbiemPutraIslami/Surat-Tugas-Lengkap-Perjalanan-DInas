@@ -26,7 +26,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
   const isViewer = role === 'viewer' && !isBootstrappedAdmin;
 

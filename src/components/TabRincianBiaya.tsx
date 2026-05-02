@@ -47,7 +47,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     return () => unsub();
   }, []);
 
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local';
+  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isViewer = role === 'viewer' && !isBootstrappedAdmin;
   
   // Custom smart calculator state tied to a row

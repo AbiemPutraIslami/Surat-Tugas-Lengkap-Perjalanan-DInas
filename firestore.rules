@@ -19,7 +19,7 @@ service cloud.firestore {
     }
     
     function isBootstrappedAdmin() {
-      return request.auth != null && request.auth.token != null && request.auth.token.email != null && (request.auth.token.email == 'abiemputra1@gmail.com' || request.auth.token.email == 'admin@sppd.local');
+      return request.auth != null && request.auth.token != null && request.auth.token.email != null && (request.auth.token.email == 'abiemputra1@gmail.com' || request.auth.token.email == 'admin@sppd.local' || request.auth.token.email == 'superadmin@sppd.local');
     }
     function isAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin'); }
     function isUserOrAdmin() { return isSignedIn() && (isBootstrappedAdmin() || getUserRole() == 'admin' || getUserRole() == 'user'); }
@@ -105,7 +105,7 @@ service cloud.firestore {
         && incoming().keys().hasAll(['id', 'email', 'role'])
         && incoming().keys().size() == 3
         && incoming().id == request.auth.uid
-        && (incoming().role == 'viewer' || (incoming().role == 'admin' && (incoming().email == 'abiemputra1@gmail.com' || incoming().email == 'admin@sppd.local')));
+        && (incoming().role == 'viewer' || (incoming().role == 'admin' && (incoming().email == 'abiemputra1@gmail.com' || incoming().email == 'admin@sppd.local' || incoming().email == 'superadmin@sppd.local')));
 
       allow update: if isAdmin()
         && incoming().keys().hasAll(['id', 'email', 'role'])

@@ -443,53 +443,98 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                     Pilih File .docx
                   </label>
                 </div>
-                <details className="text-left bg-white border rounded-md p-3 text-xs w-full">
-                  <summary className="font-medium cursor-pointer text-slate-700 hover:text-blue-600 focus:outline-none">
-                    Daftar Lengkap Variabel Template (Klik untuk membuka)
+                <details className="text-left bg-white border border-slate-200 shadow-sm rounded-lg p-0 text-sm w-full overflow-hidden">
+                  <summary className="font-medium cursor-pointer text-slate-700 hover:bg-slate-50 p-4 focus:outline-none border-b border-transparent open:border-slate-100 transition-colors">
+                    Panduan & Daftar Variabel Template (Klik untuk membuka)
                   </summary>
-                  <div className="mt-3 text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li><code>{'{nosurat}'}</code> : Nomor Surat</li>
-                      <li><code>{'{asalsurat}'}</code> : Asal Surat</li>
-                      <li><code>{'{nosuratasal}'}</code> : Nomor Surat Asal</li>
-                      <li><code>{'{maksud}'}</code> : Maksud Perjalanan Dinas</li>
-                      <li><code>{'{tempat}'}</code> : Tempat / Instansi Tujuan</li>
-                      <li><code>{'{tujuan}'}</code> : Kota Tujuan</li>
-                      <li><code>{'{kode_rekening}'}</code> : Kode Rekening (Otomatis berdasarkan kota tujuan)</li>
-                      <li><code>{'{tgl_berangkat}'}</code> : Tanggal Berangkat (Lengkap)</li>
-                      <li><code>{'{tgl_berangkat_angka}'}</code> : Tanggal Berangkat Saja (Angka, cth: 15)</li>
-                      <li><code>{'{tgl_kembali}'}</code> : Tanggal Kembali (Lengkap)</li>
-                      <li><code>{'{tgl_kembali_angka}'}</code> : Tanggal Kembali Saja (Angka, cth: 20)</li>
-                      <li><code>{'{hari_berangkat}'}</code> : Nama Hari Berangkat (cth: Senin)</li>
-                      <li><code>{'{hari_kembali}'}</code> : Nama Hari Kembali (cth: Rabu)</li>
-                      <li><code>{'{hari_gabungan}'}</code> : Hari Jika Sama (Senin), Beda (Senin - Selasa)</li>
-                      <li><code>{'{tanggal_gabungan}'}</code> : Tgl Jika Sama (20 April), Beda (20 - 21 April)</li>
-                      <li><code>{'{hari_tanggal_gabungan}'}</code> : Cerdas format (Senin / 20 April Atau Senin - Selasa / 20 - 21 April)</li>
-                      <li><code>{'{tgl_berangkat_terbilang}'}</code> : Tgl Berangkat Dlm Teks (cth: Dua Puluh Satu)</li>
-                      <li><code>{'{tgl_kembali_terbilang}'}</code> : Tgl Kembali Dlm Teks</li>
-                      <li><code>{'{tgl_surat}'}</code> : Tanggal Surat</li>
-                    </ul>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li><code>{'{tahun_berangkat_terbilang}'}</code> : Tahun Berangkat Dlm Teks</li>
-                      <li><code>{'{tahun_kembali_terbilang}'}</code> : Tahun Kembali Dlm Teks</li>
-                      <li><code>{'{durasi_angka}'}</code> : Durasi Angka (Lama Hari)</li>
-                      <li><code>{'{durasi_terbilang}'}</code> : Durasi Terbilang (Lama Hari)</li>
-                      <li><code>{'{namaketua}'}</code> : Nama Ketua</li>
-                      <li><code>{'{nipketua}'}</code> : NIP Ketua</li>
-                      <li><code>{'{pangkatketua}'}</code> : Pangkat Ketua</li>
-                      <li><code>{'{golonganketua}'}</code> : Golongan Ketua</li>
-                      <li><code>{'{jabatanketua}'}</code> : Jabatan Ketua</li>
-                      <li><code>{'{pejabat_nama}'}</code> : Pejabat Penandatangan</li>
-                    </ul>
-                    <div className="col-span-1 sm:col-span-2 mt-2 pt-2 border-t text-[11px] bg-slate-50 p-2 rounded">
-                      <strong className="block text-slate-700 mb-1">Mencetak Daftar Pengikut (Gunakan Loop):</strong>
-                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">{'`{#pengikut}\n{no}. {nama} ({nip})\n{/pengikut}`'}</pre>
+                  <div className="p-4 bg-slate-50/50 space-y-4 h-[400px] overflow-y-auto">
+                    
+                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                        Data Umum Surat
+                      </div>
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                        <div className="flex gap-2"><code>{'{nosurat}'}</code><span>: Nomor Surat</span></div>
+                        <div className="flex gap-2"><code>{'{asalsurat}'}</code><span>: Asal Surat</span></div>
+                        <div className="flex gap-2"><code>{'{nosuratasal}'}</code><span>: Nomor Surat Asal</span></div>
+                        <div className="flex gap-2"><code>{'{maksud}'}</code><span>: Maksud Perjalanan</span></div>
+                        <div className="flex gap-2"><code>{'{tempat}'}</code><span>: Tempat / Instansi</span></div>
+                        <div className="flex gap-2"><code>{'{tujuan}'}</code><span>: Kota Tujuan</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{kode_rekening}'}</code><span>: Kode Rekening (Otomatis berdasar kota tujuan)</span></div>
+                        <div className="flex gap-2"><code>{'{tgl_surat}'}</code><span>: Tanggal Surat</span></div>
+                        <div className="flex gap-2"><code>{'{pejabat_nama}'}</code><span>: Pejabat Penandatangan</span></div>
+                      </div>
                     </div>
-                    <div className="col-span-1 sm:col-span-2 text-[11px] bg-slate-50 p-2 rounded">
-                      <strong className="block text-slate-700 mb-1">Panggil Individu Pilihan:</strong>
-                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
-                      <pre className="font-mono text-slate-800 bg-slate-200/50 p-2 rounded mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ... dan seterusnya.</pre>
+
+                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                        Waktu & Durasi Perjalanan
+                      </div>
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                        <div className="flex gap-2"><code>{'{tgl_berangkat}'}</code><span>: Tgl Berangkat (Lengkap)</span></div>
+                        <div className="flex gap-2"><code>{'{tgl_kembali}'}</code><span>: Tgl Kembali (Lengkap)</span></div>
+                        <div className="flex gap-2"><code>{'{tgl_berangkat_angka}'}</code><span>: Tgl Berangkat (Angka)</span></div>
+                        <div className="flex gap-2"><code>{'{tgl_kembali_angka}'}</code><span>: Tgl Kembali (Angka)</span></div>
+                        <div className="flex gap-2"><code>{'{hari_berangkat}'}</code><span>: Hari Berangkat (Teks)</span></div>
+                        <div className="flex gap-2"><code>{'{hari_kembali}'}</code><span>: Hari Kembali (Teks)</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_gabungan}'}</code><span className="text-slate-500">Cth: Senin Atau Senin - Selasa</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{tanggal_gabungan}'}</code><span className="text-slate-500">Cth: 20 April Atau 20 - 21 April</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_tanggal_gabungan}'}</code><span className="text-slate-500">Cth: Senin / 20 April Atau Senin - Selasa / 20 - 21 April</span></div>
+                        <div className="flex gap-2"><code>{'{durasi_angka}'}</code><span>: Lama Hari (Angka)</span></div>
+                        <div className="flex gap-2"><code>{'{durasi_terbilang}'}</code><span>: Lama Hari (Teks)</span></div>
+                      </div>
                     </div>
+                    
+                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                        Variabel Terbilang (Teks)
+                      </div>
+                      <div className="p-3 grid grid-cols-1 gap-y-2 text-xs text-slate-600">
+                        <div className="flex gap-2"><code>{'{tgl_berangkat_terbilang}'}</code><span>: Tgl Berangkat (Cth: Dua Puluh Satu)</span></div>
+                        <div className="flex gap-2"><code>{'{tgl_kembali_terbilang}'}</code><span>: Tgl Kembali</span></div>
+                        <div className="flex gap-2"><code>{'{tahun_berangkat_terbilang}'}</code><span>: Tahun Berangkat</span></div>
+                        <div className="flex gap-2"><code>{'{tahun_kembali_terbilang}'}</code><span>: Tahun Kembali</span></div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                        Data Pegawai (Ketua / Pertama)
+                      </div>
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                        <div className="flex gap-2"><code>{'{namaketua}'}</code><span>: Nama Ketua</span></div>
+                        <div className="flex gap-2"><code>{'{nipketua}'}</code><span>: NIP Ketua</span></div>
+                        <div className="flex gap-2"><code>{'{pangkatketua}'}</code><span>: Pangkat Ketua</span></div>
+                        <div className="flex gap-2"><code>{'{golonganketua}'}</code><span>: Golongan Ketua</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{jabatanketua}'}</code><span>: Jabatan Ketua</span></div>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-100 border border-slate-200 rounded-md overflow-hidden text-xs">
+                      <div className="bg-slate-200 px-3 py-2 font-semibold text-slate-700 border-b border-slate-200">
+                        Panduan Looping & Logika Kondisi
+                      </div>
+                      <div className="p-3 space-y-3">
+                        <div>
+                          <strong className="block text-slate-700 mb-1">Mencetak Daftar Pengikut (Tidak Termasuk Ketua):</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`{#pengikut}\n{no}. {nama} ({nip})\n{/pengikut}`'}</pre>
+                        </div>
+                        <div>
+                          <strong className="block text-slate-700 mb-1">Mencetak Semua Pegawai Secara Berurutan (Termasuk Ketua):</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`{#semua_pegawai}\n{no}. {nama} - {pangkat_gol} - {jabatan}\n{/semua_pegawai}`'}</pre>
+                        </div>
+                        <div>
+                          <strong className="block text-slate-700 mb-1">Logika Menampilkan Teks Jika Pegawai Lebih Dari 1:</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`Kepada:\n{#is_satu_pegawai}{namaketua}{/is_satu_pegawai}\n{#is_banyak_pegawai}Terlampir{/is_banyak_pegawai}`'}</pre>
+                        </div>
+                        <div>
+                          <strong className="block text-slate-700 mb-1">Memanggil Individu Spesifik:</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
+                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ...dst.</pre>
+                        </div>
+                      </div>
+                    </div>
+                    
                   </div>
                 </details>
               </div>

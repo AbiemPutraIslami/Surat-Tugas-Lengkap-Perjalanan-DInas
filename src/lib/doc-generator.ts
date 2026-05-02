@@ -63,6 +63,17 @@ export const generateWord = async (
       bidang: p.bidang || "",
     }));
 
+    const semua_pegawai = pegawaiArr.map((p, idx) => ({
+      no: idx + 1,
+      nama: p.nama,
+      nip: p.nip,
+      pangkat: p.pangkat,
+      golongan: p.golongan || "",
+      pangkat_gol: p.pangkat + (p.golongan ? ` / ${p.golongan}` : ""),
+      jabatan: p.jabatan,
+      bidang: p.bidang || "",
+    }));
+
     const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
     const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
 
@@ -123,6 +134,9 @@ export const generateWord = async (
       pejabat_nip: surat.pejabatPenandatangan?.nip || "........",
       pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
       pengikut: pengikut,
+      semua_pegawai: semua_pegawai,
+      is_satu_pegawai: pegawaiArr.length === 1,
+      is_banyak_pegawai: pegawaiArr.length > 1,
     };
 
     // Tambahkan variabel individual (pegawai1, nip1, pegawai2, nip2, dsb)

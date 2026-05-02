@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'nama', 'nip', 'pangkat', 'jabatan', 'userId'])
+        && data.id is string && data.id.size() <= 128
+        && data.nama is string && data.nama.size() <= 200
+        && data.nip is string && data.nip.size() <= 100
+        && data.pangkat is string && data.pangkat.size() <= 100
+        // golongan and bidang are optional, so if exist they must be string
+        && (!data.keys().hasAny(['golongan']) || (data.golongan is string && data.golongan.size() <= 100))
+        && (!data.keys().hasAny(['bidang']) || (data.bidang is string && data.bidang.size() <= 100))
+        && data.jabatan is string && data.jabatan.size() <= 100
+        && data.userId == request.auth.uid;
+    }
+    
+    function isValidHistory(data) {
+      return data.keys().hasAll(['id', 'date', 'data', 'type', 'userId'])
+        && data.id is string && data.id.size() <= 128
+        && data.date is string && data.date.size() <= 50
+        && data.data is map 
+        && data.type is string && data.type.size() <= 50
+        && data.userId == request.auth.uid;
+    }
+    
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['id', 'name', 'content', 'userId'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.content is string && data.content.size() <= 1048576 // 1MB max roughly
+        && data.userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      // It's a structured path so users/{userId} acts as a parent
+      match /employees/{employeeId} {
+        allow read: if isSignedIn() && userId == request.auth.uid;
+        allow list: if isSignedIn() && userId == request.auth.uid;
+        
+        allow create: if isSignedIn() 
+          && isValidId(userId) && isValidId(employeeId)
+          && userId == request.auth.uid
+          && isValidEmployee(incoming())
+          && incoming().keys().size() >= 6 && incoming().keys().size() <= 8;
+          
+        allow update: if isSignedIn() 
+          && isValidId(userId) && isValidId(employeeId)
+          && userId == request.auth.uid
+          && isValidEmployee(incoming())
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nip', 'pangkat', 'golongan', 'jabatan', 'bidang']);
+          
+        allow delete: if isSignedIn() 
+          && isValidId(userId) && isValidId(employeeId)
+          && userId == request.auth.uid;
+      }
+      
+      match /history/{historyId} {
+        allow read: if isSignedIn() && userId == request.auth.uid;
+        allow list: if isSignedIn() && userId == request.auth.uid;
+        
+        allow create: if isSignedIn() 
+          && isValidId(userId) && isValidId(historyId)
+          && userId == request.auth.uid
+          && isValidHistory(incoming())
+          && incoming().keys().size() == 5;
+          
+        allow update: if isSignedIn() 
+          && isValidId(userId) && isValidId(historyId)
+          && userId == request.auth.uid
+          && isValidHistory(incoming())
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'data', 'type']);
+          
+        allow delete: if isSignedIn() 
+          && isValidId(userId) && isValidId(historyId)
+          && userId == request.auth.uid;
+      }
+      
+      match /templates/{templateId} {
+        allow read: if isSignedIn() && userId == request.auth.uid;
+        allow list: if isSignedIn() && userId == request.auth.uid;
+        
+        allow create: if isSignedIn() 
+          && isValidId(userId) && isValidId(templateId)
+          && userId == request.auth.uid
+          && isValidTemplate(incoming())
+          && incoming().keys().size() == 4;
+          
+        allow update: if false; // Just delete and recreate typical for templates maybe? Let's just allow no updates for now or allow all fields.
+          
+        allow delete: if isSignedIn() 
+          && isValidId(userId) && isValidId(templateId)
+          && userId == request.auth.uid;
+      }
+    }
+  }
+}

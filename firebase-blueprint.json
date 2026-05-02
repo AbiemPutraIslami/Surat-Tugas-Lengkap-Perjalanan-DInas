@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "employee": {
+      "title": "Employee",
+      "description": "Employee details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nama": { "type": "string" },
+        "nip": { "type": "string" },
+        "pangkat": { "type": "string" },
+        "golongan": { "type": "string" },
+        "jabatan": { "type": "string" },
+        "bidang": { "type": "string" },
+        "userId": { "type": "string", "description": "The current user ID who owns the record" }
+      },
+      "required": ["id", "nama", "nip", "pangkat", "jabatan", "userId"]
+    },
+    "historyItem": {
+      "title": "History Item",
+      "description": "History of generated SPPD",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "data": { "type": "object" },
+        "type": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["id", "date", "data", "type", "userId"]
+    },
+    "templateItem": {
+      "title": "Template Item",
+      "description": "Word docx template content",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "content": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["id", "name", "content", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/employee" },
+      "description": "User's employee data"
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/historyItem" },
+      "description": "User's history data"
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/templateItem" },
+      "description": "User's template data"
+    }
+  }
+}

@@ -14,6 +14,10 @@ import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 
+import { EmployeeDB, HistoryDB } from "@/lib/database";
+import { LogOut } from "lucide-react";
+import { useAuth } from "./lib/AuthContext";
+
 const emptySuratData: SuratData = {
   noSurat: "",
   tglSurat: new Date().toISOString().split("T")[0],
@@ -35,7 +39,8 @@ const emptySuratData: SuratData = {
   }
 };
 
-export default function App() {
+  export default function App() {
+  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat">(() => {
     return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
@@ -90,17 +95,7 @@ export default function App() {
         biayaMap
       };
 
-      const all = localStorage.getItem("sppd_history") 
-        ? JSON.parse(localStorage.getItem("sppd_history")!) 
-        : [];
-      
-      const existingIdx = all.findIndex((h: any) => h.id === "auto-save-draft");
-      if (existingIdx > -1) {
-        all[existingIdx] = historyItem;
-      } else {
-        all.unshift(historyItem);
-      }
-      localStorage.setItem("sppd_history", JSON.stringify(all));
+      HistoryDB.add(historyItem).catch(console.error);
     };
 
     // Auto-save every 30 seconds
@@ -162,6 +157,14 @@ export default function App() {
                 <h1 className="text-lg font-semibold tracking-tight text-white leading-tight">Sistem Administrasi Perjalanan Dinas</h1>
                 <p className="text-[13px] text-slate-400 font-medium">Otomasi Surat Tugas & Laporan Biaya • V1.0</p>
               </div>
+            </div>
+            
+            <div className="flex items-center gap-3">
+               <span className="text-sm text-slate-300 hidden md:inline-block">{user?.email}</span>
+               <Button onClick={logout} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 px-3">
+                 <LogOut className="w-4 h-4 mr-2" />
+                 Keluar
+               </Button>
             </div>
           </div>
         </div>

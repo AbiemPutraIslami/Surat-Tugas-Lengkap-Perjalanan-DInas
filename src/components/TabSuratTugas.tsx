@@ -25,16 +25,24 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setDbEmployees(EmployeeDB.get());
-    const templates = TemplateDB.get();
-    setSavedTemplates(templates);
-    if (templates.length > 0) {
-      setTemplateFile({ 
-        id: templates[0].id, 
-        name: templates[0].name, 
-        content: templates[0].content 
-      });
-    }
+    const unsubEmp = EmployeeDB.subscribe((data) => {
+      setDbEmployees(data);
+    });
+    const unsubTpl = TemplateDB.subscribe((templates) => {
+      setSavedTemplates(templates);
+      if (templates.length > 0 && !templateFile) {
+        setTemplateFile({ 
+          id: templates[0].id, 
+          name: templates[0].name, 
+          content: templates[0].content 
+        });
+      }
+    });
+
+    return () => {
+      unsubEmp();
+      unsubTpl();
+    };
   }, []);
 
   const filteredDbEmployees = dbEmployees.filter(emp =>
@@ -80,10 +88,8 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
       try {
         const newId = crypto.randomUUID?.() || Date.now().toString();
         const newTemplate = { id: newId, name: file.name, content: base64 };
-        TemplateDB.add(newTemplate);
+        await TemplateDB.add(newTemplate);
         
-        const templates = TemplateDB.get();
-        setSavedTemplates(templates);
         setTemplateFile(newTemplate);
         
         toast.success("Template berhasil disimpan!");
@@ -94,16 +100,10 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     }
   };
 
-  const handleDeleteTemplate = (id: string, name: string) => {
-    TemplateDB.delete(id);
-    const updated = TemplateDB.get();
-    setSavedTemplates(updated);
+  const handleDeleteTemplate = async (id: string, name: string) => {
+    await TemplateDB.delete(id);
     if (templateFile?.id === id) {
-      if (updated.length > 0) {
-        setTemplateFile(updated[0]);
-      } else {
-        setTemplateFile(null);
-      }
+      setTemplateFile(null); // will be auto updated by subscribe if there's >1
     }
     if (fileInputRef.current) fileInputRef.current.value = '';
     toast.success(`Template ${name} dihapus.`);
@@ -113,28 +113,19 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     setTemplateFile(template);
   };
 
-  const handleRenameTemplate = (id: string) => {
+  const handleRenameTemplate = async (id: string) => {
     if (!editingTemplateName.trim()) {
       setEditingTemplateId(null);
       return;
     }
     
-    const all = TemplateDB.get();
-    const idx = all.findIndex((t: TemplateItem) => t.id === id);
-    if (idx > -1) {
-      all[idx].name = editingTemplateName;
-      TemplateDB.save(all);
-      
-      const updated = TemplateDB.get();
-      setSavedTemplates(updated);
-      
-      if (templateFile?.id === id) {
-        setTemplateFile(prev => prev ? { ...prev, name: editingTemplateName } : null);
-      }
-      
-      toast.success("Template berhasil diubah nama.");
+    await TemplateDB.update(id, editingTemplateName);
+    
+    if (templateFile?.id === id) {
+      setTemplateFile(prev => prev ? { ...prev, name: editingTemplateName } : null);
     }
     
+    toast.success("Template berhasil diubah nama.");
     setEditingTemplateId(null);
   };
 

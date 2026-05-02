@@ -20,7 +20,10 @@ export function TabRiwayat({ onLoadHistory }: Props) {
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
 
   useEffect(() => {
-    setHistory(HistoryDB.get());
+    const unsub = HistoryDB.subscribe((data) => {
+      setHistory(data);
+    });
+    return () => unsub();
   }, []);
 
   const uniqueEmployees = Array.from(
@@ -48,9 +51,8 @@ export function TabRiwayat({ onLoadHistory }: Props) {
       description: "Tindakan ini tidak dapat dibatalkan.",
       action: {
         label: "Hapus",
-        onClick: () => {
-          HistoryDB.delete(id);
-          setHistory(HistoryDB.get());
+        onClick: async () => {
+          await HistoryDB.delete(id);
           toast.success("Riwayat berhasil dihapus");
         }
       }

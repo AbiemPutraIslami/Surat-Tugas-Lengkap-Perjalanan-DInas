@@ -41,7 +41,10 @@ export function TabPegawai() {
     });
 
   useEffect(() => {
-    setEmployees(EmployeeDB.get());
+    const unsub = EmployeeDB.subscribe((data) => {
+      setEmployees(data);
+    });
+    return () => unsub();
   }, []);
 
   const handleNipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -59,7 +62,7 @@ export function TabPegawai() {
     setForm({...form, nip: formatted});
   };
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.nama || !form.nip) {
       toast.error(editingId ? "Gagal memperbarui pegawai" : "Gagal menambah pegawai", {
@@ -77,20 +80,19 @@ export function TabPegawai() {
     }
     
     if (editingId) {
-      EmployeeDB.update(editingId, form);
+      await EmployeeDB.update(editingId, form);
       toast.success("Pegawai berhasil diperbarui", {
         description: `Profil ${form.nama} telah diubah.`
       });
       setEditingId(null);
     } else {
       const newEmp: Employee = { id: generateId(), ...form };
-      EmployeeDB.add(newEmp);
+      await EmployeeDB.add(newEmp);
       toast.success("Pegawai berhasil ditambahkan", {
         description: `${form.nama} telah tersimpan di database.`
       });
     }
     
-    setEmployees(EmployeeDB.get());
     setForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
   };
 
@@ -116,10 +118,9 @@ export function TabPegawai() {
     setDeleteConfirmOpen(true);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (employeeToDelete) {
-      EmployeeDB.delete(employeeToDelete.id);
-      setEmployees(EmployeeDB.get());
+      await EmployeeDB.delete(employeeToDelete.id);
       toast.success("Pegawai berhasil dihapus");
     }
   };

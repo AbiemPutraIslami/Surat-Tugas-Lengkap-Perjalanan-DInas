@@ -61,13 +61,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       toast.error("Email dan password harus diisi");
       return;
     }
+
+    if (password.length < 6) {
+      toast.error("Password minimal 6 karakter");
+      return;
+    }
     
     // Add default domain if missing to support "admin" username
-    let formattedEmail = email;
-    if (email.toLowerCase() === 'admin') {
+    let formattedEmail = email.trim();
+    if (formattedEmail.toLowerCase() === 'admin' || formattedEmail.toLowerCase() === 'admin@sppd.local') {
       formattedEmail = 'superadmin@sppd.local';
-    } else if (!email.includes("@")) {
-      formattedEmail = `${email}@sppd.local`;
+    } else if (!formattedEmail.includes("@")) {
+      formattedEmail = `${formattedEmail}@sppd.local`;
     }
 
     setAuthLoading(true);
@@ -88,7 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           toast.error("Email atau password salah");
         }
       } else if (err.code === "auth/email-already-in-use") {
-        toast.error("Email sudah digunakan");
+        toast.error("Akun sudah terdaftar. Silakan masuk.");
+        setIsRegistering(false);
       } else if (err.code === "auth/weak-password") {
         toast.error("Password minimal 6 karakter");
       } else {

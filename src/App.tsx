@@ -51,7 +51,7 @@ const emptySuratData: SuratData = {
   
   // Ensure unauthorized users cannot stay on access restricted tabs
   useEffect(() => {
-    if (activeTab === "users" && !isAdminUI) {
+    if (!isAdminUI && (activeTab === "users" || activeTab === "pegawai" || activeTab === "riwayat")) {
       setActiveTab("surat");
     }
   }, [isAdminUI, activeTab]);
@@ -190,20 +190,22 @@ const emptySuratData: SuratData = {
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
             <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
-              <button
-                onClick={() => setActiveTab("pegawai")}
-                className={cn(
-                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                  activeTab === "pegawai"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-                )}
-              >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
-                  <Users className="w-4 h-4" />
-                </div>
-                1. Database Pegawai
-              </button>
+              {isAdminUI && (
+                <button
+                  onClick={() => setActiveTab("pegawai")}
+                  className={cn(
+                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    activeTab === "pegawai"
+                      ? "border-blue-600 text-blue-600"
+                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                  )}
+                >
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
+                    <Users className="w-4 h-4" />
+                  </div>
+                  1. Database Pegawai
+                </button>
+              )}
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
@@ -232,20 +234,22 @@ const emptySuratData: SuratData = {
                 </div>
                 3. Generator Biaya (Excel)
               </button>
-              <button
-                onClick={() => setActiveTab("riwayat")}
-                className={cn(
-                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                  activeTab === "riwayat"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-                )}
-              >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
-                  <History className="w-4 h-4" />
-                </div>
-                Riwayat
-              </button>
+              {isAdminUI && (
+                <button
+                  onClick={() => setActiveTab("riwayat")}
+                  className={cn(
+                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    activeTab === "riwayat"
+                      ? "border-blue-600 text-blue-600"
+                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                  )}
+                >
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                    <History className="w-4 h-4" />
+                  </div>
+                  Riwayat
+                </button>
+              )}
               {isAdminUI && (
                 <button
                   onClick={() => setActiveTab("users")}
@@ -285,7 +289,7 @@ const emptySuratData: SuratData = {
 
       {/* MAIN CONTENT AREA */}
       <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
-        {activeTab === "pegawai" && <TabPegawai role={role} email={user?.email || ""} />}
+        {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
         
         {activeTab === "surat" && (
           <TabSuratTugas 
@@ -311,7 +315,7 @@ const emptySuratData: SuratData = {
           />
         )}
 
-        {activeTab === "riwayat" && (
+        {activeTab === "riwayat" && isAdminUI && (
           <TabRiwayat 
             onLoadHistory={(surat, emps, biaya) => {
               setSuratData(surat);

@@ -77,7 +77,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err: any) {
       console.error(err);
       if (err.code === "auth/invalid-credential") {
-        toast.error("Email atau password salah");
+        if (!isRegistering) {
+          toast.error("Email atau password salah. Jika belum punya akun, silakan Daftar Baru.");
+        } else {
+          toast.error("Email atau password salah");
+        }
       } else if (err.code === "auth/email-already-in-use") {
         toast.error("Email sudah digunakan");
       } else if (err.code === "auth/weak-password") {
@@ -108,6 +112,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           <h2 className="text-2xl font-bold text-slate-800 mb-2">Selamat Datang</h2>
           <p className="text-slate-500 mb-6">Silakan masuk menggunakan akun Google Anda atau akun lokal (Email/Username).</p>
           
+          <div className="flex border-b border-slate-200 mb-6">
+            <button 
+              className={`flex-1 py-3 text-sm font-medium border-b-2 ${!isRegistering ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setIsRegistering(false)}
+            >
+              Masuk
+            </button>
+            <button 
+              className={`flex-1 py-3 text-sm font-medium border-b-2 ${isRegistering ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setIsRegistering(true)}
+            >
+              Daftar Baru
+            </button>
+          </div>
+
           <form onSubmit={handleEmailAuth} className="space-y-4 mb-6">
             <div className="space-y-1 text-left">
               <label className="text-sm font-medium text-slate-700">Username / Email</label>
@@ -115,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 type="text" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin atau admin@sppd.local"
+                placeholder="misal: abiem atau abiem@email.com"
                 className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -134,18 +153,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               disabled={authLoading} 
               className="w-full bg-slate-800 hover:bg-slate-900 h-11 text-base text-white"
             >
-              {authLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : (isRegistering ? "Daftar" : "Masuk")}
+              {authLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : (isRegistering ? "Daftar Akun" : "Masuk")}
             </Button>
-            <div className="text-sm text-slate-500 pt-2">
-              {isRegistering ? "Sudah punya akun?" : "Belum punya akun?"}
-              <button 
-                type="button" 
-                onClick={() => setIsRegistering(!isRegistering)}
-                className="ml-1 text-blue-600 hover:underline hover:text-blue-700 font-medium"
-              >
-                {isRegistering ? "Masuk di sini" : "Daftar di sini"}
-              </button>
-            </div>
           </form>
 
           <div className="relative mb-6">

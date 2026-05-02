@@ -532,9 +532,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                           <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
                           <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ...dst.</pre>
                             <div>
-                              <strong className="block text-slate-700 mb-1">Cegah Teks Terpotong (Wrap) di Word:</strong>
-                              <p className="text-[11px] text-slate-500 mb-1">Gunakan akhiran <code>_nowrap</code> agar teks dipaksa berada dalam 1 baris (menggunakan non-breaking space).</p>
-                              <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">Contoh: {'{nama_nowrap}'} atau {'{pangkat_gol_nowrap}'}</pre>
+                              <strong className="block text-slate-700 mb-1">Trik MS Word (Tabel AutoFit & Anti Wrap):</strong>
+                              <p className="text-[11px] text-slate-500 mb-1">
+                                <strong>1. AutoFit Tabel:</strong> Di MS Word, klik area tabel &gt; ke menu <strong>Layout</strong> (Table Tools) &gt; Pilih <strong>AutoFit</strong> &gt; Pilih <strong>AutoFit Contents</strong>. Ini membuat kolom menyesuaikan sendiri.<br/>
+                                <strong>2. Paksa 1 Baris (No Wrap):</strong> Tambahkan <code>_nowrap</code> pada variabel agar 1 baris utuh. Cth: <code>{'{nama_nowrap}'}</code>, <code>{'{pangkat_gol_nowrap}'}</code>.
+                              </p>
                             </div>
                         </div>
                       </div>

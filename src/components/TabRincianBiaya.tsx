@@ -18,6 +18,8 @@ interface Props {
   setLogoUrl: (l: string) => void;
   role?: string;
   email?: string;
+  activeHistoryId: string | null;
+  setActiveHistoryId: (id: string | null) => void;
 }
 
 const KATEGORI_OPTIONS = [
@@ -34,7 +36,7 @@ const KATEGORI_OPTIONS = [
   { value: "Lainnya", label: "Lainnya..." },
 ];
 
-export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email }: Props) {
+export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email, activeHistoryId, setActiveHistoryId }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
@@ -219,8 +221,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     const allHistory = historyItems;
     const existingIndex = allHistory.findIndex(h => h.suratData.noSurat && h.suratData.tglSurat && h.suratData.noSurat === suratData.noSurat && h.suratData.tglSurat === suratData.tglSurat);
     
-    if (existingIndex !== -1) {
-      setPendingSaveContext({ id: allHistory[existingIndex].id, isAutoSave });
+    // Determine existing ID taking into account both activeHistoryId and duplicate checker
+    const detectedExistingId = activeHistoryId || (existingIndex !== -1 ? allHistory[existingIndex].id : null);
+    
+    if (detectedExistingId) {
+      setPendingSaveContext({ id: detectedExistingId, isAutoSave });
       setShowOverwriteDialog(true);
       return;
     }
@@ -246,6 +251,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         HistoryDB.update(overwriteId, historyItem);
       } else {
         HistoryDB.add(historyItem);
+        // After successfully saving as a new draft, set it as the active item
+        setActiveHistoryId(historyItem.id);
       }
 
       if (!isAutoSave) {
@@ -581,6 +588,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         title="Simpan Draf ke Riwayat?"
         description="File Excel telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
         confirmText="Simpan ke Riwayat"
+        confirmButtonClass="bg-blue-600 hover:bg-blue-700 text-white"
         cancelText="Lewati"
         icon={<Save className="w-10 h-10 text-slate-500 dark:text-slate-400 mb-4 mx-auto" />}
       />
@@ -592,9 +600,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           setShowOverwriteDialog(false);
           setShowAutoSaveDialog(false); // if it was chained from autosave
         }}
-        title="Timpa Riwayat Sebelumnya?"
-        description="Surat dengan nomor dan tanggal ini sudah pernah disimpan di Riwayat. Apakah Anda ingin memperbarui/menimpa data yang lama lama dengan data yang sekarang?"
+        title="Simpan Perubahan Riwayat?"
+        description="Apakah Anda ingin memperbarui/menimpa data riwayat sebelumnya dengan perubahan saat ini, atau menyimpannya sebagai riwayat (draf) baru?"
         confirmText="Ya, Timpa Data Lama"
+        confirmButtonClass="bg-orange-600 hover:bg-orange-700 text-white"
         cancelText="Simpan Sebagai Data Baru"
         onCancel={() => {
           executeSaveHistory(null, pendingSaveContext.isAutoSave);

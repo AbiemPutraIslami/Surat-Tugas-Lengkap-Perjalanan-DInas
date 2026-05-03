@@ -101,6 +101,10 @@ const emptySuratData: SuratData = {
     return {};
   });
 
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(() => {
+    return localStorage.getItem("sppd_activeHistoryId") || null;
+  });
+
   const [logoUrl, setLogoUrl] = useState<string>(() => {
     const saved = localStorage.getItem("sppd_logoUrl");
     return saved || JEMBER_LOGO_BASE64;
@@ -145,6 +149,7 @@ const emptySuratData: SuratData = {
     setSuratData({ ...emptySuratData });
     setSelectedEmployees([]);
     setBiayaMap({});
+    setActiveHistoryId(null);
     setActiveTab("surat");
     toast.success("Form berhasil dibersihkan", {
       description: "Silakan buat data Surat Tugas baru."
@@ -167,6 +172,14 @@ const emptySuratData: SuratData = {
   useEffect(() => {
     localStorage.setItem("sppd_biayaMap", JSON.stringify(biayaMap));
   }, [biayaMap]);
+
+  useEffect(() => {
+    if (activeHistoryId) {
+      localStorage.setItem("sppd_activeHistoryId", activeHistoryId);
+    } else {
+      localStorage.removeItem("sppd_activeHistoryId");
+    }
+  }, [activeHistoryId]);
 
   useEffect(() => {
     localStorage.setItem("sppd_logoUrl", logoUrl);
@@ -335,15 +348,18 @@ const emptySuratData: SuratData = {
             setLogoUrl={setLogoUrl}
             role={role}
             email={user?.email || ""}
+            activeHistoryId={activeHistoryId}
+            setActiveHistoryId={setActiveHistoryId}
           />
         )}
 
         {activeTab === "riwayat" && isAdminUI && (
           <TabRiwayat 
-            onLoadHistory={(surat, emps, biaya) => {
+            onLoadHistory={(surat, emps, biaya, id) => {
               setSuratData(surat);
               setSelectedEmployees(emps);
               setBiayaMap(biaya);
+              setActiveHistoryId(id || null);
               setActiveTab("biaya");
             }} 
             role={role}

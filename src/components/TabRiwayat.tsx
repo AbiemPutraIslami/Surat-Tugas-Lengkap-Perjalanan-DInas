@@ -10,7 +10,8 @@ interface Props {
   onLoadHistory: (
     suratData: SuratData,
     selectedEmployees: Employee[],
-    biayaMap: BiayaPegawaiMap
+    biayaMap: BiayaPegawaiMap,
+    id?: string
   ) => void;
   role?: string;
   email?: string;
@@ -65,7 +66,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   };
 
   const handleLoad = (item: HistoryItem) => {
-    onLoadHistory(item.suratData, item.selectedEmployees, item.biayaMap);
+    onLoadHistory(item.suratData, item.selectedEmployees, item.biayaMap, item.id);
     toast.success("Data berhasil dimuat", {
       description: `Anda dapat melanjutkan pengeditan "${item.title}".`
     });

@@ -108,6 +108,7 @@ export interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   icon?: React.ReactNode;
+  confirmButtonClass?: string;
 }
 
 export function ConfirmDialog({
@@ -119,6 +120,7 @@ export function ConfirmDialog({
   description,
   confirmText = "Hapus",
   cancelText = "Batal",
+  confirmButtonClass = "bg-red-600 hover:bg-red-700 text-white",
   icon = <AlertCircle className="w-10 h-10 text-red-500 mb-4 mx-auto" />
 }: ConfirmDialogProps) {
   // Prevent body scrolling when open
@@ -151,7 +153,7 @@ export function ConfirmDialog({
             {cancelText}
           </Button>
           <Button 
-            className="flex-1 bg-red-600 hover:bg-red-700 text-white" 
+            className={cn("flex-1", confirmButtonClass)} 
             onClick={() => {
               onConfirm();
               onClose();

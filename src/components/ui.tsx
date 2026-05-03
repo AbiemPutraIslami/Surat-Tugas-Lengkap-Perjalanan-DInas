@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
 
 export const Card = ({ className, children }: { className?: string, children: React.ReactNode }) => (
-  <div className={cn("rounded-xl border bg-white text-slate-950 shadow-sm", className)}>
+  <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-950 dark:text-slate-50 shadow-sm", className)}>
     {children}
   </div>
 );
@@ -26,7 +26,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
       <input
         type={type}
         className={cn(
-          "flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-9 w-full rounded-md border border-slate-200 dark:border-slate-800 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-500 dark:placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 dark:focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         ref={ref}
@@ -84,11 +84,11 @@ export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2",
+          "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 dark:focus-visible:ring-slate-300 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2",
           variant === "default" && "bg-slate-900 text-slate-50 shadow hover:bg-slate-900/90",
-          variant === "outline" && "border border-slate-200 bg-transparent shadow-sm hover:bg-slate-100 hover:text-slate-900",
-          variant === "ghost" && "hover:bg-slate-100 hover:text-slate-900",
-          variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-500/90",
+          variant === "outline" && "border border-slate-200 dark:border-slate-800 bg-transparent shadow-sm hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100",
+          variant === "ghost" && "hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100",
+          variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-50 dark:hover:bg-red-900/300/90",
           className
         )}
         {...props}
@@ -138,16 +138,16 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" style={{ margin: 0 }}>
       <div 
-        className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 text-center animate-in zoom-in-95 duration-200 border border-slate-100 relative"
+        className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-sm w-full p-6 text-center animate-in zoom-in-95 duration-200 border border-slate-100 dark:border-slate-800 relative"
         onClick={(e) => e.stopPropagation()}
       >
         {icon}
-        <h2 className="text-xl font-bold text-slate-800 mb-2">{title}</h2>
-        <p className="text-slate-500 text-sm mb-6 leading-relaxed">
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">{title}</h2>
+        <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 leading-relaxed">
           {description}
         </p>
         <div className="flex gap-3 justify-center">
-          <Button variant="outline" onClick={onCancel ? () => { onCancel(); onClose(); } : onClose} className="flex-1 border-slate-300">
+          <Button variant="outline" onClick={onCancel ? () => { onCancel(); onClose(); } : onClose} className="flex-1 border-slate-300 dark:border-slate-700">
             {cancelText}
           </Button>
           <Button 

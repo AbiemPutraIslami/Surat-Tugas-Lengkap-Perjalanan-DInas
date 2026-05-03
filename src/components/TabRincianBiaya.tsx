@@ -266,10 +266,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
   if (selectedEmployees.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center bg-slate-50 border border-slate-200 rounded-xl">
+      <div className="flex flex-col items-center justify-center p-12 text-center bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
         <Calculator className="w-12 h-12 text-slate-300 mb-4" />
-        <h3 className="text-lg font-medium text-slate-900">Belum ada pegawai</h3>
-        <p className="text-slate-500 mt-2">Silakan pilih pegawai yang ditugaskan di tab "Surat Tugas" terlebih dahulu.</p>
+        <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">Belum ada pegawai</h3>
+        <p className="text-slate-500 dark:text-slate-400 mt-2">Silakan pilih pegawai yang ditugaskan di tab "Surat Tugas" terlebih dahulu.</p>
       </div>
     );
   }
@@ -300,11 +300,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border ${
                   activeEmpId === emp.id || (activeEmpId===null && i===0) 
                   ? "bg-slate-900 border-slate-900 text-white" 
-                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
               >
                 <div className="font-medium truncate">{emp.nama}</div>
-                <div className={activeEmpId === emp.id ? "text-slate-300 text-xs" : "text-slate-500 text-xs"}>
+                <div className={activeEmpId === emp.id ? "text-slate-300 text-xs" : "text-slate-500 dark:text-slate-400 text-xs"}>
                   Tab {i + 1}
                 </div>
               </button>
@@ -324,7 +324,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           {!isViewer && (
           <div className="flex gap-3">
             <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
-              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="w-full flex-1 text-sm h-11 border-blue-200 text-blue-700 hover:bg-blue-50">
+              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="w-full flex-1 text-sm h-11 border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40">
                 <Save className="w-4 h-4 mr-2" />
                 Simpan Riwayat
               </Button>
@@ -339,7 +339,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
             <div>
               <CardTitle>Rincian Biaya: {activeEmp.nama}</CardTitle>
-              <p className="text-sm text-slate-500 mt-1">{activeEmp.jabatan}{activeEmp.bidang ? ` (${activeEmp.bidang})` : ""} | Lampiran: {suratData.noSurat || "-"}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{activeEmp.jabatan}{activeEmp.bidang ? ` (${activeEmp.bidang})` : ""} | Lampiran: {suratData.noSurat || "-"}</p>
             </div>
             <div className="flex gap-2">
               <Button size="sm" onClick={() => addBiaya(activeEmp.id)}>
@@ -357,7 +357,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                    <Calculator className="w-4 h-4" />
                    Alat Hitung
                  </div>
-                 <button onClick={() => setActiveCalc(null)} className="text-slate-400 hover:text-white hover:bg-red-500 rounded px-2 py-1 transition-colors">✕ Tutup</button>
+                 <button onClick={() => setActiveCalc(null)} className="text-slate-400 dark:text-slate-400 hover:text-white hover:bg-red-50 dark:hover:bg-red-900/300 rounded px-2 py-1 transition-colors">✕ Tutup</button>
                </div>
                
                <div className="px-1 pb-1 pt-2">
@@ -433,7 +433,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       </button>
                     ))}
                  </div>
-                 <div className="p-2 text-center text-[11px] text-slate-400 mt-1">
+                 <div className="p-2 text-center text-[11px] text-slate-400 dark:text-slate-400 mt-1">
                    Tekan <strong className="text-blue-400">(=)</strong> untuk menyimpan hasil hitungan ke kolom biaya.
                  </div>
                </div>
@@ -442,13 +442,13 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
           <CardContent className="pt-6">
             {currentBiaya.length === 0 ? (
-              <div className="text-center py-10 text-slate-500 bg-slate-50 border border-slate-200 rounded-lg border-dashed">
+              <div className="text-center py-10 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg border-dashed">
                 Belum ada rincian biaya. Klik <strong>"Tambah Biaya Baru"</strong> untuk mulai.
               </div>
             ) : (
               <div className="overflow-x-auto space-y-4">
                 <table className="w-full text-sm min-w-[600px]">
-                  <thead className="text-slate-500 font-medium border-b border-t uppercase text-[11px] tracking-wider bg-slate-50">
+                  <thead className="text-slate-500 dark:text-slate-400 font-medium border-b border-t uppercase text-[11px] tracking-wider bg-slate-50 dark:bg-slate-800/50">
                     <tr>
                       <th className="py-3 px-3 text-left w-1/4">Kategori Biaya</th>
                       <th className="py-3 px-2 text-left">Detail Perjalanan / Keterangan Tambahan</th>
@@ -456,12 +456,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <th className="py-3 px-2 text-center w-12">Hapus</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {currentBiaya.map((item) => (
-                      <tr key={item.id} className="group hover:bg-slate-50/50 transition-colors">
+                      <tr key={item.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-2 px-1">
                           <select 
-                            className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
+                            className="flex h-10 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
                             value={item.keterangan || "Lainnya"} 
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
                           >
@@ -477,7 +477,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                         </td>
                         <td className="py-2 px-1">
                           <Input 
-                            className="h-10 text-[13px] bg-white"
+                            className="h-10 text-[13px] bg-white dark:bg-slate-900"
                             placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
                             value={item.detail || ""} 
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
@@ -489,7 +489,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                               type="text" 
                               inputMode="numeric"
                               pattern="[0-9]*"
-                              className="text-right font-mono font-bold text-[15px] bg-white h-10 w-full" 
+                              className="text-right font-mono font-bold text-[15px] bg-white dark:bg-slate-900 h-10 w-full" 
                               value={item.jumlah === 0 ? "" : item.jumlah.toLocaleString("id-ID")} 
                               onChange={e => {
                                 const val = e.target.value.replace(/\D/g, "");
@@ -504,7 +504,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             <Tooltip content="Buka Kalkulator">
                               <Button 
                                 variant="outline" 
-                                className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 border-blue-300 text-blue-600" : "bg-white text-slate-500 hover:text-blue-600 hover:bg-slate-50"}`} 
+                                className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 dark:bg-blue-900/40 border-blue-300 text-blue-600" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
                                 onClick={() => {
                                   setActiveCalc({ empId: activeEmp.id, itemId: item.id });
                                   setCalcInput(item.jumlah ? item.jumlah.toString() : "");
@@ -517,7 +517,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                         </td>
                         <td className="py-2 px-1 text-center align-middle">
                           <Tooltip content="Hapus baris biaya ini" className="inline-flex">
-                            <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
+                            <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
                               <Trash2 className="w-4 h-4" />
                             </Button>
                           </Tooltip>
@@ -526,9 +526,9 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t-2 border-slate-200 bg-slate-50">
-                      <td colSpan={2} className="py-4 text-right font-bold text-slate-700 pr-5 uppercase text-xs tracking-wider">Total Biaya (Pegawai Ini):</td>
-                      <td className="py-4 px-2 text-right font-bold font-mono text-[18px] text-blue-700 pr-14">
+                    <tr className="border-t-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+                      <td colSpan={2} className="py-4 text-right font-bold text-slate-700 dark:text-slate-300 pr-5 uppercase text-xs tracking-wider">Total Biaya (Pegawai Ini):</td>
+                      <td className="py-4 px-2 text-right font-bold font-mono text-[18px] text-blue-700 dark:text-blue-400 pr-14">
                         Rp {totalBiaya.toLocaleString("id-ID")}
                       </td>
                       <td></td>
@@ -542,25 +542,25 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             {grandTotalSemuaPegawai > 0 && (
               <div className="mt-6 space-y-3">
                 {/* Grand Total All */}
-                <div className="p-4 bg-green-50 justify-between items-center flex border border-green-200 rounded-lg shadow-sm">
+                <div className="p-4 bg-green-50 dark:bg-emerald-950/30 justify-between items-center flex border border-green-200 dark:border-emerald-800/50 rounded-lg shadow-sm">
                   <div>
-                    <div className="text-[12px] uppercase text-green-700 font-bold tracking-wider">
+                    <div className="text-[12px] uppercase text-green-700 dark:text-emerald-400 font-bold tracking-wider">
                       💵 Total Dana Keseluruhan (Semua Pegawai)
                     </div>
-                    <div className="text-xs text-green-600 mt-0.5 font-medium">Akumulasi total rincian biaya dari seluruh pegawai</div>
+                    <div className="text-xs text-green-600 dark:text-emerald-500 mt-0.5 font-medium">Akumulasi total rincian biaya dari seluruh pegawai</div>
                   </div>
-                  <div className="text-2xl font-bold font-mono text-green-700">
+                  <div className="text-2xl font-bold font-mono text-green-700 dark:text-emerald-400">
                     Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
                   </div>
                 </div>
 
                 {/* Terbilang Individual */}
                 {totalBiaya > 0 && (
-                  <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg">
-                    <div className="text-[11px] uppercase text-blue-500 font-bold mb-1 tracking-wider flex items-center gap-1.5">
+                  <div className="p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-800/50 rounded-lg">
+                    <div className="text-[11px] uppercase text-blue-600 dark:text-blue-400 font-bold mb-1 tracking-wider flex items-center gap-1.5">
                       ✨ Terbilang Otomatis (Pegawai Ini)
                     </div>
-                    <div className="font-medium text-slate-800 italic text-[15px] leading-relaxed">
+                    <div className="font-medium text-slate-800 dark:text-slate-200 italic text-[15px] leading-relaxed">
                       "{terbilang(totalBiaya)} Rupiah"
                     </div>
                   </div>
@@ -582,7 +582,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         description="File Excel telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
         confirmText="Simpan ke Riwayat"
         cancelText="Lewati"
-        icon={<Save className="w-10 h-10 text-slate-500 mb-4 mx-auto" />}
+        icon={<Save className="w-10 h-10 text-slate-500 dark:text-slate-400 mb-4 mx-auto" />}
       />
       <ConfirmDialog
         isOpen={showOverwriteDialog}

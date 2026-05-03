@@ -132,14 +132,14 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
       {isAdmin && (
       <div className="lg:col-span-4">
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
+        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
+          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between">
             <CardTitle className="text-lg flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-blue-600" />
               {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
             </CardTitle>
             {editingId && (
-              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} className="text-slate-500 hover:text-slate-700 h-8 px-2 -mr-2">
+              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300 h-8 px-2 -mr-2">
                 <X className="w-4 h-4 mr-1" /> Batal
               </Button>
             )}
@@ -147,33 +147,33 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
           <CardContent className="pt-6">
             <form onSubmit={handleAdd} className="space-y-5">
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>Nama Lengkap & Gelar</Label>
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Nama Lengkap & Gelar</Label>
                 <Tooltip content="Masukkan nama lengkap beserta gelar" className="w-full">
-                  <Input className="h-10 border-slate-300" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+                  <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
                 </Tooltip>
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>NIP / NIK</Label>
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>NIP / NIK</Label>
                 <Tooltip content="Masukkan 18 digit NIP pegawai" className="w-full">
-                  <Input className="h-10 border-slate-300 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
+                  <Input className="h-10 border-slate-300 dark:border-slate-700 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
                 </Tooltip>
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>Pangkat</Label>
-                <Input className="h-10 border-slate-300" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Pangkat</Label>
+                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>Golongan</Label>
-                <Input className="h-10 border-slate-300" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Golongan</Label>
+                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>Jabatan Struktural</Label>
-                <Input className="h-10 border-slate-300" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Jabatan Struktural</Label>
+                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-600" requiredIndicator>Bidang</Label>
+                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Bidang</Label>
                 <select
-                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
                   value={form.bidang}
                   onChange={(e) => setForm({...form, bidang: e.target.value})}
                   required
@@ -198,19 +198,19 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       )}
       
       <div className={!isAdmin ? "lg:col-span-12" : "lg:col-span-8"}>
-        <Card className="border-slate-200 shadow-sm h-full max-h-[700px] flex flex-col">
-          <CardHeader className="bg-slate-50/50 border-b border-slate-100 pb-4">
+        <Card className="border-slate-200 dark:border-slate-800 shadow-sm h-full max-h-[700px] flex flex-col">
+          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="flex flex-col md:flex-row md:items-start lg:items-center justify-between gap-4">
               <CardTitle className="text-lg flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-                <Users2 className="w-5 h-5 text-slate-600 shrink-0" />
+                <Users2 className="w-5 h-5 text-slate-600 dark:text-slate-400 shrink-0" />
                 <span className="whitespace-nowrap">Direktori Pegawai</span>
-                <div className="text-xs font-semibold px-2.5 py-1 bg-slate-200 text-slate-700 rounded-full ml-0 sm:ml-2 leading-none whitespace-nowrap">
+                <div className="text-xs font-semibold px-2.5 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full ml-0 sm:ml-2 leading-none whitespace-nowrap">
                   {filteredEmployees.length} dari {employees.length}
                 </div>
               </CardTitle>
               <div className="flex flex-col sm:flex-row flex-wrap sm:items-center gap-3 w-full md:w-auto mt-1 md:mt-0 justify-start md:justify-end">
                 <div className="relative w-full sm:w-40 lg:w-48 shrink-0">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input 
                     placeholder="Cari..." 
                     className="pl-9 h-9 text-sm" 
@@ -220,9 +220,9 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                 </div>
                 {uniqueBidang.length > 0 && (
                   <div className="relative w-full sm:w-44 lg:w-48 shrink-0">
-                    <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 p-0.5" />
+                    <Filter className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 p-0.5" />
                     <select 
-                      className="w-full h-9 pl-9 pr-6 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"%2394a3b8\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] overflow-hidden text-ellipsis whitespace-nowrap"
+                      className="w-full h-9 pl-9 pr-6 text-sm rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent appearance-none bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"%2394a3b8\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] overflow-hidden text-ellipsis whitespace-nowrap"
                       value={filterBidang}
                       onChange={e => setFilterBidang(e.target.value)}
                       title={filterBidang || "Semua Bidang"}
@@ -232,9 +232,9 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                     </select>
                   </div>
                 )}
-                <div className="flex items-center justify-between sm:justify-start gap-1.5 border border-slate-300 p-1 rounded-md bg-white w-full sm:w-auto">
+                <div className="flex items-center justify-between sm:justify-start gap-1.5 border border-slate-300 dark:border-slate-700 p-1 rounded-md bg-white dark:bg-slate-900 w-full sm:w-auto">
                   <select 
-                    className="h-7 pl-2 pr-6 text-sm bg-transparent outline-none appearance-none font-medium text-slate-700"
+                    className="h-7 pl-2 pr-6 text-sm bg-transparent outline-none appearance-none font-medium text-slate-700 dark:text-slate-300"
                     value={sortField}
                     onChange={e => setSortField(e.target.value as 'nama' | 'nip' | 'jabatan')}
                     style={{ backgroundImage: `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')`, backgroundPosition: 'right 0.25rem center', backgroundRepeat: 'no-repeat', paddingRight: '1.25rem' }}
@@ -246,7 +246,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    className="h-7 w-7 px-0 text-slate-500 hover:text-slate-800"
+                    className="h-7 w-7 px-0 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-200"
                     onClick={() => setSortOrder(order => order === 'asc' ? 'desc' : 'asc')}
                     title={`Urutan ${sortOrder === 'asc' ? 'Menaik' : 'Menurun'}`}
                   >
@@ -259,15 +259,15 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
           <CardContent className="p-0 flex-1 overflow-auto">
             {filteredEmployees.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
-                <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-                  <Search className="w-8 h-8 text-slate-400" />
+                <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
+                  <Search className="w-8 h-8 text-slate-400 dark:text-slate-400" />
                 </div>
-                <h3 className="text-base font-semibold text-slate-900">Belum ada data</h3>
-                <p className="text-sm text-slate-500 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri atau sesuaikan filter untuk menggunakan sistem ini.</p>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Belum ada data</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri atau sesuaikan filter untuk menggunakan sistem ini.</p>
               </div>
             ) : (
               <table className="w-full text-sm text-left min-w-[700px]">
-                <thead className="text-xs text-slate-500 sticky top-0 uppercase bg-white border-b border-slate-200 shadow-sm z-10">
+                <thead className="text-xs text-slate-500 dark:text-slate-400 sticky top-0 uppercase bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm z-10">
                   <tr>
                     <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
                     <th className="px-6 py-4 font-semibold">Pangkat & Gol.</th>
@@ -275,22 +275,22 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                     {isAdmin && <th className="px-6 py-4 font-semibold text-right">Tindakan</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredEmployees.map((emp) => (
-                    <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <tr key={emp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors group">
                       <td className="px-6 py-4 align-top">
-                        <div className="font-semibold text-slate-900 text-[15px]">{emp.nama}</div>
-                        <div className="text-slate-500 font-mono text-xs mt-1 bg-slate-100 inline-block px-1.5 py-0.5 rounded border border-slate-200">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100 text-[15px]">{emp.nama}</div>
+                        <div className="text-slate-500 dark:text-slate-400 font-mono text-xs mt-1 bg-slate-100 dark:bg-slate-800 inline-block px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-800">
                           {emp.nip}
                         </div>
                       </td>
                       <td className="px-6 py-4 align-top">
-                        <div className="text-slate-900 font-medium">{emp.pangkat || "-"}</div>
-                        <div className="text-slate-500 text-xs mt-0.5">{emp.golongan || "-"}</div>
+                        <div className="text-slate-900 dark:text-slate-100 font-medium">{emp.pangkat || "-"}</div>
+                        <div className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">{emp.golongan || "-"}</div>
                       </td>
                       <td className="px-6 py-4 align-top">
-                        <div className="text-slate-900 font-medium">{emp.jabatan || "-"}</div>
-                        <div className="inline-block mt-1 px-2 py-0.5 border border-blue-200 bg-blue-50 text-blue-700 text-[11px] rounded-md font-medium">
+                        <div className="text-slate-900 dark:text-slate-100 font-medium">{emp.jabatan || "-"}</div>
+                        <div className="inline-block mt-1 px-2 py-0.5 border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-900/40 text-blue-700 text-[11px] rounded-md font-medium">
                           {emp.bidang || "Belum ada bidang"}
                         </div>
                       </td>
@@ -299,7 +299,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                         <Tooltip content="Edit Pegawai" className="inline-flex mr-1">
                           <Button
                             variant="ghost" 
-                            className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            className="text-slate-400 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:bg-blue-900/40 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
                             onClick={() => handleEditClick(emp)}
                           >
                             <Pencil className="w-4 h-4" />
@@ -308,7 +308,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                         <Tooltip content="Hapus Pegawai" className="inline-flex">
                           <Button 
                             variant="ghost" 
-                            className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            className="text-slate-400 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
                             onClick={() => handleDelete(emp.id, emp.nama)}
                           >
                             <Trash2 className="w-4 h-4" />

@@ -16,7 +16,7 @@ import { Toaster, toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 
 import { EmployeeDB, HistoryDB } from "@/lib/database";
-import { LogOut } from "lucide-react";
+import { LogOut, Building2, Bell, Search, Sun, Moon } from "lucide-react";
 import { useAuth } from "./lib/AuthContext";
 
 const emptySuratData: SuratData = {
@@ -42,6 +42,26 @@ const emptySuratData: SuratData = {
 
   export default function App() {
   const { user, role, logout } = useAuth();
+
+  // Theme state
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem("sppd_theme");
+    return (saved as "light" | "dark") || "light";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("sppd_theme", theme);
+    if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === "light" ? "dark" : "light");
+  };
+
   const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat" | "users">(() => {
     return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
   });
@@ -153,7 +173,7 @@ const emptySuratData: SuratData = {
   }, [logoUrl]);
 
   return (
-    <div className="min-h-screen bg-[#f5f7f9] font-sans text-slate-900 pb-20">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 pb-20">
       <Toaster position="top-right" richColors closeButton />
       {/* HEADER */}
       <header className="bg-slate-900 text-white shadow-lg shadow-slate-900/10">
@@ -165,7 +185,7 @@ const emptySuratData: SuratData = {
               </div>
               <div>
                 <h1 className="text-lg font-semibold tracking-tight text-white leading-tight">Sistem Administrasi Perjalanan Dinas</h1>
-                <p className="text-[13px] text-slate-400 font-medium">Otomasi Surat Tugas & Laporan Biaya • V1.0</p>
+                <p className="text-[13px] text-slate-400 dark:text-slate-400 font-medium">Otomasi Surat Tugas & Laporan Biaya • V1.0</p>
               </div>
             </div>
             
@@ -174,8 +194,11 @@ const emptySuratData: SuratData = {
                  {user?.email} 
                  {role === 'admin' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900/50 text-blue-200 border border-blue-800">Admin</span>}
                  {role === 'user' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">User</span>}
-                 {role === 'viewer' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Viewer</span>}
+                 {role === 'viewer' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400 dark:text-slate-400 border border-slate-700">Viewer</span>}
                </span>
+               <Button onClick={toggleTheme} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 w-9 p-0 rounded-full flex items-center justify-center">
+                 {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-blue-200" />}
+               </Button>
                <Button onClick={logout} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 px-3">
                  <LogOut className="w-4 h-4 mr-2" />
                  Keluar
@@ -186,7 +209,7 @@ const emptySuratData: SuratData = {
       </header>
 
       {/* TABS NAVIGATION */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
             <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
@@ -197,10 +220,10 @@ const emptySuratData: SuratData = {
                     "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
                     activeTab === "pegawai"
                       ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
                   )}
                 >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                     <Users className="w-4 h-4" />
                   </div>
                   1. Database Pegawai
@@ -212,10 +235,10 @@ const emptySuratData: SuratData = {
                   "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
                   activeTab === "surat"
                     ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
                 )}
               >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                   <FileText className="w-4 h-4" />
                 </div>
                 2. Generator Surat (Word)
@@ -226,10 +249,10 @@ const emptySuratData: SuratData = {
                   "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
                   activeTab === "biaya"
                     ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
                 )}
               >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100/50" : "bg-slate-100")}>
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                   <Banknote className="w-4 h-4" />
                 </div>
                 3. Generator Biaya (Excel)
@@ -241,10 +264,10 @@ const emptySuratData: SuratData = {
                     "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
                     activeTab === "riwayat"
                       ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
                   )}
                 >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                     <History className="w-4 h-4" />
                   </div>
                   Riwayat
@@ -257,10 +280,10 @@ const emptySuratData: SuratData = {
                     "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
                     activeTab === "users"
                       ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
                   )}
                 >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "users" ? "bg-blue-100/50" : "bg-slate-100")}>
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "users" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   Manajemen User
@@ -268,9 +291,9 @@ const emptySuratData: SuratData = {
               )}
             </div>
             
-            <div className="flex items-center pl-4 shrink-0 sticky right-0 bg-white shadow-[-8px_0_10px_rgba(255,255,255,1)] py-2 z-10 hidden sm:flex">
+            <div className="flex items-center pl-4 shrink-0 sticky right-0 bg-white dark:bg-slate-900 shadow-[-8px_0_10px_rgba(255,255,255,1)] dark:shadow-[-8px_0_10px_rgba(15,23,42,1)] py-2 z-10 hidden sm:flex">
               <Tooltip content="Bersihkan semua form dan mulai membuat surat baru dari awal">
-                <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed">
+                <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:text-slate-100 border-dashed">
                   <RefreshCw className="w-4 h-4"/>
                   <span className="hidden md:inline">Clear & Buat Baru</span>
                 </Button>
@@ -279,7 +302,7 @@ const emptySuratData: SuratData = {
             
             {/* Mobile Reset Button */}
             <div className="flex items-center pl-2 shrink-0 sm:hidden">
-              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-9 h-9 p-0 text-slate-600 border-slate-300 hover:bg-slate-50 hover:text-slate-900 border-dashed flex-shrink-0">
+              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-9 h-9 p-0 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:text-slate-100 border-dashed flex-shrink-0">
                 <RefreshCw className="w-4 h-4"/>
               </Button>
             </div>

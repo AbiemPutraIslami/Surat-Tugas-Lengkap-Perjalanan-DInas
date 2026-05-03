@@ -239,22 +239,22 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
             
             <div className="border-t pt-4 space-y-4">
-              <Label className="text-base text-slate-800">Pejabat & Bendahara (Tetap)</Label>
-              <div className="bg-slate-50 p-4 rounded-md border border-slate-200 text-sm space-y-3">
+              <Label className="text-base text-slate-800 dark:text-slate-200">Pejabat & Bendahara (Tetap)</Label>
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-md border border-slate-200 dark:border-slate-800 text-sm space-y-3">
                 <div>
-                  <div className="font-semibold text-slate-700">Pengguna Anggaran / Pejabat Penandatangan</div>
-                  <div className="text-slate-600">Regar Jeane Dealen Nangka, S.STP., M.Si.</div>
-                  <div className="text-slate-500 text-xs">NIP. 19830111 200112 1 002</div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran / Pejabat Penandatangan</div>
+                  <div className="text-slate-600 dark:text-slate-400">Regar Jeane Dealen Nangka, S.STP., M.Si.</div>
+                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19830111 200112 1 002</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-700">Pejabat Pelaksana Teknis Kegiatan</div>
-                  <div className="text-slate-600">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
-                  <div className="text-slate-500 text-xs">NIP. 19780518 200212 2 004</div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pejabat Pelaksana Teknis Kegiatan</div>
+                  <div className="text-slate-600 dark:text-slate-400">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
+                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19780518 200212 2 004</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-700">Bendahara Pengeluaran</div>
-                  <div className="text-slate-600">Prasetyo Aji Siswoyo, S.Kom.</div>
-                  <div className="text-slate-500 text-xs">NIP. 19840421 201903 1 005</div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">Bendahara Pengeluaran</div>
+                  <div className="text-slate-600 dark:text-slate-400">Prasetyo Aji Siswoyo, S.Kom.</div>
+                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19840421 201903 1 005</div>
                 </div>
                 <div className="text-xs text-blue-600 mt-2 italic">* Data ini sudah di-lock agar tidak perlu diisi berulang kali.</div>
               </div>
@@ -269,7 +269,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle>Pegawai Ditugaskan</CardTitle>
-                <p className="text-sm text-slate-500 mt-1">Pilih 1 sebagai Ketua, dan sisanya otomatis menjadi Pengikut.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Pilih 1 sebagai Ketua, dan sisanya otomatis menjadi Pengikut.</p>
               </div>
               <div className="relative w-full md:w-64">
                 <Input 
@@ -278,16 +278,16 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                   value={searchPegawai} 
                   onChange={e => setSearchPegawai(e.target.value)} 
                 />
-                <svg className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white">
+            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white dark:bg-slate-900">
               {filteredDbEmployees.length === 0 ? (
-                <div className="text-sm p-4 text-center text-slate-500">
+                <div className="text-sm p-4 text-center text-slate-500 dark:text-slate-400">
                   {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
                 </div>
               ) : filteredDbEmployees.map(emp => {
@@ -296,14 +296,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 const isKetua = selectedEmployees.length > 0 && (selectedEmployees[0].id === emp.id || selectedEmployees[0].nama === emp.nama);
                 
                 return (
-                  <label key={emp.id} className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer border transition-colors ${isSelected ? 'bg-blue-50/50 border-blue-200' : 'hover:bg-slate-50 border-transparent border-b-slate-100 last:border-b-transparent'}`}>
-                    <input type="checkbox" checked={isSelected} onChange={(e) => handleCheckboxChange(emp, e.target.checked)} className="w-4 h-4 accent-blue-600 border-slate-300 rounded" />
+                  <label key={emp.id} className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer border transition-colors ${isSelected ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-200 dark:border-blue-800/60' : 'hover:bg-slate-50 dark:hover:bg-slate-800 border-transparent border-b-slate-100 last:border-b-transparent'}`}>
+                    <input type="checkbox" checked={isSelected} onChange={(e) => handleCheckboxChange(emp, e.target.checked)} className="w-4 h-4 accent-blue-600 border-slate-300 dark:border-slate-700 rounded" />
                     <div className="flex-1">
-                      <div className="font-medium text-sm text-slate-800 flex items-center gap-2">
+                      <div className="font-medium text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
                         {emp.nama}
                         {isKetua && <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua Tim</span>}
                       </div>
-                      <div className="text-[13px] text-slate-500 mt-0.5">
+                      <div className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""}
                       </div>
                     </div>
@@ -313,11 +313,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             </div>
             
             {selectedEmployees.length > 0 && (
-              <div className="mt-4 p-4 bg-slate-50 text-slate-700 text-sm rounded-lg border border-slate-200">
-                <div className="font-semibold mb-3 flex items-center gap-2 text-slate-900">
+              <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 text-sm rounded-lg border border-slate-200 dark:border-slate-800">
+                <div className="font-semibold mb-3 flex items-center gap-2 text-slate-900 dark:text-slate-100">
                   <CheckCircle className="w-4 h-4 text-green-600" />
                   Struktur Tim Pilihan ({selectedEmployees.length} Orang)
-                  <span className="text-xs font-normal text-slate-500 ml-auto">Tarik & lepas untuk ubah urutan</span>
+                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400 ml-auto">Tarik & lepas untuk ubah urutan</span>
                 </div>
                 <div className="space-y-2">
                   {selectedEmployees.map((emp, index) => (
@@ -345,12 +345,12 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                         newSelected.splice(index, 0, temp);
                         setSelectedEmployees(newSelected);
                       }}
-                      className="flex items-center gap-3 bg-white p-2 rounded border border-slate-200 hover:border-blue-300 hover:shadow-sm cursor-grab active:cursor-grabbing transition-all"
+                      className="flex items-center gap-3 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 hover:border-blue-300 hover:shadow-sm cursor-grab active:cursor-grabbing transition-all"
                     >
-                      <div className="w-5 text-center font-medium text-slate-400 select-none">
+                      <div className="w-5 text-center font-medium text-slate-400 dark:text-slate-400 select-none">
                         {index + 1}.
                       </div>
-                      <div className="flex-1 font-medium text-slate-900">
+                      <div className="flex-1 font-medium text-slate-900 dark:text-slate-100">
                         {emp.nama}
                       </div>
                       <div className="flex items-center gap-2">
@@ -358,7 +358,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                           {index === 0 ? (
                             <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua</span>
                           ) : (
-                            <span className="text-xs text-slate-500">Anggota</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Anggota</span>
                           )}
                         </div>
                         <button
@@ -369,7 +369,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                             newSelected.splice(index, 1);
                             setSelectedEmployees(newSelected);
                           }}
-                          className="p-1 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded transition-colors"
+                          className="p-1 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-400 dark:text-slate-400 hover:text-red-500 rounded transition-colors"
                           title="Hapus dari tim"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -394,9 +394,9 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                   <Label>Pilih Template Tersimpan</Label>
                   <div className="grid gap-2">
                     {savedTemplates.map((tpl) => (
-                      <div key={tpl.id} className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${templateFile?.id === tpl.id ? 'bg-blue-50 border-blue-200' : 'hover:bg-slate-50'}`} onClick={() => selectTemplate(tpl)}>
+                      <div key={tpl.id} className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${templateFile?.id === tpl.id ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-200 dark:border-blue-800/60' : 'hover:bg-slate-50 dark:hover:bg-slate-800'}`} onClick={() => selectTemplate(tpl)}>
                         <div className="flex items-center gap-2 overflow-hidden flex-1 mr-2">
-                          <Database className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                          <Database className="w-4 h-4 text-slate-400 dark:text-slate-400 flex-shrink-0" />
                           {editingTemplateId === tpl.id ? (
                             <Input
                               autoFocus
@@ -411,7 +411,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                               onClick={(e) => e.stopPropagation()}
                             />
                           ) : (
-                            <span className="text-sm font-medium text-slate-700 truncate" title={tpl.name}>{tpl.name}</span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300 truncate" title={tpl.name}>{tpl.name}</span>
                           )}
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
@@ -428,7 +428,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                                   setEditingTemplateId(tpl.id);
                                   setEditingTemplateName(tpl.name);
                                 }} 
-                                className="h-7 px-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                                className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40"
                                 disabled={editingTemplateId === tpl.id}
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -437,7 +437,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                                 variant="ghost" 
                                 size="sm" 
                                 onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
-                                className="h-7 px-2 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>
@@ -451,28 +451,28 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               )}
 
               {isAdmin && (
-                <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center transition-colors hover:border-slate-300 bg-slate-50">
-                  <Upload className="w-6 h-6 text-slate-400 mx-auto mb-3" />
-                  <div className="text-sm font-medium text-slate-700">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
-                  <p className="text-xs text-slate-500 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
+                <div className="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center transition-colors hover:border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                  <Upload className="w-6 h-6 text-slate-400 dark:text-slate-400 mx-auto mb-3" />
+                  <div className="text-sm font-medium text-slate-700 dark:text-slate-300">Unggah Template Word {savedTemplates.length > 0 ? 'Baru' : 'Instance Anda'}</div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">Gunakan format .docx. Berikan tag contoh {'{nosurat}'}, {'{namaketua}'}, dll.</p>
                   <div className="flex justify-center mb-4">
                     <input type="file" ref={fileInputRef} accept=".docx" onChange={handleFileChange} id="file-upload" className="hidden" />
-                    <label htmlFor="file-upload" className="cursor-pointer bg-white border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 focus-within:ring-2">
+                    <label htmlFor="file-upload" className="cursor-pointer bg-white dark:bg-slate-900 border shadow-sm px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 focus-within:ring-2">
                       Pilih File .docx
                     </label>
                   </div>
-                  <details className="text-left bg-white border border-slate-200 shadow-sm rounded-lg p-0 text-sm w-full overflow-hidden">
-                    <summary className="font-medium cursor-pointer text-slate-700 hover:bg-slate-50 p-4 focus:outline-none border-b border-transparent open:border-slate-100 transition-colors">
+                  <details className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg p-0 text-sm w-full overflow-hidden">
+                    <summary className="font-medium cursor-pointer text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 p-4 focus:outline-none border-b border-transparent open:border-slate-100 dark:border-slate-800 transition-colors">
                       Panduan & Daftar Variabel Template (Klik untuk membuka)
                     </summary>
-                    <div className="p-4 bg-slate-50/50 space-y-4 h-[400px] overflow-y-auto">
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800/50 space-y-4 h-[400px] overflow-y-auto">
 
                     
-                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
-                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                         Data Umum Surat
                       </div>
-                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex gap-2"><code>{'{nosurat}'}</code><span>: Nomor Surat</span></div>
                         <div className="flex gap-2"><code>{'{asalsurat}'}</code><span>: Asal Surat</span></div>
                         <div className="flex gap-2"><code>{'{nosuratasal}'}</code><span>: Nomor Surat Asal</span></div>
@@ -485,30 +485,30 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       </div>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
-                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                         Waktu & Durasi Perjalanan
                       </div>
-                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex gap-2"><code>{'{tgl_berangkat}'}</code><span>: Tgl Berangkat (Lengkap)</span></div>
                         <div className="flex gap-2"><code>{'{tgl_kembali}'}</code><span>: Tgl Kembali (Lengkap)</span></div>
                         <div className="flex gap-2"><code>{'{tgl_berangkat_angka}'}</code><span>: Tgl Berangkat (Angka)</span></div>
                         <div className="flex gap-2"><code>{'{tgl_kembali_angka}'}</code><span>: Tgl Kembali (Angka)</span></div>
                         <div className="flex gap-2"><code>{'{hari_berangkat}'}</code><span>: Hari Berangkat (Teks)</span></div>
                         <div className="flex gap-2"><code>{'{hari_kembali}'}</code><span>: Hari Kembali (Teks)</span></div>
-                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_gabungan}'}</code><span className="text-slate-500">Cth: Senin Atau Senin - Selasa</span></div>
-                        <div className="flex gap-2 md:col-span-2"><code>{'{tanggal_gabungan}'}</code><span className="text-slate-500">Cth: 20 April Atau 20 - 21 April</span></div>
-                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_tanggal_gabungan}'}</code><span className="text-slate-500">Cth: Senin / 20 April Atau Senin - Selasa / 20 - 21 April</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_gabungan}'}</code><span className="text-slate-500 dark:text-slate-400">Cth: Senin Atau Senin - Selasa</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{tanggal_gabungan}'}</code><span className="text-slate-500 dark:text-slate-400">Cth: 20 April Atau 20 - 21 April</span></div>
+                        <div className="flex gap-2 md:col-span-2"><code>{'{hari_tanggal_gabungan}'}</code><span className="text-slate-500 dark:text-slate-400">Cth: Senin / 20 April Atau Senin - Selasa / 20 - 21 April</span></div>
                         <div className="flex gap-2"><code>{'{durasi_angka}'}</code><span>: Lama Hari (Angka)</span></div>
                         <div className="flex gap-2"><code>{'{durasi_terbilang}'}</code><span>: Lama Hari (Teks)</span></div>
                       </div>
                     </div>
                     
-                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
-                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                         Variabel Terbilang (Teks)
                       </div>
-                      <div className="p-3 grid grid-cols-1 gap-y-2 text-xs text-slate-600">
+                      <div className="p-3 grid grid-cols-1 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex gap-2"><code>{'{tgl_berangkat_terbilang}'}</code><span>: Tgl Berangkat (Cth: Dua Puluh Satu)</span></div>
                         <div className="flex gap-2"><code>{'{tgl_kembali_terbilang}'}</code><span>: Tgl Kembali</span></div>
                         <div className="flex gap-2"><code>{'{tahun_berangkat_terbilang}'}</code><span>: Tahun Berangkat</span></div>
@@ -516,11 +516,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       </div>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
-                      <div className="bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 border-b border-slate-200">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden">
+                      <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                         Data Pegawai (Ketua / Pertama)
                       </div>
-                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600">
+                      <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex gap-2"><code>{'{namaketua}'}</code><span>: Nama Ketua</span></div>
                         <div className="flex gap-2"><code>{'{nipketua}'}</code><span>: NIP Ketua</span></div>
                         <div className="flex gap-2"><code>{'{pangkatketua}'}</code><span>: Pangkat Ketua</span></div>
@@ -529,30 +529,30 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       </div>
                     </div>
 
-                    <div className="bg-slate-100 border border-slate-200 rounded-md overflow-hidden text-xs">
-                      <div className="bg-slate-200 px-3 py-2 font-semibold text-slate-700 border-b border-slate-200">
+                    <div className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden text-xs">
+                      <div className="bg-slate-200 px-3 py-2 font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                         Panduan Looping & Logika Kondisi
                       </div>
                       <div className="p-3 space-y-3">
                         <div>
-                          <strong className="block text-slate-700 mb-1">Mencetak Daftar Pengikut (Tidak Termasuk Ketua):</strong>
-                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`{#pengikut}\n{no}. {nama} ({nip})\n{/pengikut}`'}</pre>
+                          <strong className="block text-slate-700 dark:text-slate-300 mb-1">Mencetak Daftar Pengikut (Tidak Termasuk Ketua):</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">{'`{#pengikut}\n{no}. {nama} ({nip})\n{/pengikut}`'}</pre>
                         </div>
                         <div>
-                          <strong className="block text-slate-700 mb-1">Mencetak Semua Pegawai Secara Berurutan (Termasuk Ketua):</strong>
-                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`{#semua_pegawai}\n{no}. {nama} - {pangkat_gol} - {jabatan}\n{/semua_pegawai}`'}</pre>
+                          <strong className="block text-slate-700 dark:text-slate-300 mb-1">Mencetak Semua Pegawai Secara Berurutan (Termasuk Ketua):</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">{'`{#semua_pegawai}\n{no}. {nama} - {pangkat_gol} - {jabatan}\n{/semua_pegawai}`'}</pre>
                         </div>
                         <div>
-                          <strong className="block text-slate-700 mb-1">Logika Menampilkan Teks Jika Pegawai Lebih Dari 1:</strong>
-                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">{'`Kepada:\n{#is_satu_pegawai}{namaketua}{/is_satu_pegawai}\n{#is_banyak_pegawai}Terlampir{/is_banyak_pegawai}`'}</pre>
+                          <strong className="block text-slate-700 dark:text-slate-300 mb-1">Logika Menampilkan Teks Jika Pegawai Lebih Dari 1:</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">{'`Kepada:\n{#is_satu_pegawai}{namaketua}{/is_satu_pegawai}\n{#is_banyak_pegawai}Terlampir{/is_banyak_pegawai}`'}</pre>
                         </div>
                         <div>
-                          <strong className="block text-slate-700 mb-1">Memanggil Individu Spesifik:</strong>
-                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
-                          <pre className="font-mono text-[11px] text-slate-800 bg-white p-2 rounded border border-slate-200 mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ...dst.</pre>
-                            <div className="mt-4 pt-3 border-t border-slate-200">
-                              <strong className="block text-slate-700 mb-2">Trik MS Word (Tabel & Lebar Kolom):</strong>
-                              <ul className="text-[11px] text-slate-500 space-y-2 list-decimal pl-4">
+                          <strong className="block text-slate-700 dark:text-slate-300 mb-1">Memanggil Individu Spesifik:</strong>
+                          <pre className="font-mono text-[11px] text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 whitespace-pre-wrap">Individu 1 (Ketua): {'{pegawai1}'}, {'{nip1}'}, {'{jabatan1}'}, {'{pangkat1}'}, {'{golongan1}'}</pre>
+                          <pre className="font-mono text-[11px] text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 mt-1 whitespace-pre-wrap">Individu 2: {'{pegawai2}'}, {'{nip2}'}, {'{jabatan2}'}, {'{pangkat2}'}, {'{golongan2}'} ...dst.</pre>
+                            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+                              <strong className="block text-slate-700 dark:text-slate-300 mb-2">Trik MS Word (Tabel & Lebar Kolom):</strong>
+                              <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-2 list-decimal pl-4">
                                 <li>
                                   <strong>Fixed Column Width (Agar ukuran tabel tidak berubah):</strong> Blok kolom tabel di MS Word (misal kolom "NO") &gt; pergi ke menu <strong>Layout</strong> (Table Tools) &gt; isikan angka lebarnya pada <strong>Width</strong> (contoh: <code>1 cm</code>) &gt; klik <strong>AutoFit</strong> &gt; pilih <strong>Fixed Column Width</strong>.
                                 </li>
@@ -599,7 +599,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 } finally {
                   setIsGeneratingPdf(false);
                 }
-              }} variant="outline" className="flex-1 h-12 text-sm sm:text-base text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
+              }} variant="outline" className="flex-1 h-12 text-sm sm:text-base text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
                 {isGeneratingPdf ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Download className="w-5 h-5 mr-2" />}
                 {isGeneratingPdf ? "Memproses..." : "Unduh PDF"}
                 </Button>

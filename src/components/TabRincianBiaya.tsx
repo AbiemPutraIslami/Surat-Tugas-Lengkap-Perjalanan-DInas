@@ -41,7 +41,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
@@ -176,8 +175,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         id: toastId,
         description: "File rincian, kwitansi, dan rekap sudah siap."
       });
-      // Show confirmation dialog before auto-saving to history
-      setShowAutoSaveDialog(true);
+      handleSaveToHistory(true);
     } catch(err: any) {
       console.error("EXCEL GENERATION ERROR:", err);
       toast.error("Gagal Menyusun Excel", {
@@ -214,8 +212,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         id: toastId,
         description: "File rincian, kwitansi, dan rekap sudah siap."
       });
-      // Show confirmation dialog before auto-saving to history
-      setShowAutoSaveDialog(true);
+      handleSaveToHistory(true);
     } catch(err: any) {
       console.error("PDF GENERATION ERROR:", err);
       toast.error("Gagal Menyusun PDF", {
@@ -265,6 +262,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     const detectedExistingId = activeHistoryId || (existingIndex !== -1 ? allHistory[existingIndex].id : null);
     
     if (detectedExistingId) {
+      if (isAutoSave) {
+        executeSaveHistory(detectedExistingId, isAutoSave, title);
+        return;
+      }
       setPendingSaveContext({ id: detectedExistingId, isAutoSave });
       setShowOverwriteDialog(true);
       return;
@@ -625,26 +626,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       </div>
 
       <ConfirmDialog
-        isOpen={showAutoSaveDialog}
-        onClose={() => setShowAutoSaveDialog(false)}
-        onConfirm={() => {
-          handleSaveToHistory(true);
-          setShowAutoSaveDialog(false);
-        }}
-        title="Simpan Draf ke Riwayat?"
-        description="Dokumen telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
-        confirmText="Simpan ke Riwayat"
-        confirmButtonClass="bg-blue-600 hover:bg-blue-700 text-white"
-        cancelText="Lewati"
-        icon={<Save className="w-10 h-10 text-slate-500 dark:text-slate-400 mb-4 mx-auto" />}
-      />
-      <ConfirmDialog
         isOpen={showOverwriteDialog}
         onClose={() => setShowOverwriteDialog(false)}
         onConfirm={() => {
           executeSaveHistory(pendingSaveContext.id, pendingSaveContext.isAutoSave);
           setShowOverwriteDialog(false);
-          setShowAutoSaveDialog(false); // if it was chained from autosave
         }}
         title="Simpan Perubahan Riwayat?"
         description="Apakah Anda ingin memperbarui/menimpa data riwayat sebelumnya dengan perubahan saat ini, atau menyimpannya sebagai riwayat (draf) baru?"
@@ -654,7 +640,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         onCancel={() => {
           executeSaveHistory(null, pendingSaveContext.isAutoSave);
           setShowOverwriteDialog(false);
-          setShowAutoSaveDialog(false);
         }}
         icon={<Save className="w-10 h-10 text-orange-500 mb-4 mx-auto" />}
       />

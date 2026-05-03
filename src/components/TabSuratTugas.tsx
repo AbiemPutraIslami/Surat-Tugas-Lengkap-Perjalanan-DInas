@@ -62,7 +62,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     if (checked) {
       setSelectedEmployees([...selectedEmployees, emp]);
     } else {
-      setSelectedEmployees(selectedEmployees.filter((e) => e.id !== emp.id));
+      setSelectedEmployees(selectedEmployees.filter((e) => e.id !== emp.id && e.nama !== emp.nama));
     }
   };
 
@@ -291,9 +291,9 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                   {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
                 </div>
               ) : filteredDbEmployees.map(emp => {
-                const isSelected = selectedEmployees.some(e => e.id === emp.id);
+                const isSelected = selectedEmployees.some(e => e.id === emp.id || e.nama === emp.nama);
                 // The first selected is "Ketua"
-                const isKetua = selectedEmployees.length > 0 && selectedEmployees[0].id === emp.id;
+                const isKetua = selectedEmployees.length > 0 && (selectedEmployees[0].id === emp.id || selectedEmployees[0].nama === emp.nama);
                 
                 return (
                   <label key={emp.id} className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer border transition-colors ${isSelected ? 'bg-blue-50/50 border-blue-200' : 'hover:bg-slate-50 border-transparent border-b-slate-100 last:border-b-transparent'}`}>
@@ -353,12 +353,27 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                       <div className="flex-1 font-medium text-slate-900">
                         {emp.nama}
                       </div>
-                      <div className="w-16">
-                        {index === 0 ? (
-                          <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua</span>
-                        ) : (
-                          <span className="text-xs text-slate-500">Anggota</span>
-                        )}
+                      <div className="flex items-center gap-2">
+                        <div className="w-16">
+                          {index === 0 ? (
+                            <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua</span>
+                          ) : (
+                            <span className="text-xs text-slate-500">Anggota</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const newSelected = [...selectedEmployees];
+                            newSelected.splice(index, 1);
+                            setSelectedEmployees(newSelected);
+                          }}
+                          className="p-1 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded transition-colors"
+                          title="Hapus dari tim"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   ))}

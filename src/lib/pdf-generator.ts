@@ -81,7 +81,7 @@ export const generateSuratTugasPDF = (surat: SuratData, pegawaiArr: Employee[]) 
   doc.save(`Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.pdf`);
 };
 
-export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biayaMap: BiayaPegawaiMap) => {
+export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biayaMap: BiayaPegawaiMap, logoUrl: string) => {
   if (!pegawaiArr || pegawaiArr.length === 0) {
     throw new Error("Daftar pegawai kosong.");
   }
@@ -102,14 +102,51 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     // --- PAGE: RINCIAN BIAYA ---
     if (i > 0) doc.addPage("a4", "p");
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("RINCIAN BIAYA PERJALANAN DINAS", doc.internal.pageSize.getWidth() / 2, 40, { align: "center" });
+    if (logoUrl) {
+      try {
+        const imgProps = doc.getImageProperties(logoUrl);
+        const maxWidth = 45;
+        const maxHeight = 55;
+        const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
+        const w = imgProps.width * ratio;
+        const h = imgProps.height * ratio;
+        const xOffset = 50 + (maxWidth - w) / 2;
+        const yOffset = 30 + (maxHeight - h) / 2;
+        doc.addImage(logoUrl, "PNG", xOffset, yOffset, w, h);
+      } catch (e) {
+        console.error(e);
+      }
+    }
 
-    doc.setFontSize(11);
     doc.setFont("helvetica", "normal");
-    doc.text(`Lampiran SPPD Nomor : 000.1.2.3/${surat.noSurat || "......"}/35.09.323/2026`, 40, 70);
-    doc.text("Lembar Ke                  : ---", 40, 85);
+    doc.setFontSize(11);
+    doc.text("PEMERINTAH KABUPATEN JEMBER", doc.internal.pageSize.getWidth() / 2 + 10, 40, { align: "center" });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text("DINAS KOMUNIKASI DAN INFORMATIKA", doc.internal.pageSize.getWidth() / 2 + 10, 52, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur", doc.internal.pageSize.getWidth() / 2 + 10, 64, { align: "center" });
+    doc.text("Telepon (0331) 5102507, Laman diskominfo.jemberkab.go.id", doc.internal.pageSize.getWidth() / 2 + 10, 74, { align: "center" });
+    
+    doc.setLineWidth(1.5);
+    doc.line(50, 85, doc.internal.pageSize.getWidth() - 50, 85);
+    doc.setLineWidth(0.5);
+    doc.line(50, 88, doc.internal.pageSize.getWidth() - 50, 88);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("RINCIAN BIAYA PERJALANAN DINAS", doc.internal.pageSize.getWidth() / 2, 115, { align: "center" });
+    const textWidth = doc.getTextWidth("RINCIAN BIAYA PERJALANAN DINAS");
+    doc.setLineWidth(1);
+    doc.line(doc.internal.pageSize.getWidth() / 2 - textWidth / 2, 117, doc.internal.pageSize.getWidth() / 2 + textWidth / 2, 117);
+
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Lampiran SPPD Nomor`, 70, 140);
+    doc.text(`: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/2026`, 280, 140);
+    doc.text("Lembar Ke", 70, 153);
+    doc.text(`: ---`, 280, 153);
 
     const rincianBody = biayaList.map((item, idx) => {
       empTotal += item.jumlah;
@@ -124,150 +161,191 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     rekapGrandTotal += empTotal;
 
     autoTable(doc, {
-      startY: 100,
-      head: [["NO", "PERINCIAN BIAYA", "JUMLAH (Rp)", "KETERANGAN"]],
+      startY: 170,
+      head: [[
+        { content: "NO", styles: { halign: "center", valign: "middle" } }, 
+        { content: "PERINCIAN BIAYA", styles: { halign: "center", valign: "middle" } }, 
+        { content: "JUMLAH\n(Rp)", styles: { halign: "center", valign: "middle" } }, 
+        { content: "KETERANGAN", styles: { halign: "center", valign: "middle" } }
+      ]],
       body: [
         ...rincianBody,
         [{ content: "Jumlah", colSpan: 2, styles: { halign: "center", fontStyle: "bold" } }, { content: formatRp(empTotal), styles: { fontStyle: "bold", halign: "right" } }, ""]
       ],
-      theme: "grid",
-      headStyles: { fillColor: [240, 240, 240], textColor: 0, halign: "center", fontStyle: "bold" },
+      theme: "plain",
+      headStyles: { fillColor: [255, 255, 255], textColor: 0, halign: "center", fontStyle: "bold", lineWidth: 1, lineColor: [0, 0, 0] },
+      bodyStyles: { textColor: 0, lineWidth: 1, lineColor: [0, 0, 0] },
       columnStyles: {
-        0: { halign: "center", cellWidth: 40 },
-        1: { cellWidth: 200 },
-        2: { halign: "right", cellWidth: 100 },
-        3: { cellWidth: 100 }
-      }
+        0: { halign: "center", cellWidth: 30 },
+        1: { cellWidth: 230 },
+        2: { halign: "right", cellWidth: 110 },
+        3: { cellWidth: 120 }
+      },
+      margin: { left: 50, right: 50 }
     });
 
-    let currentY = (doc as any).lastAutoTable.finalY + 30;
+    let currentY = (doc as any).lastAutoTable.finalY + 20;
     
     doc.setFont("helvetica", "italic");
-    doc.text(`Terbilang : ${terbilang(empTotal)} Rupiah`, 40, currentY);
+    doc.text(`Terbilang : ${terbilang(empTotal)} Rupiah`, 50, currentY);
     
-    currentY += 40;
+    currentY += 30;
     doc.setFont("helvetica", "normal");
     const pageWidth = doc.internal.pageSize.getWidth();
-    doc.text("Telah dibayar sejumlah", 150, currentY, { align: "center" });
-    doc.text(`Jember, ${formatTanggal(surat.tglSurat)}`, pageWidth - 150, currentY, { align: "center" });
+    doc.text("Telah dibayar sejumlah", 190, currentY, { align: "center" });
+    doc.text(`Jember, ${formatTanggal(surat.tglSurat)}`, pageWidth - 160, currentY, { align: "center" });
     
-    currentY += 15;
-    doc.text(`Rp${formatRp(empTotal)}`, 150, currentY, { align: "center" });
-    doc.text("Telah menerima jumlah uang sebesar", pageWidth - 150, currentY, { align: "center" });
+    currentY += 12;
+    doc.text(`Rp${formatRp(empTotal)}`, 190, currentY, { align: "center" });
+    doc.text("Telah menerima jumlah uang sebesar", pageWidth - 160, currentY, { align: "center" });
 
-    currentY += 15;
-    doc.text("Bendahara Pengeluaran", 150, currentY, { align: "center" });
-    doc.text(`Rp${formatRp(empTotal)}`, pageWidth - 150, currentY, { align: "center" });
+    currentY += 12;
+    doc.text("Bendahara Pengeluaran", 190, currentY, { align: "center" });
+    doc.text(`Rp${formatRp(empTotal)}`, pageWidth - 160, currentY, { align: "center" });
 
-    currentY += 15;
-    doc.text("Yang menerima,", pageWidth - 150, currentY, { align: "center" });
+    currentY += 12;
+    doc.text("Yang menerima,", pageWidth - 160, currentY, { align: "center" });
 
-    currentY += 70;
-    // Handle specific underline spacing issues with jsPDF
-    doc.setFont("helvetica", "bold");
-    doc.text("Prasetyo Aji Siswoyo, S.Kom", 150, currentY, { align: "center" });
-    doc.line(70, currentY + 2, 230, currentY + 2); // Manual underline
-    doc.text(emp.nama, pageWidth - 150, currentY, { align: "center" });
-    doc.line(pageWidth - 230, currentY + 2, pageWidth - 70, currentY + 2);
+    currentY += 60;
+    
+    // Names underlined
+    const bendaharaName = "Prasetyo Aji Siswoyo, S.Kom";
+    doc.text(bendaharaName, 190, currentY, { align: "center" });
+    const bNameW = doc.getTextWidth(bendaharaName);
+    doc.line(190 - bNameW / 2, currentY + 2, 190 + bNameW / 2, currentY + 2);
+    
+    const empName = emp.nama;
+    doc.text(empName, pageWidth - 160, currentY, { align: "center" });
+    const eNameW = doc.getTextWidth(empName);
+    doc.line(pageWidth - 160 - eNameW / 2, currentY + 2, pageWidth - 160 + eNameW / 2, currentY + 2);
 
-    currentY += 15;
-    doc.setFont("helvetica", "normal");
-    doc.text("NIP. 19840421 201903 1 005", 150, currentY, { align: "center" });
-    doc.text(`NIP. ${emp.nip}`, pageWidth - 150, currentY, { align: "center" });
+    currentY += 12;
+    doc.text("NIP. 19840421 201903 1 005", 190, currentY, { align: "center" });
+    doc.text(emp.nip ? `NIP. ${emp.nip}` : "-", pageWidth - 160, currentY, { align: "center" });
 
 
     // --- PAGE: KWITANSI ---
     doc.addPage("a4", "p");
+    const kwitansiPageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFontSize(9);
+    doc.text("No. Rekening", kwitansiPageWidth - 180, 40);
+    doc.text(`: ${kodeRekening}`, kwitansiPageWidth - 110, 40);
+    doc.text("Tahun Anggaran", kwitansiPageWidth - 180, 50);
+    doc.text(": 2026", kwitansiPageWidth - 110, 50);
+    doc.text("Nomor Bukti", kwitansiPageWidth - 180, 60);
+    doc.text(":", kwitansiPageWidth - 110, 60);
+
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+    doc.text("KWITANSI / BUKTI PEMBAYARAN", kwitansiPageWidth / 2, 100, { align: "center" });
 
     doc.setFontSize(10);
-    doc.text("No. Rekening", 400, 40);
-    doc.text(`: ${kodeRekening}`, 480, 40);
-    doc.text("Tahun Anggaran", 400, 55);
-    doc.text(": 2026", 480, 55);
-    doc.text("Nomor Bukti", 400, 70);
-    doc.text(":", 480, 70);
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("KWITANSI / BUKTI PEMBAYARAN", pageWidth / 2, 110, { align: "center" });
-
-    doc.setFontSize(11);
     doc.setFont("helvetica", "normal");
-    doc.text("Telah terima dari", 70, 150);
-    doc.text(": Pengguna Anggaran Dinas Kominfo", 180, 150);
+    doc.text("Telah terima dari", 40, 140);
+    doc.text(": Pengguna Anggaran Dinas Kominfo", 130, 140);
 
-    doc.text("Uang sebanyak.", 70, 180);
+    doc.text("Uang sebanyak.", 40, 170);
     
     // Draw box for Terbilang
     doc.setLineWidth(1);
-    doc.rect(180, 165, 340, 30);
+    const boxWidth = kwitansiPageWidth - 170;
+    doc.rect(130, 155, boxWidth, 25);
     doc.setFont("helvetica", "bolditalic");
-    doc.text(`${terbilang(empTotal)} Rupiah`, 350, 185, { align: "center" });
+    doc.text(`${terbilang(empTotal)} Rupiah`, 130 + boxWidth / 2, 171, { align: "center" });
 
     doc.setFont("helvetica", "italic");
-    doc.text("Terbilang :", 70, 215);
+    doc.text("Terbilang :", 40, 200);
     
     doc.setFillColor(217, 217, 217);
-    doc.rect(180, 200, 340, 25, "F");
-    doc.rect(180, 200, 340, 25, "S");
+    doc.rect(130, 185, boxWidth, 20, "F");
+    doc.rect(130, 185, boxWidth, 20, "S");
     doc.setFont("helvetica", "bold");
-    doc.text(`Rp. ${formatRp(empTotal)}`, 190, 217);
+    doc.text(`Rp. ${formatRp(empTotal)}`, 140, 199);
 
     doc.setFont("helvetica", "normal");
-    doc.text("Guna membayar", 70, 245);
+    doc.text("Guna membayar", 40, 230);
     
-    const maksudLines = doc.splitTextToSize(`: ${surat.maksudPerjalanan || "-"}`, 340);
-    doc.text(maksudLines, 180, 245);
+    const maksudLines = doc.splitTextToSize(`: ${surat.maksudPerjalanan || "-"}`, boxWidth);
+    doc.text(maksudLines, 130, 230);
 
     // Signatures Header
-    const sigY = 320;
-    doc.text("Mengetahui / Menyetujui :", 120, sigY, { align: "center" });
-    doc.text("Pengguna Anggaran", 120, sigY + 15, { align: "center" });
+    const sigY = 300;
+    const x1 = 92;
+    const x2 = 229;
+    const x3 = 366;
+    const x4 = 503;
 
-    doc.text("Setuju dibayar,", 250, sigY, { align: "center" });
-    doc.text("Pejabat Pelaksana", 250, sigY + 15, { align: "center" });
-    doc.text("Teknis Kegiatan", 250, sigY + 30, { align: "center" });
+    doc.setFontSize(8);
+    doc.text("Mengetahui / Menyetujui :", x1, sigY, { align: "center" });
+    doc.text("Pengguna Anggaran", x1, sigY + 12, { align: "center" });
 
-    doc.text("Lunas dibayar", 380, sigY, { align: "center" });
-    doc.text("Tanggal :", 380, sigY + 15, { align: "center" });
-    doc.text("Bendahara Pengeluaran", 380, sigY + 30, { align: "center" });
+    doc.text("Setuju dibayar,", x2, sigY, { align: "center" });
+    doc.text("Pejabat Pelaksana", x2, sigY + 12, { align: "center" });
+    doc.text("Teknis Kegiatan", x2, sigY + 24, { align: "center" });
 
-    doc.text(`Jember, ${formatTanggal(surat.tglSurat) || "................"}`, 480, sigY, { align: "center" });
-    doc.text("Yang Menerima", 480, sigY + 30, { align: "center" });
+    doc.text("Lunas dibayar", x3, sigY, { align: "center" });
+    doc.text("Tanggal :", x3, sigY + 12, { align: "center" });
+    doc.text("Bendahara Pengeluaran", x3, sigY + 24, { align: "center" });
+
+    doc.text(`Jember, ${formatTanggal(surat.tglSurat) || "................"}`, x4, sigY, { align: "center" });
+    doc.text("Yang Menerima", x4, sigY + 24, { align: "center" });
 
     // Signatures
-    const sigNameY = sigY + 100;
-    doc.setFontSize(9);
+    const sigNameY = sigY + 70;
+    doc.setFontSize(7.5);
     doc.setFont("helvetica", "bold");
-    doc.text("Regar Jeane Dealen Nangka, S.STP., M.Si.", 120, sigNameY, { align: "center" });
-    doc.line(30, sigNameY + 2, 210, sigNameY + 2);
     
-    doc.text("Nurul Aini Dwi Kusuma Wati, S.E., M.M.", 250, sigNameY, { align: "center" });
-    doc.line(160, sigNameY + 2, 340, sigNameY + 2);
-    
-    doc.text("Prasetyo Aji Siswoyo, S.Kom.", 380, sigNameY, { align: "center" });
-    doc.line(300, sigNameY + 2, 460, sigNameY + 2);
-    
-    // For emp name, make it smaller if it's too long or split it
-    const empNameLines = doc.splitTextToSize(emp.nama, 100);
-    doc.text(empNameLines, 480, sigNameY, { align: "center" });
-    doc.line(430, sigNameY + (empNameLines.length * 10) - 8, 530, sigNameY + (empNameLines.length * 10) - 8);
+    // Helper to draw centered text with dynamic underline
+    const drawCenteredName = (name: string, xPos: number) => {
+      const maxWidth = 125; // Maximum width for the name
+      let fontSize = 7.5;
+      doc.setFontSize(fontSize);
+      let w = doc.getTextWidth(name);
+      
+      // Scale down font size if name is too wide
+      if (w > maxWidth) {
+        fontSize = (maxWidth / w) * fontSize;
+        doc.setFontSize(fontSize);
+        w = doc.getTextWidth(name);
+      }
+
+      doc.text(name, xPos, sigNameY, { align: "center" });
+      const lineYOffset = sigNameY + 2;
+      doc.line(xPos - w/2, lineYOffset, xPos + w/2, lineYOffset);
+      
+      // Restore default font size
+      doc.setFontSize(7.5);
+      return 1;
+    };
+
+    const lines1 = drawCenteredName("Regar Jeane Dealen Nangka, S.STP., M.Si.", x1);
+    const lines2 = drawCenteredName("Nurul Aini Dwi Kusuma Wati, S.E., M.M.", x2);
+    const lines3 = drawCenteredName("Prasetyo Aji Siswoyo, S.Kom.", x3);
+    const lines4 = drawCenteredName(emp.nama, x4);
+
+    const maxLines = Math.max(lines1, lines2, lines3, lines4);
 
     doc.setFont("helvetica", "normal");
-    const sigTitlesY = sigNameY + (empNameLines.length > 1 ? empNameLines.length * 10 : 10);
-    doc.text("Pembina Tk. I", 120, sigTitlesY, { align: "center" });
-    doc.text("Pembina", 250, sigTitlesY, { align: "center" });
-    doc.text("Penata Muda Tk. I", 380, sigTitlesY, { align: "center" });
-    doc.text(emp.pangkat || "-", 480, sigTitlesY, { align: "center" });
+    const sigTitlesY = sigNameY + maxLines * 10;
+    
+    const maxTXY = sigTitlesY + 12;
+    
+    doc.text("Pembina Tk. I", x1, sigTitlesY, { align: "center" });
+    doc.text("NIP. 19830111 200112 1 002", x1, maxTXY, { align: "center" });
 
-    doc.text("NIP. 19830111 200112 1 002", 120, sigTitlesY + 15, { align: "center" });
-    doc.text("NIP. 19780518 200212 2 004", 250, sigTitlesY + 15, { align: "center" });
-    doc.text("NIP. 19840421 201903 1 005", 380, sigTitlesY + 15, { align: "center" });
-    doc.text(emp.nip ? `NIP. ${emp.nip}` : "-", 480, sigTitlesY + 15, { align: "center" });
+    doc.text("Pembina", x2, sigTitlesY, { align: "center" });
+    doc.text("NIP. 19780518 200212 2 004", x2, maxTXY, { align: "center" });
+
+    doc.text("Penata Muda Tk. I", x3, sigTitlesY, { align: "center" });
+    doc.text("NIP. 19840421 201903 1 005", x3, maxTXY, { align: "center" });
+
+    doc.text(emp.pangkat || "-", x4, sigTitlesY, { align: "center" });
+    doc.text(emp.nip ? `NIP. ${emp.nip}` : "-", x4, maxTXY, { align: "center" });
 
     // Draw Outer Box for Kwitansi
     doc.setLineWidth(1);
-    doc.rect(20, 20, pageWidth - 40, sigTitlesY + 30);
+    doc.rect(20, 20, kwitansiPageWidth - 40, maxTXY + 15);
   }
 
   // --- PAGE: REKAPITULASI ---
@@ -353,17 +431,17 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     theme: "grid",
     headStyles: { fillColor: [240, 240, 240], textColor: 0, halign: "center", fontStyle: "bold" },
     columnStyles: {
-      0: { halign: "center", cellWidth: 25 },
-      1: { cellWidth: 100 },
-      2: { halign: "center", cellWidth: 35 },
-      3: { halign: "center", cellWidth: 60 },
-      4: { halign: "center", cellWidth: 70 },
-      5: { halign: "center", cellWidth: 100 },
-      6: { cellWidth: 150 },
-      7: { halign: "right", cellWidth: 80 },
-      8: { cellWidth: 80 }
+      0: { halign: "center", cellWidth: 25, valign: "middle" },
+      1: { cellWidth: 155, valign: "middle" },
+      2: { halign: "center", cellWidth: 35, valign: "middle" },
+      3: { halign: "center", cellWidth: 60, valign: "middle" },
+      4: { halign: "center", cellWidth: 70, valign: "middle" },
+      5: { halign: "center", cellWidth: 145, valign: "middle" },
+      6: { cellWidth: 110, valign: "middle" },
+      7: { halign: "right", cellWidth: 80, valign: "middle" },
+      8: { halign: "center", cellWidth: 80, valign: "middle" }
     },
-    styles: { fontSize: 8 }
+    styles: { fontSize: 8, valign: "middle" }
   });
 
   let rekapFinalY = (doc as any).lastAutoTable.finalY + 20;

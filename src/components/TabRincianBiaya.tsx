@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
+import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
@@ -39,6 +40,7 @@ const KATEGORI_OPTIONS = [
 export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email, activeHistoryId, setActiveHistoryId }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [showAutoSaveDialog, setShowAutoSaveDialog] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
@@ -187,6 +189,44 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     }
   };
 
+  const handleDownloadPDF = async () => {
+    if (selectedEmployees.length === 0) {
+      toast.error("Daftar Penugasan Kosong", {
+        description: "Tampaknya belum ada pegawai yang dipilih. Silakan kembali ke tab Surat Tugas dan pilih pegawai yang akan ditugaskan."
+      });
+      return;
+    }
+
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    if (hasInvalidBiaya) {
+      toast.error("Tidak Dapat Diunduh", {
+        description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+      });
+      return;
+    }
+
+    const toastId = toast.loading("Mempersiapkan file PDF...");
+    setIsGeneratingPDF(true);
+
+    try {
+      generateBiayaPDF(suratData, selectedEmployees, biayaMap, logoUrl);
+      toast.success("PDF Berhasil Diunduh", {
+        id: toastId,
+        description: "File rincian, kwitansi, dan rekap sudah siap."
+      });
+      // Show confirmation dialog before auto-saving to history
+      setShowAutoSaveDialog(true);
+    } catch(err: any) {
+      console.error("PDF GENERATION ERROR:", err);
+      toast.error("Gagal Menyusun PDF", {
+        id: toastId,
+        description: err.message || "Terjadi kesalahan saat membuat file pdf. Harap periksa kembali isian kelengkapan data."
+      });
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
+
   const handleSaveToHistory = (isAutoSave: boolean = false) => {
     if (selectedEmployees.length === 0) {
       if (!isAutoSave) {
@@ -322,6 +362,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
+          <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
+            <Button onClick={handleDownloadPDF} className="w-full text-sm h-12 bg-red-600 hover:bg-red-700 text-white shadow-sm" disabled={isGeneratingPDF}>
+              {isGeneratingPDF ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
+              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF (Rincian, Kwitansi & Rekap)"}
+            </Button>
+          </Tooltip>
           <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
             <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm" disabled={isGeneratingExcel}>
               {isGeneratingExcel ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
@@ -586,7 +632,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           setShowAutoSaveDialog(false);
         }}
         title="Simpan Draf ke Riwayat?"
-        description="File Excel telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
+        description="Dokumen telah berhasil diunduh. Apakah Anda ingin menyimpan data rincian biaya ini ke Riwayat (Draf) agar bisa diakses kembali nanti?"
         confirmText="Simpan ke Riwayat"
         confirmButtonClass="bg-blue-600 hover:bg-blue-700 text-white"
         cancelText="Lewati"

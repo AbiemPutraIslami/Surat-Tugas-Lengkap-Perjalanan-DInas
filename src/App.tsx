@@ -63,7 +63,7 @@ const emptySuratData: SuratData = {
   };
 
   const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat" | "users">(() => {
-    return (localStorage.getItem("sppd_activeTab") as any) || "pegawai";
+    return (localStorage.getItem("sppd_activeTab") as any) || "surat";
   });
 
   const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
@@ -226,22 +226,6 @@ const emptySuratData: SuratData = {
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
             <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
-              {isAdminUI && (
-                <button
-                  onClick={() => setActiveTab("pegawai")}
-                  className={cn(
-                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                    activeTab === "pegawai"
-                      ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
-                  )}
-                >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                    <Users className="w-4 h-4" />
-                  </div>
-                  1. Database Pegawai
-                </button>
-              )}
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
@@ -254,7 +238,7 @@ const emptySuratData: SuratData = {
                 <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                   <FileText className="w-4 h-4" />
                 </div>
-                2. Generator Surat (Word)
+                1. Generator Surat (Word)
               </button>
               <button
                 onClick={() => setActiveTab("biaya")}
@@ -268,8 +252,24 @@ const emptySuratData: SuratData = {
                 <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
                   <Banknote className="w-4 h-4" />
                 </div>
-                3. Generator Biaya (Excel)
+                2. Generator Biaya (Excel)
               </button>
+              {isAdminUI && (
+                <button
+                  onClick={() => setActiveTab("pegawai")}
+                  className={cn(
+                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    activeTab === "pegawai"
+                      ? "border-blue-600 text-blue-600"
+                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                  )}
+                >
+                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
+                    <Users className="w-4 h-4" />
+                  </div>
+                  3. Database Pegawai
+                </button>
+              )}
               {isAdminUI && (
                 <button
                   onClick={() => setActiveTab("riwayat")}

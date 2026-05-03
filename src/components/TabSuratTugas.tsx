@@ -574,34 +574,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               )}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-              <Tooltip content="Buat dokumen Microsoft Word berdasarkan template di atas" className="flex-1 w-full">
-                <Button onClick={handleGenerate} className="w-full h-12 text-sm sm:text-base" disabled={isGeneratingWord}>
+            <div className="flex flex-col gap-3 mt-8">
+              <Tooltip content="Buat dokumen Microsoft Word berdasarkan template di atas" className="w-full">
+                <Button onClick={handleGenerate} className="w-full h-12 text-sm sm:text-base bg-blue-600 hover:bg-blue-700 text-white" disabled={isGeneratingWord}>
                   {isGeneratingWord ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <FileText className="w-5 h-5 mr-2" />}
                   {isGeneratingWord ? "Memproses..." : "Generate Surat (.docx)"}
-                </Button>
-              </Tooltip>
-              <Tooltip content="Buat langsung dokumen PDF dengan format standar" className="flex-1 w-full">
-                <Button onClick={async () => {
-                if (selectedEmployees.length === 0) {
-                  toast.error("Daftar Penugasan Kosong", {
-                    description: "Minimal 1 pegawai harus dipilih sebelum membuat PDF."
-                  });
-                  return;
-                }
-                setIsGeneratingPdf(true);
-                try {
-                  const { generateSuratTugasPDF } = await import("@/lib/pdf-generator");
-                  generateSuratTugasPDF(suratData, selectedEmployees);
-                  toast.success("PDF Surat Tugas berhasil diunduh.");
-                } catch (e: any) {
-                  toast.error("Gagal Menghasilkan PDF", { description: e.message || "Silakan cek kembali kelengkapan field surat tugas sebelum membuat PDF." });
-                } finally {
-                  setIsGeneratingPdf(false);
-                }
-              }} variant="outline" className="flex-1 h-12 text-sm sm:text-base text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-900/30 hover:text-red-700 w-full" disabled={isGeneratingPdf}>
-                {isGeneratingPdf ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Download className="w-5 h-5 mr-2" />}
-                {isGeneratingPdf ? "Memproses..." : "Unduh PDF"}
                 </Button>
               </Tooltip>
             </div>

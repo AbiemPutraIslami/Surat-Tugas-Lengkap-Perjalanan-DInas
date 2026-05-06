@@ -184,6 +184,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                   <option value="Infrastruktur Teknologi Informasi Komunikasi">Infrastruktur Teknologi Informasi Komunikasi</option>
                   <option value="Layanan Media Komunikasi Publik">Layanan Media Komunikasi Publik</option>
                   <option value="Pengembangan Smart City dan Statistik">Pengembangan Smart City dan Statistik</option>
+                  <option value="Eksternal Kominfo">Eksternal Kominfo</option>
                 </select>
               </div>
               <div className="pt-2">

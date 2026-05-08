@@ -3,8 +3,9 @@ import { Employee, SuratData } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2 } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { GoogleGenAI } from "@google/genai";
 
 interface Props {
   suratData: SuratData;
@@ -22,6 +23,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const [searchPegawai, setSearchPegawai] = useState("");
   const [isGeneratingWord, setIsGeneratingWord] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isGeneratingDeskripsi, setIsGeneratingDeskripsi] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -29,6 +31,43 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
   const isViewer = role === 'viewer' && !isBootstrappedAdmin;
+
+  const handleGenerateDeskripsi = async () => {
+    if (!suratData.maksudPerjalanan) {
+      toast.error("Data Kurang", { description: "Isi terlebih dahulu judul singkat perjalanan dinas untuk di kembangkan." });
+      return;
+    }
+    
+    // Check if Gemini API key exists
+    if (!process.env.GEMINI_API_KEY) {
+      toast.error("Gemini API Key Tidak Ditemukan", { description: "Konfigurasi sistem belum lengkap." });
+      return;
+    }
+
+    setIsGeneratingDeskripsi(true);
+    const toastId = toast.loading("Mengembangkan deskripsi dengan AI...");
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Saya sedang membuat Surat Tugas perjalanan dinas. Judul singkat perjalanan dinas ini adalah: "${suratData.maksudPerjalanan}". Tolong kembangkan judul singkat ini menjadi deskripsi "Maksud Perjalanan Dinas" yang lebih resmi, formal, dan pantas untuk dokumen pemerintahan/perusahaan. Kembalikan HANYA teks hasilnya tanpa tanda kutip, maksimal 1 kalimat panjang atau 2 kalimat singkat.`;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: prompt,
+      });
+
+      if (response.text) {
+        setSuratData({ ...suratData, maksudPerjalanan: response.text.trim() });
+        toast.success("Deskripsi berhasil dikembangkan.", { id: toastId });
+      } else {
+        throw new Error("Respon kosong dari AI");
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error("Gagal Mengembangkan Deskripsi", { id: toastId, description: err.message });
+    } finally {
+      setIsGeneratingDeskripsi(false);
+    }
+  };
 
 
   useEffect(() => {
@@ -150,6 +189,20 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
       return;
     }
 
+    if (suratData.tglSurat && suratData.tglBerangkat && new Date(suratData.tglSurat) > new Date(suratData.tglBerangkat)) {
+      toast.error("Tanggal Tidak Valid", {
+        description: "Tanggal Surat tidak boleh lebih dari Tanggal Berangkat."
+      });
+      return;
+    }
+
+    if (suratData.tglBerangkat && suratData.tglKembali && new Date(suratData.tglBerangkat) > new Date(suratData.tglKembali)) {
+      toast.error("Tanggal Tidak Valid", {
+        description: "Tanggal Berangkat tidak boleh lebih dari Tanggal Kembali."
+      });
+      return;
+    }
+
     const toastId = toast.loading("Sedang memproses dokumen...");
     setIsGeneratingWord(true);
 
@@ -209,9 +262,24 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
 
               <div className="space-y-1">
                 <Label requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
-                <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
-                  <Input readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
-                </Tooltip>
+                <div className="flex gap-2">
+                  <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
+                    <Input readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." className="flex-1" />
+                  </Tooltip>
+                  {!isViewer && (
+                    <Tooltip content="Kembangkan dengan AI (Gemini)">
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={handleGenerateDeskripsi} 
+                        disabled={isGeneratingDeskripsi || !suratData.maksudPerjalanan}
+                        className="border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-900/30"
+                      >
+                        {isGeneratingDeskripsi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+                      </Button>
+                    </Tooltip>
+                  )}
+                </div>
               </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

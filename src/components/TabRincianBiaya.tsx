@@ -51,7 +51,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   }, []);
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
-  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
+  const isViewer = false;
   
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
@@ -101,6 +101,14 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   };
 
   const updateBiaya = (empId: string, itemId: string, field: keyof BiayaItem, value: any) => {
+    if (field === 'jumlah') {
+      const numValue = Number(value);
+      if (numValue < 0) {
+        toast.error("Validasi Error", { description: "Jumlah biaya hanya boleh angka positif." });
+        return;
+      }
+    }
+
     const map = { ...biayaMap };
     const idx = map[empId].findIndex(i => i.id === itemId);
     if (idx > -1) {
@@ -544,8 +552,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                               inputMode="numeric"
                               pattern="[0-9]*"
                               className="text-right font-mono font-bold text-[15px] bg-white dark:bg-slate-900 h-10 w-full" 
-                              value={item.jumlah === 0 ? "" : item.jumlah.toLocaleString("id-ID")} 
+                              value={item.jumlah === 0 ? "" : `Rp ${item.jumlah.toLocaleString("id-ID")}`} 
                               onChange={e => {
+                                if (e.target.value.includes('-')) {
+                                  toast.error("Validasi Error", { description: "Jumlah biaya hanya boleh angka positif.", id: 'negative-input' });
+                                }
                                 const val = e.target.value.replace(/\D/g, "");
                                 updateBiaya(activeEmp.id, item.id, 'jumlah', val ? Number(val) : 0);
                               }} 

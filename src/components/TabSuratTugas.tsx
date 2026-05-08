@@ -30,7 +30,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
-  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
+  const isViewer = false;
 
   const handleGenerateDeskripsi = async () => {
     if (!suratData.maksudPerjalanan) {
@@ -159,16 +159,17 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     setTemplateFile(template);
   };
 
-  const handleRenameTemplate = async (id: string) => {
-    if (!editingTemplateName.trim()) {
+  const handleRenameTemplate = async (id: string, originalName: string) => {
+    const newName = editingTemplateName.trim();
+    if (!newName || newName === originalName) {
       setEditingTemplateId(null);
       return;
     }
     
-    await TemplateDB.update(id, editingTemplateName);
+    await TemplateDB.update(id, newName);
     
     if (templateFile?.id === id) {
-      setTemplateFile(prev => prev ? { ...prev, name: editingTemplateName } : null);
+      setTemplateFile(prev => prev ? { ...prev, name: newName } : null);
     }
     
     toast.success("Template berhasil diubah nama.");
@@ -470,12 +471,11 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                               autoFocus
                               value={editingTemplateName}
                               onChange={(e) => setEditingTemplateName(e.target.value)}
-                              onBlur={() => handleRenameTemplate(tpl.id)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleRenameTemplate(tpl.id);
+                                if (e.key === 'Enter' && editingTemplateName.trim() !== tpl.name && editingTemplateName.trim() !== "") handleRenameTemplate(tpl.id, tpl.name);
                                 if (e.key === 'Escape') setEditingTemplateId(null);
                               }}
-                              className="h-7 text-sm"
+                              className="h-8 text-sm"
                               onClick={(e) => e.stopPropagation()}
                             />
                           ) : (
@@ -488,27 +488,51 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                           )}
                           {isAdmin && (
                             <>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                onClick={(e) => { 
-                                  e.stopPropagation(); 
-                                  setEditingTemplateId(tpl.id);
-                                  setEditingTemplateName(tpl.name);
-                                }} 
-                                className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40"
-                                disabled={editingTemplateId === tpl.id}
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
-                                className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                              {editingTemplateId === tpl.id ? (
+                                <>
+                                  {editingTemplateName.trim() !== tpl.name && editingTemplateName.trim() !== "" && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={(e) => { e.stopPropagation(); handleRenameTemplate(tpl.id, tpl.name); }}
+                                      className="h-8 px-2.5 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-900/30 text-xs font-semibold transition-colors"
+                                    >
+                                      Simpan
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => { e.stopPropagation(); setEditingTemplateId(null); }}
+                                    className="h-8 px-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs transition-colors"
+                                  >
+                                    Cancel
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={(e) => { 
+                                      e.stopPropagation(); 
+                                      setEditingTemplateId(tpl.id);
+                                      setEditingTemplateName(tpl.name);
+                                    }} 
+                                    className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40 transition-colors"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={(e) => { e.stopPropagation(); handleDeleteTemplate(tpl.id, tpl.name); }} 
+                                    className="h-7 px-2 text-slate-400 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </>
+                              )}
                             </>
                           )}
                         </div>

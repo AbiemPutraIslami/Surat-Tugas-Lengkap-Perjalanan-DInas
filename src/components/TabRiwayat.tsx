@@ -24,7 +24,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [sortOrder, setSortOrder] = useState<"waktu_desc" | "waktu_asc" | "tujuan_asc" | "tujuan_desc">("waktu_desc");
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
-  const isViewer = role === 'viewer' && !isBootstrappedAdmin;
+  const isViewer = false;
 
   useEffect(() => {
     const unsub = HistoryDB.subscribe((data) => {
@@ -139,7 +139,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="overflow-x-auto min-h-[400px]">
              <table className="w-full text-sm text-left">
-               <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+               <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                  <tr>
                    <th className="px-5 py-4 font-semibold w-1/5">Judul & Waktu</th>
                    <th className="px-5 py-4 font-semibold w-1/4">Maksud Perjalanan</th>
@@ -149,35 +149,35 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                    <th className="px-5 py-4 font-semibold text-center w-32">Aksi</th>
                  </tr>
                </thead>
-               <tbody className="divide-y divide-slate-100">
+               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                  {filteredHistory.map((item) => {
                     const totalBiaya = Object.values(item.biayaMap || {}).flat().reduce((sum: number, current: any) => sum + ((current as any).jumlah || 0), 0) as number;
                     return (
-                   <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
+                   <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                      <td className="px-5 py-3 align-top">
-                       <div className="font-semibold text-slate-900 line-clamp-2" title={item.title}>{item.title || "Tanpa Judul"}</div>
-                       <div className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                       <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-2" title={item.title}>{item.title || "Tanpa Judul"}</div>
+                       <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5">
                          <Clock className="w-3.5 h-3.5" />
                          {new Date(item.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}
                        </div>
                      </td>
                      <td className="px-5 py-3 align-top">
-                       <div className="text-slate-700 line-clamp-3">{item.suratData.maksudPerjalanan || "-"}</div>
+                       <div className="text-slate-700 dark:text-slate-300 line-clamp-3">{item.suratData.maksudPerjalanan || "-"}</div>
                      </td>
                      <td className="px-5 py-3 align-top">
-                       <div className="font-medium text-slate-800">{item.suratData.tempatTujuan || "Belum ditentukan"}</div>
-                       <div className="text-xs text-slate-500 mt-1">
+                       <div className="font-medium text-slate-800 dark:text-slate-200">{item.suratData.tempatTujuan || "Belum ditentukan"}</div>
+                       <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                          {formatTanggal(item.suratData.tglBerangkat)}<br/>
                          s/d {formatTanggal(item.suratData.tglKembali)}
                        </div>
                      </td>
                      <td className="px-5 py-3 align-top text-center">
-                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
+                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-100 dark:border-blue-800">
                          {item.selectedEmployees.length} Orang
                        </span>
                      </td>
                      <td className="px-5 py-3 align-top text-right">
-                       <span className="inline-flex items-center gap-1 px-2.5 py-1 justify-end text-green-700 text-xs font-semibold min-w-max">
+                       <span className="inline-flex items-center gap-1 px-2.5 py-1 justify-end text-green-700 dark:text-green-400 text-xs font-semibold min-w-max">
                          Rp {totalBiaya.toLocaleString("id-ID")}
                        </span>
                      </td>
@@ -187,7 +187,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                            <Button
                              variant="outline"
                              size="sm"
-                             className="h-8 border-blue-200 text-blue-700 hover:bg-blue-50 px-2.5"
+                             className="h-8 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 px-2.5"
                              onClick={() => handleLoad(item)}
                            >
                              <ArrowRightCircle className="w-4 h-4" />
@@ -198,7 +198,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                              <Button
                                variant="ghost"
                                size="sm"
-                               className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                               className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                                onClick={() => handleDelete(item.id, item.title)}
                              >
                                <Trash2 className="w-4 h-4" />

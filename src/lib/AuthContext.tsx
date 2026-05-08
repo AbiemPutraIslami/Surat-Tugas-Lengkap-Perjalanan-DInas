@@ -8,7 +8,7 @@ import { RoleDB, OperationType } from "./database";
 
 interface AuthContextType {
   user: User | null;
-  role: "admin" | "user" | "viewer";
+  role: "admin" | "user";
   loading: boolean;
   login: () => void;
   logout: () => void;
@@ -16,7 +16,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  role: "viewer",
+  role: "user",
   loading: true,
   login: () => {},
   logout: () => {},
@@ -26,7 +26,7 @@ export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [role, setRole] = useState<"admin" | "user" | "viewer">("viewer");
+  const [role, setRole] = useState<"admin" | "user">("user");
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,13 +43,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await RoleDB.ensureRoleExists(usr.email || "");
           // Fetch role from DB
           const r = await RoleDB.getRole();
-          setRole(r);
+          setRole(r as "admin" | "user");
         } catch (e) {
           console.error("Auth init error", e);
-          setRole("viewer");
+          setRole("user");
         }
       } else {
-        setRole("viewer");
+        setRole("user");
       }
       setLoading(false);
     });

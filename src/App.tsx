@@ -207,7 +207,6 @@ const emptySuratData: SuratData = {
                  {user?.email} 
                  {role === 'admin' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900/50 text-blue-200 border border-blue-800">Admin</span>}
                  {role === 'user' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">User</span>}
-                 {role === 'viewer' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400 dark:text-slate-400 border border-slate-700">Viewer</span>}
                </span>
                <Button onClick={toggleTheme} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 w-9 p-0 rounded-full flex items-center justify-center">
                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-blue-200" />}

@@ -53,12 +53,12 @@ export const RoleDB = {
       const docRef = doc(db, `userRoles/${userId}`);
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        return docSnap.data().role as "admin" | "user" | "viewer";
+        return docSnap.data().role as "admin" | "user";
       }
-      return "viewer";
+      return "user";
     } catch (e) {
       handleFirestoreError(e, OperationType.GET, `userRoles/${userId}`);
-      return "viewer"; // Fallback
+      return "user"; // Fallback
     }
   },
   ensureRoleExists: async (email: string) => {
@@ -67,7 +67,7 @@ export const RoleDB = {
       const docRef = doc(db, `userRoles/${userId}`);
       const docSnap = await getDoc(docRef);
       if (!docSnap.exists()) {
-        const initialRole = (email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local') ? 'admin' : 'viewer';
+        const initialRole = (email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local') ? 'admin' : 'user';
         await setDoc(docRef, { id: userId, email, role: initialRole });
       }
     } catch (e) {

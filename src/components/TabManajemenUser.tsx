@@ -26,7 +26,7 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
   };
 
   const handleDeleteUser = async (userId: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus role pengguna ini? (Akun auth mereka akan tetap ada, namun role akan dihapus dan direset ke viewer)")) return;
+    if (!confirm("Apakah Anda yakin ingin menghapus role pengguna ini? (Akun auth mereka akan tetap ada, namun role akan dihapus dan direset ke user)")) return;
     try {
       await RoleDB.deleteRole(userId);
       toast.success("Pengguna berhasil dihapus!");
@@ -67,10 +67,9 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
                   <td className="px-6 py-4">
                     <select
                       className="bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
-                      value={u.role || "viewer"}
+                      value={u.role || "user"}
                       onChange={(e) => handleRoleChange(u.id, u.email, e.target.value)}
                     >
-                      <option value="viewer">Viewer</option>
                       <option value="user">User</option>
                       <option value="admin">Admin</option>
                     </select>

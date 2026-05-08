@@ -580,6 +580,18 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     ))}
                   </tbody>
                   <tfoot>
+                    <tr>
+                      <td colSpan={4} className="py-2 px-1">
+                        <Button 
+                          variant="ghost" 
+                          className="w-full h-10 border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                          onClick={() => addBiaya(activeEmp.id)}
+                        >
+                          <Plus className="w-4 h-4 mr-2" />
+                          Tambah Baris Biaya
+                        </Button>
+                      </td>
+                    </tr>
                     <tr className="border-t-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                       <td colSpan={2} className="py-4 text-right font-bold text-slate-700 dark:text-slate-300 pr-5 uppercase text-xs tracking-wider">Total Biaya (Pegawai Ini):</td>
                       <td className="py-4 px-2 text-right font-bold font-mono text-[18px] text-blue-700 dark:text-blue-400 pr-14">

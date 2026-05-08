@@ -257,7 +257,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-auto">
+          <CardContent className="p-0 flex-1 overflow-hidden flex flex-col">
             {filteredEmployees.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
                 <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
@@ -267,17 +267,18 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm">Mulai tambahkan profil pegawai di panel sebelah kiri atau sesuaikan filter untuk menggunakan sistem ini.</p>
               </div>
             ) : (
-              <table className="w-full text-sm text-left min-w-[700px]">
-                <thead className="text-xs text-slate-500 dark:text-slate-400 sticky top-0 uppercase bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm z-10">
-                  <tr>
-                    <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
-                    <th className="px-6 py-4 font-semibold">Pangkat & Gol.</th>
-                    <th className="px-6 py-4 font-semibold">Jabatan & Bidang</th>
-                    {isAdmin && <th className="px-6 py-4 font-semibold text-right">Tindakan</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredEmployees.map((emp) => (
+              <div className="overflow-auto flex-1 w-full relative min-h-0">
+                <table className="w-full text-sm text-left min-w-[700px]">
+                  <thead className="text-xs text-slate-500 dark:text-slate-400 sticky top-0 uppercase bg-slate-50 dark:bg-slate-900/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 shadow-sm z-20">
+                    <tr>
+                      <th className="px-6 py-4 font-semibold">Identitas Pegawai</th>
+                      <th className="px-6 py-4 font-semibold">Pangkat & Gol.</th>
+                      <th className="px-6 py-4 font-semibold">Jabatan & Bidang</th>
+                      {isAdmin && <th className="px-6 py-4 font-semibold text-right">Tindakan</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                    {filteredEmployees.map((emp) => (
                     <tr key={emp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors group">
                       <td className="px-6 py-4 align-top">
                         <div className="font-semibold text-slate-900 dark:text-slate-100 text-[15px]">{emp.nama}</div>
@@ -321,6 +322,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </CardContent>
         </Card>

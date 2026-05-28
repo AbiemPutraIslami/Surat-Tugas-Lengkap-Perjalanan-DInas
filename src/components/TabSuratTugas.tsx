@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Employee, SuratData } from "@/types";
-import { EmployeeDB, TemplateDB, TemplateItem } from "@/lib/database";
+import { Employee, SuratData, HistoryItem } from "@/types";
+import { EmployeeDB, TemplateDB, TemplateItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap, Activity, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { GoogleGenAI } from "@google/genai";
 
@@ -26,6 +26,7 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
   const [isGeneratingDeskripsi, setIsGeneratingDeskripsi] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
@@ -84,10 +85,14 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
         });
       }
     });
+    const unsubHistory = HistoryDB.subscribe((data) => {
+      setHistory(data.slice(0, 5));
+    });
 
     return () => {
       unsubEmp();
       unsubTpl();
+      unsubHistory();
     };
   }, []);
 
@@ -674,6 +679,40 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
                 </Button>
               </Tooltip>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="py-4">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-slate-800 dark:text-slate-200">
+              <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              Aktivitas Dokumen Terakhir
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pb-4">
+            {history.length === 0 ? (
+              <div className="text-xs text-center py-4 text-slate-500 dark:text-slate-400">
+                Belum ada dokumen yang dihasilkan.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {history.map((item) => (
+                  <div key={item.id} className="flex items-start gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 last:border-0 last:pb-0">
+                    <div className="bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-full mt-0.5 border border-blue-100 dark:border-blue-800/50">
+                      <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-slate-700 dark:text-slate-300 truncate">
+                        {item.title || "Surat Tugas"}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {item.suratData.tempatTujuan || "Tanpa Tujuan"} • {new Date(item.createdAt).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -34,6 +34,7 @@ export interface BiayaItem {
   keterangan: string;
   detail?: string;
   jumlah: number;
+  dailyRate?: number;
 }
 
 export interface HistoryItem {

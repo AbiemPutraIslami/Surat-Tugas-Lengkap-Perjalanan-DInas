@@ -5,7 +5,7 @@ import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2 } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
@@ -56,6 +56,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   // Custom smart calculator state tied to a row
   const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
   const [calcInput, setCalcInput] = useState("");
+  const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
 
   const getUangHarianDetail = () => {
     const kota = suratData.tempatTujuan || "Kota Tujuan";
@@ -74,6 +75,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
     let detail = "";
     let jumlah = 0;
+    let dailyRate: number | undefined = undefined;
 
     if (newVal === "Uang Harian") {
       const isKetua = selectedEmployees.length > 0 && empId === selectedEmployees[0].id;
@@ -83,6 +85,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         if (ketuaUh) {
           detail = ketuaUh.detail || "";
           jumlah = ketuaUh.jumlah || 0;
+          dailyRate = ketuaUh.dailyRate;
         } else {
           detail = getUangHarianDetail();
         }
@@ -95,20 +98,13 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       id: generateId(),
       keterangan: newVal,
       detail: detail,
-      jumlah: jumlah
+      jumlah: jumlah,
+      ...(dailyRate !== undefined && { dailyRate })
     });
     setBiayaMap(map);
   };
 
   const updateBiaya = (empId: string, itemId: string, field: keyof BiayaItem, value: any) => {
-    if (field === 'jumlah') {
-      const numValue = Number(value);
-      if (numValue < 0) {
-        toast.error("Validasi Error", { description: "Jumlah biaya hanya boleh angka positif." });
-        return;
-      }
-    }
-
     const map = { ...biayaMap };
     const idx = map[empId].findIndex(i => i.id === itemId);
     if (idx > -1) {
@@ -117,6 +113,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
       let newDetail = item.detail;
       let newJumlah = item.jumlah;
+      let newDailyRate = item.dailyRate;
 
       if (field === 'keterangan' && value === 'Uang Harian') {
         if (!isKetua && selectedEmployees.length > 0) {
@@ -124,13 +121,14 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
            if (ketuaUh) {
                newDetail = ketuaUh.detail;
                newJumlah = ketuaUh.jumlah;
+               newDailyRate = ketuaUh.dailyRate;
            } else {
                newDetail = newDetail || getUangHarianDetail();
            }
         } else {
            if (!newDetail) newDetail = getUangHarianDetail();
         }
-        map[empId][idx] = { ...item, [field]: value, detail: newDetail, jumlah: newJumlah };
+        map[empId][idx] = { ...item, [field]: value, detail: newDetail, jumlah: newJumlah, dailyRate: newDailyRate };
       } else {
         map[empId][idx] = { ...item, [field]: value };
       }
@@ -349,22 +347,38 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             <CardTitle className="text-sm">Pegawai Tersinkron</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {selectedEmployees.map((emp, i) => (
-              <button
-                key={emp.id}
-                onClick={() => setActiveEmpId(emp.id)}
-                className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border ${
-                  activeEmpId === emp.id || (activeEmpId===null && i===0) 
-                  ? "bg-slate-900 border-slate-900 text-white" 
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                  }`}
-              >
-                <div className="font-medium truncate">{emp.nama}</div>
-                <div className={activeEmpId === emp.id ? "text-slate-300 text-xs" : "text-slate-500 dark:text-slate-400 text-xs"}>
-                  Tab {i + 1}
-                </div>
-              </button>
-            ))}
+            {selectedEmployees.map((emp, i) => {
+              const hasData = (biayaMap[emp.id] || []).length > 0 && (biayaMap[emp.id] || []).some(b => b.jumlah > 0);
+              return (
+                <button
+                  key={emp.id}
+                  onClick={() => setActiveEmpId(emp.id)}
+                  className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border group ${
+                    activeEmpId === emp.id || (activeEmpId===null && i===0) 
+                    ? "bg-slate-900 border-slate-900 text-white" 
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium truncate">{emp.nama}</div>
+                      <div className={activeEmpId === emp.id ? "text-slate-300 text-xs mt-0.5" : "text-slate-500 dark:text-slate-400 text-xs mt-0.5"}>
+                        Tab {i + 1}
+                      </div>
+                    </div>
+                    <Tooltip content={hasData ? "Rincian Terisi" : "Rincian Kosong"}>
+                      <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full mt-0.5 transition-colors ${
+                        activeEmpId === emp.id 
+                          ? (hasData ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300')
+                          : (hasData ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400')
+                      }`}>
+                        {hasData ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                      </span>
+                    </Tooltip>
+                  </div>
+                </button>
+              );
+            })}
           </CardContent>
         </Card>
 
@@ -372,13 +386,13 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
         <div className="space-y-3 mt-4">
           <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
-            <Button onClick={handleDownloadPDF} className="w-full text-sm h-12 bg-red-600 hover:bg-red-700 text-white shadow-sm" disabled={isGeneratingPDF}>
+            <Button onClick={handleDownloadPDF} className={`w-full text-sm h-12 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
               {isGeneratingPDF ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
               {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF (Rincian, Kwitansi & Rekap)"}
             </Button>
           </Tooltip>
           <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
-            <Button onClick={handleDownloadExcel} className="w-full text-sm h-12 bg-green-600 hover:bg-green-700 text-white shadow-sm" disabled={isGeneratingExcel}>
+            <Button onClick={handleDownloadExcel} className={`w-full text-sm h-12 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
               {isGeneratingExcel ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
               {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel (Rincian, Kwitansi & Rekap)"}
             </Button>
@@ -386,7 +400,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           {!isViewer && (
           <div className="flex gap-3">
             <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
-              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className="w-full flex-1 text-sm h-11 border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40">
+              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className={`w-full flex-1 text-sm h-11 transition-colors ${hasInvalidBiaya ? 'border-slate-200 text-slate-400 dark:border-slate-800 cursor-not-allowed' : 'border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40'}`} disabled={hasInvalidBiaya}>
                 <Save className="w-4 h-4 mr-2" />
                 Simpan Riwayat
               </Button>
@@ -538,30 +552,69 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                           </select>
                         </td>
                         <td className="py-2 px-1">
-                          <Input 
-                            className="h-10 text-[13px] bg-white dark:bg-slate-900"
-                            placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
-                            value={item.detail || ""} 
-                            onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
-                          />
+                          {item.keterangan === 'Uang Harian' ? (
+                            <div className="flex items-center gap-2">
+                              <Input 
+                                className="h-10 text-[13px] bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
+                                placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
+                                value={item.detail || ""} 
+                                onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
+                              />
+                              <div className="flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-900/50 px-2 h-10 w-[160px] shrink-0">
+                                <Label className="text-[10px] text-slate-500 font-medium whitespace-nowrap">Rate/Hari:</Label>
+                                <Input
+                                  type="text"
+                                  inputMode="numeric"
+                                  className="h-7 text-[12px] bg-white dark:bg-slate-800 text-right font-mono font-medium px-2 border-slate-300 dark:border-slate-600 w-full"
+                                  placeholder="0"
+                                  value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
+                                  onChange={e => {
+                                    const val = e.target.value.replace(/\D/g, "");
+                                    const numVal = val ? Number(val) : 0;
+                                    const map = { ...biayaMap };
+                                    const idx = map[activeEmp.id].findIndex(i => i.id === item.id);
+                                    if (idx > -1) {
+                                      const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+                                      const jumlah = numVal * (durasi > 0 ? durasi : 0);
+                                      map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah };
+                                      setBiayaMap(map);
+                                    }
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <Input 
+                              className="h-10 text-[13px] bg-white dark:bg-slate-900"
+                              placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
+                              value={item.detail || ""} 
+                              onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
+                            />
+                          )}
                         </td>
                         <td className="py-2 px-1">
                           <div className="flex items-center gap-1.5 justify-end">
                             <Input 
                               type="text" 
                               inputMode="numeric"
-                              pattern="[0-9]*"
-                              className="text-right font-mono font-bold text-[15px] bg-white dark:bg-slate-900 h-10 w-full" 
-                              value={item.jumlah === 0 ? "" : `Rp ${item.jumlah.toLocaleString("id-ID")}`} 
+                              className={`text-right font-mono font-bold text-[15px] h-10 w-full ${item.jumlah < 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-600 focus:ring-red-500' : 'bg-white dark:bg-slate-900'}`} 
+                              value={item.jumlah === 0 ? "" : (item.jumlah < 0 ? `-Rp ${Math.abs(item.jumlah).toLocaleString("id-ID")}` : `Rp ${item.jumlah.toLocaleString("id-ID")}`)} 
                               onChange={e => {
-                                if (e.target.value.includes('-')) {
-                                  toast.error("Validasi Error", { description: "Jumlah biaya hanya boleh angka positif.", id: 'negative-input' });
+                                let val = e.target.value.replace(/[^\d-]/g, "");
+                                const isNegative = val.startsWith('-');
+                                val = val.replace(/-/g, '');
+                                if (isNegative) val = '-' + val;
+                                
+                                const numVal = (val === '-' || val === '') ? 0 : Number(val);
+                                
+                                if (isNegative) {
+                                  toast.error("Validasi Error", { description: "Jumlah biaya seharusnya tidak negatif.", id: 'negative-input' });
                                 }
-                                const val = e.target.value.replace(/\D/g, "");
-                                updateBiaya(activeEmp.id, item.id, 'jumlah', val ? Number(val) : 0);
+                                
+                                updateBiaya(activeEmp.id, item.id, 'jumlah', numVal);
                               }} 
                               onKeyPress={(e) => {
-                                if (!/[0-9]/.test(e.key)) {
+                                if (!/[0-9\-]/.test(e.key)) {
                                   e.preventDefault();
                                 }
                               }}

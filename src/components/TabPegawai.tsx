@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog, Tooltip } from "./ui";
 import { generateId } from "@/lib/utils";
-import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown } from "lucide-react";
+import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown, Building2, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 
 export function TabPegawai({ role, email }: { role?: string, email?: string }) {
@@ -25,6 +25,15 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
 
   const uniqueBidang = Array.from(new Set(employees.map(e => e.bidang).filter(Boolean))) as string[];
+
+  const bidangDistribution = useMemo(() => {
+    const dist = employees.reduce((acc, emp) => {
+      const b = emp.bidang || "Tanpa Bidang";
+      acc[b] = (acc[b] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    return Object.entries(dist).sort((a, b) => b[1] - a[1]);
+  }, [employees]);
 
   const filteredEmployees = employees
     .filter(emp => {
@@ -129,8 +138,72 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      {isAdmin && (
+    <div className="space-y-6">
+      <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-blue-500">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+            
+            {/* Total Pegawai */}
+            <div className="p-6 flex flex-col justify-center">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="bg-blue-100 dark:bg-blue-900/40 p-2.5 rounded-lg border border-blue-200 dark:border-blue-800/50">
+                  <Users2 className="w-5 h-5 text-blue-700 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Pegawai</h4>
+                  <div className="text-3xl font-bold text-slate-900 dark:text-slate-100">{employees.length}</div>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 ml-[52px]">Jumlah keseluruhan pegawai terdaftar</p>
+            </div>
+
+            {/* Total Bidang */}
+            <div className="p-6 flex flex-col justify-center">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="bg-indigo-100 dark:bg-indigo-900/40 p-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800/50">
+                  <Building2 className="w-5 h-5 text-indigo-700 dark:text-indigo-400" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium text-slate-500 dark:text-slate-400">Bidang Aktif</h4>
+                  <div className="text-3xl font-bold text-slate-900 dark:text-slate-100">{uniqueBidang.length}</div>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 ml-[52px]">Divisi / bidang dengan anggota</p>
+            </div>
+
+            {/* Distribusi */}
+            <div className="p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <BarChart3 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Distribusi Terbesar</h4>
+              </div>
+              <div className="space-y-3">
+                {bidangDistribution.slice(0, 3).map(([namaBidang, count]) => (
+                  <div key={namaBidang} className="flex items-center gap-3">
+                    <div className="bg-slate-100 dark:bg-slate-800 flex-1 h-1.5 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-blue-500 dark:bg-blue-400 rounded-full" 
+                        style={{ width: `${Math.max((count / employees.length) * 100, 5)}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between w-[200px] text-xs">
+                      <span className="text-slate-600 dark:text-slate-400 truncate pr-2" title={namaBidang}>{namaBidang}</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 shrink-0">{count} Org</span>
+                    </div>
+                  </div>
+                ))}
+                {bidangDistribution.length === 0 && (
+                  <div className="text-xs text-slate-500">Belum ada data distribusi bidang.</div>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {isAdmin && (
       <div className="lg:col-span-4">
         <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
           <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between">
@@ -337,5 +410,6 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
         confirmText="Hapus Pegawai"
       />
     </div>
+  </div>
   );
 }

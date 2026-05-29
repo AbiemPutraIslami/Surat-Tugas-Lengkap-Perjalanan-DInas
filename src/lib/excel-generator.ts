@@ -492,7 +492,7 @@ export const generateExcel = async (
   wsRekap.getCell("D9").value = `: ${kodeRekeningRekap}`;
 
   wsRekap.getCell("A10").value = "BAGIAN BULAN";
-  wsRekap.getCell("D10").value = `: ${getBulanString(surat.tglSurat)}`;
+  wsRekap.getCell("D10").value = `: ${getBulanString(surat.tglKembali)}`;
 
   // Table Headers
   const rh = 12; // Row Header

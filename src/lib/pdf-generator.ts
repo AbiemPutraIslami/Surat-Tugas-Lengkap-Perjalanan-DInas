@@ -207,7 +207,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     doc.setFont("helvetica", "normal");
     const pageWidth = doc.internal.pageSize.getWidth();
     doc.text("Telah dibayar sejumlah", 190, currentY, { align: "center" });
-    doc.text(`Jember, ${formatTanggal(surat.tglSurat)}`, pageWidth - 160, currentY, { align: "center" });
+    doc.text(`Jember, ${formatTanggal(surat.tglKembali)}`, pageWidth - 160, currentY, { align: "center" });
     
     currentY += 12;
     doc.text(`Rp${formatRp(empTotal)}`, 190, currentY, { align: "center" });
@@ -302,7 +302,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     doc.text("Tanggal :", x3, sigY + 12, { align: "center" });
     doc.text("Bendahara Pengeluaran", x3, sigY + 24, { align: "center" });
 
-    doc.text(`Jember, ${formatTanggal(surat.tglSurat) || "................"}`, x4, sigY, { align: "center" });
+    doc.text(`Jember, ${formatTanggal(surat.tglKembali) || "................"}`, x4, sigY, { align: "center" });
     doc.text("Yang Menerima", x4, sigY + 24, { align: "center" });
 
     // Signatures
@@ -417,7 +417,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
   }
 
   doc.text("BAGIAN BULAN", 40, rekapStartY + 75);
-  doc.text(`: ${getBulanString(surat.tglSurat)}`, 200, rekapStartY + 75);
+  doc.text(`: ${getBulanString(surat.tglKembali)}`, 200, rekapStartY + 75);
 
 
   const rekapBodyData = pegawaiArr.map((emp, index) => {

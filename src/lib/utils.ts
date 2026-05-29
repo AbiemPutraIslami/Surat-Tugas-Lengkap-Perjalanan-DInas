@@ -40,11 +40,16 @@ export function getHari(dateString: string): string {
 
 export function formatNIP(nip: string): string {
   if (!nip) return "";
-  // Remove non-digit characters to check length
   const digitsOnly = nip.replace(/\D/g, "");
+  if (digitsOnly === "000000000000000000" || digitsOnly === "0") return "";
   if (digitsOnly.length === 18) {
     return digitsOnly.replace(/(\d{8})(\d{6})(\d{1})(\d{3})/, "$1 $2 $3 $4");
   }
-  // Return original text if not exactly 18 digits (might be NIK, PPPK ID or others)
   return nip;
+}
+
+export function isValidNip(nip: string): boolean {
+  if (!nip) return false;
+  const digitsOnly = nip.replace(/\D/g, "");
+  return digitsOnly !== "000000000000000000" && digitsOnly !== "0" && digitsOnly.length > 0;
 }

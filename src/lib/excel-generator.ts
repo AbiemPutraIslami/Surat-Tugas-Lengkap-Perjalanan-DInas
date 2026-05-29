@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal } from "./utils";
+import { formatTanggal, isValidNip, formatNIP } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -27,6 +27,20 @@ export const generateExcel = async (
   const wb = new ExcelJS.Workbook();
   wb.creator = "SPPD Automator";
   wb.created = new Date();
+
+  // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
+  const tglTugas = surat.tglBerangkat ? new Date(surat.tglBerangkat) : new Date();
+  const fromDate = new Date("2026-05-20T00:00:00");
+  const toDate = new Date("2026-06-30T23:59:59");
+  let paName = "Regar Jeane Dealen Nangka, S.STP., M.Si.";
+  let paNip = "19830111 200112 1 002";
+  let paPangkat = "Pembina Tk. I";
+  
+  if (tglTugas >= fromDate && tglTugas <= toDate) {
+    paName = "Gatot Triyono, A.Md.LLAJ., S.T., M.Si";
+    paNip = "19790306 200112 1 002";
+    paPangkat = "Pembina Utama Muda";
+  }
 
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {
@@ -228,7 +242,7 @@ export const generateExcel = async (
       ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
 
       ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
-      ws.getCell(`C${rowIdx}`).value = `NIP. ${emp.nip}`;
+      ws.getCell(`C${rowIdx}`).value = isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "";
       ws.getCell(`C${rowIdx}`).alignment = { horizontal: 'center' };
 
       // --- SETUP PRINT AREA RINCIAN BIAYA ---
@@ -329,7 +343,7 @@ export const generateExcel = async (
 
       // Identitas
       const rSigX = 27;
-      setKVal(`C${rSigX}`, "Regar Jeane Dealen Nangka, S.STP., M.Si.");
+      setKVal(`C${rSigX}`, paName);
       setKVal(`D${rSigX}`, "Nurul Aini Dwi Kusuma Wati, S.E., M.M.");
       setKVal(`E${rSigX}`, "Prasetyo Aji Siswoyo, S.Kom.");
       setKVal(`F${rSigX}`, emp.nama);
@@ -339,15 +353,15 @@ export const generateExcel = async (
         wsKwitansi.getCell(`${c}${rSigX}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
       });
 
-      setKVal(`C${rSigX+1}`, "Pembina Tk. I");
+      setKVal(`C${rSigX+1}`, paPangkat);
       setKVal(`D${rSigX+1}`, "Pembina");
       setKVal(`E${rSigX+1}`, "Penata Muda Tk. I");
       setKVal(`F${rSigX+1}`, emp.pangkat || "-");
 
-      setKVal(`C${rSigX+2}`, "NIP. 19830111 200112 1 002");
+      setKVal(`C${rSigX+2}`, `NIP. ${paNip}`);
       setKVal(`D${rSigX+2}`, "NIP. 19780518 200212 2 004");
       setKVal(`E${rSigX+2}`, "NIP. 19840421 201903 1 005");
-      setKVal(`F${rSigX+2}`, emp.nip ? `NIP. ${emp.nip}` : "-");
+      setKVal(`F${rSigX+2}`, isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "");
 
       for(let r=rSigX+1; r<=rSigX+2; r++) {
         ['C','D','E','F'].forEach(c => {
@@ -578,7 +592,7 @@ export const generateExcel = async (
   currentRRow += 5; // gap for signature dots
 
   wsRekap.mergeCells(`A${currentRRow}:C${currentRRow}`);
-  wsRekap.getCell(`A${currentRRow}`).value = "Regar Jeane Dealen Nangka, S.STP., M.Si.";
+  wsRekap.getCell(`A${currentRRow}`).value = paName;
   wsRekap.getCell(`A${currentRRow}`).font = { name:'Arial', size:10, bold:true, underline:true };
   
   wsRekap.mergeCells(`D${currentRRow}:F${currentRRow}`);
@@ -594,7 +608,7 @@ export const generateExcel = async (
   currentRRow++;
 
   wsRekap.mergeCells(`A${currentRRow}:C${currentRRow}`);
-  wsRekap.getCell(`A${currentRRow}`).value = "NIP. 19830111 200112 1 002";
+  wsRekap.getCell(`A${currentRRow}`).value = `NIP. ${paNip}`;
 
   wsRekap.mergeCells(`D${currentRRow}:F${currentRRow}`);
   wsRekap.getCell(`D${currentRRow}`).value = "NIP. 19780518 200212 2 004";

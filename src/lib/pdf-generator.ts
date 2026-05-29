@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -30,7 +30,7 @@ export const generateSuratTugasPDF = (surat: SuratData, pegawaiArr: Employee[]) 
   
   doc.text("Kepada:", 50, 130);
   doc.text(`Nama: ${ketua.nama}`, 100, 130);
-  doc.text(`NIP: ${ketua.nip}`, 100, 145);
+  doc.text(isValidNip(ketua.nip) ? `NIP: ${formatNIP(ketua.nip)}` : "", 100, 145);
   doc.text(`Pangkat/Gol: ${ketua.pangkat}${ketua.golongan ? ` (${ketua.golongan})` : ""}`, 100, 160);
   doc.text(`Jabatan: ${ketua.jabatan}`, 100, 175);
 
@@ -76,7 +76,7 @@ export const generateSuratTugasPDF = (surat: SuratData, pegawaiArr: Employee[]) 
   doc.setFont("helvetica", "bold");
   doc.text(`${surat.pejabatPenandatangan?.nama || "........"}`, doc.internal.pageSize.getWidth() - 200, startY + 80);
   doc.setFont("helvetica", "normal");
-  doc.text(`NIP. ${surat.pejabatPenandatangan?.nip || "........"}`, doc.internal.pageSize.getWidth() - 200, startY + 95);
+  doc.text(isValidNip(surat.pejabatPenandatangan?.nip || "") ? `NIP. ${formatNIP(surat.pejabatPenandatangan?.nip || "")}` : "", doc.internal.pageSize.getWidth() - 200, startY + 95);
 
   doc.save(`Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.pdf`);
 };
@@ -93,6 +93,20 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
   const tujuanLower = (surat.tempatTujuan || "").toLowerCase();
   const isJember = tujuanLower.includes("jember");
   const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+
+  // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
+  const tglTugas = surat.tglBerangkat ? new Date(surat.tglBerangkat) : new Date();
+  const fromDate = new Date("2026-05-20T00:00:00");
+  const toDate = new Date("2026-06-30T23:59:59");
+  let paName = "Regar Jeane Dealen Nangka, S.STP., M.Si.";
+  let paNip = "19830111 200112 1 002";
+  let paPangkat = "Pembina Tk. I";
+  
+  if (tglTugas >= fromDate && tglTugas <= toDate) {
+    paName = "Gatot Triyono, A.Md.LLAJ., S.T., M.Si";
+    paNip = "19790306 200112 1 002";
+    paPangkat = "Pembina Utama Muda";
+  }
 
   for (let i = 0; i < pegawaiArr.length; i++) {
     const emp = pegawaiArr[i];
@@ -221,7 +235,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
 
     currentY += 12;
     doc.text("NIP. 19840421 201903 1 005", 190, currentY, { align: "center" });
-    doc.text(emp.nip ? `NIP. ${emp.nip}` : "-", pageWidth - 160, currentY, { align: "center" });
+    doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "", pageWidth - 160, currentY, { align: "center" });
 
 
     // --- PAGE: KWITANSI ---
@@ -319,7 +333,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
       return 1;
     };
 
-    const lines1 = drawCenteredName("Regar Jeane Dealen Nangka, S.STP., M.Si.", x1);
+    const lines1 = drawCenteredName(paName, x1);
     const lines2 = drawCenteredName("Nurul Aini Dwi Kusuma Wati, S.E., M.M.", x2);
     const lines3 = drawCenteredName("Prasetyo Aji Siswoyo, S.Kom.", x3);
     const lines4 = drawCenteredName(emp.nama, x4);
@@ -331,8 +345,8 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     
     const maxTXY = sigTitlesY + 12;
     
-    doc.text("Pembina Tk. I", x1, sigTitlesY, { align: "center" });
-    doc.text("NIP. 19830111 200112 1 002", x1, maxTXY, { align: "center" });
+    doc.text(paPangkat, x1, sigTitlesY, { align: "center" });
+    doc.text(`NIP. ${paNip}`, x1, maxTXY, { align: "center" });
 
     doc.text("Pembina", x2, sigTitlesY, { align: "center" });
     doc.text("NIP. 19780518 200212 2 004", x2, maxTXY, { align: "center" });
@@ -341,7 +355,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     doc.text("NIP. 19840421 201903 1 005", x3, maxTXY, { align: "center" });
 
     doc.text(emp.pangkat || "-", x4, sigTitlesY, { align: "center" });
-    doc.text(emp.nip ? `NIP. ${emp.nip}` : "-", x4, maxTXY, { align: "center" });
+    doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "", x4, maxTXY, { align: "center" });
 
     // Draw Outer Box for Kwitansi
     doc.setLineWidth(1);
@@ -463,7 +477,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
   rekapFinalY += 80;
   doc.setFont("helvetica", "bold");
   
-  doc.text("Regar Jeane Dealen Nangka, S.STP., M.Si.", 150, rekapFinalY, { align: "center" });
+  doc.text(paName, 150, rekapFinalY, { align: "center" });
   doc.line(60, rekapFinalY + 2, 240, rekapFinalY + 2);
 
   doc.text("Nurul Aini Dwi Kusuma Wati, S.E., M.M.", pageWidthL / 2, rekapFinalY, { align: "center" });
@@ -474,7 +488,7 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
 
   rekapFinalY += 15;
   doc.setFont("helvetica", "normal");
-  doc.text("NIP. 19830111 200112 1 002", 150, rekapFinalY, { align: "center" });
+  doc.text(`NIP. ${paNip}`, 150, rekapFinalY, { align: "center" });
   doc.text("NIP. 19780518 200212 2 004", pageWidthL / 2, rekapFinalY, { align: "center" });
   doc.text("NIP. 19840421 201903 1 005", pageWidthL - 150, rekapFinalY, { align: "center" });
 

@@ -188,147 +188,156 @@ const emptySuratData: SuratData = {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 pb-20">
       <Toaster position="top-right" richColors closeButton />
-      {/* HEADER */}
-      <header className="bg-slate-900 text-white shadow-lg shadow-slate-900/10">
+      {/* UNIFIED HEADER & TABS */}
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex h-[72px] items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="bg-blue-600/20 p-2.5 rounded-xl border border-blue-500/30 text-blue-400">
-                <Navigation className="w-6 h-6" />
+          <div className="flex flex-col md:flex-row md:h-[72px] items-center justify-between gap-4 md:gap-0 pt-4 md:pt-0">
+            {/* Logo/Brand */}
+            <div className="flex items-center justify-between w-full md:w-auto shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="bg-blue-600 text-white p-2.5 rounded-xl shadow-sm">
+                  <Navigation className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-[15px] font-bold tracking-tight text-slate-800 dark:text-white leading-tight">SPPD Satria</h1>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Sistem Perjalanan Dinas</p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-lg font-semibold tracking-tight text-white leading-tight">Sistem Administrasi Perjalanan Dinas</h1>
-                <p className="text-[13px] text-slate-400 dark:text-slate-400 font-medium">Otomasi Surat Tugas & Laporan Biaya • V1.0</p>
+              {/* Mobile Actions Right */}
+              <div className="flex items-center gap-2 md:hidden">
+                <Button onClick={toggleTheme} variant="ghost" size="sm" className="w-8 h-8 p-0 text-slate-500">
+                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </Button>
+                <Button onClick={logout} variant="outline" size="sm" className="h-8 px-2">
+                  <LogOut className="w-4 h-4" />
+                </Button>
               </div>
             </div>
-            
-            <div className="flex items-center gap-3">
-               <span className="text-sm text-slate-300 hidden md:inline-block">
-                 {user?.email} 
-                 {role === 'admin' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900/50 text-blue-200 border border-blue-800">Admin</span>}
-                 {role === 'user' && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">User</span>}
-               </span>
-               <Button onClick={toggleTheme} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 w-9 p-0 rounded-full flex items-center justify-center">
-                 {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-blue-200" />}
-               </Button>
-               <Button onClick={logout} variant="outline" size="sm" className="bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white h-9 px-3">
-                 <LogOut className="w-4 h-4 mr-2" />
-                 Keluar
-               </Button>
-            </div>
-          </div>
-        </div>
-      </header>
 
-      {/* TABS NAVIGATION */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="-mb-px flex justify-between items-center overflow-x-auto hide-scrollbar" aria-label="Tabs">
-            <div className="flex space-x-4 sm:space-x-6 min-w-max px-1">
+            {/* Desktop Tabs */}
+            <nav className="hidden md:flex items-center gap-1.5 px-2">
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
-                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  "px-3 py-2 text-[13px] font-semibold flex items-center gap-2 rounded-lg transition-colors duration-200",
                   activeTab === "surat"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                    ? "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                 )}
               >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "surat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                  <FileText className="w-4 h-4" />
-                </div>
-                1. Generator Surat (Word)
+                <FileText className="w-4 h-4" /> Surat Tugas
               </button>
               <button
                 onClick={() => setActiveTab("biaya")}
                 className={cn(
-                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  "px-3 py-2 text-[13px] font-semibold flex items-center gap-2 rounded-lg transition-colors duration-200",
                   activeTab === "biaya"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                    ? "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                 )}
               >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "biaya" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                  <Banknote className="w-4 h-4" />
-                </div>
-                2. Generator Biaya (Excel)
+                <Banknote className="w-4 h-4" /> Rincian Biaya
               </button>
               {isAdminUI && (
                 <button
                   onClick={() => setActiveTab("pegawai")}
                   className={cn(
-                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    "px-3 py-2 text-[13px] font-semibold flex items-center gap-2 rounded-lg transition-colors duration-200",
                     activeTab === "pegawai"
-                      ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                      ? "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                 >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "pegawai" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                    <Users className="w-4 h-4" />
-                  </div>
-                  3. Database Pegawai
+                  <Users className="w-4 h-4" /> Database Pegawai
                 </button>
               )}
               <button
                 onClick={() => setActiveTab("riwayat")}
                 className={cn(
-                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  "px-3 py-2 text-[13px] font-semibold flex items-center gap-2 rounded-lg transition-colors duration-200",
                   activeTab === "riwayat"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                    ? "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                 )}
               >
-                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                  <History className="w-4 h-4" />
-                </div>
-                Riwayat
+                <History className="w-4 h-4" /> Riwayat
               </button>
               {isAdminUI && (
                 <button
                   onClick={() => setActiveTab("users")}
                   className={cn(
-                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                    "px-3 py-2 text-[13px] font-semibold flex items-center gap-2 rounded-lg transition-colors duration-200",
                     activeTab === "users"
-                      ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                      ? "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200"
                   )}
                 >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "users" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  Manajemen User
+                  <ShieldCheck className="w-4 h-4" /> Manajemen User
                 </button>
               )}
-            </div>
-            
-            <div className="flex items-center pl-4 shrink-0 sticky right-0 bg-white dark:bg-slate-900 shadow-[-8px_0_10px_rgba(255,255,255,1)] dark:shadow-[-8px_0_10px_rgba(15,23,42,1)] py-2 z-10 hidden sm:flex">
-              <Tooltip content="Bersihkan semua form dan mulai membuat surat baru dari awal">
-                <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="gap-2 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:text-slate-100 border-dashed">
+            </nav>
+
+            {/* Desktop Actions */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
+               <Tooltip content="Bersihkan semua form dan mulai membuat surat baru">
+                <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-9 h-9 p-0 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300 border-dashed border-slate-300 dark:border-slate-700">
                   <RefreshCw className="w-4 h-4"/>
-                  <span className="hidden md:inline">Clear & Buat Baru</span>
                 </Button>
-              </Tooltip>
+               </Tooltip>
+               <span className="text-[12px] text-slate-500 dark:text-slate-400 font-medium px-2 max-w-[140px] truncate hidden lg:inline-block">
+                 {user?.email}
+               </span>
+               <div className="w-px h-5 bg-slate-200 dark:bg-slate-800 mx-1"></div>
+               <Button onClick={toggleTheme} variant="ghost" size="sm" className="w-9 h-9 p-0 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300">
+                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+               </Button>
+               <Button onClick={logout} variant="outline" size="sm" className="h-9 px-3 gap-2 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                 <LogOut className="w-4 h-4" /> 
+                 <span className="text-[13px]">Keluar</span>
+               </Button>
             </div>
-            
-            {/* Mobile Reset Button */}
-            <div className="flex items-center pl-2 shrink-0 sm:hidden">
-              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-9 h-9 p-0 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:text-slate-100 border-dashed flex-shrink-0">
-                <RefreshCw className="w-4 h-4"/>
-              </Button>
-            </div>
-          </nav>
+          </div>
+          
+          {/* Mobile Tabs Container */}
+          <div className="md:hidden flex overflow-x-auto hide-scrollbar border-t border-slate-100 dark:border-slate-800 py-2 mt-3 -mx-4 px-4 gap-2">
+            <button
+               onClick={() => setResetConfirmOpen(true)}
+               className="p-2 shrink-0 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 mr-1"
+            >
+              <RefreshCw className="w-4 h-4"/>
+            </button>
+            <button onClick={() => setActiveTab("surat")} className={cn("px-3 py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg shrink-0", activeTab === "surat" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400")}>
+              <FileText className="w-3.5 h-3.5" /> Surat Tugas
+            </button>
+            <button onClick={() => setActiveTab("biaya")} className={cn("px-3 py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg shrink-0", activeTab === "biaya" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400")}>
+              <Banknote className="w-3.5 h-3.5" /> Biaya
+            </button>
+            {isAdminUI && (
+              <button onClick={() => setActiveTab("pegawai")} className={cn("px-3 py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg shrink-0", activeTab === "pegawai" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400")}>
+                <Users className="w-3.5 h-3.5" /> Pegawai
+              </button>
+            )}
+            <button onClick={() => setActiveTab("riwayat")} className={cn("px-3 py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg shrink-0", activeTab === "riwayat" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400")}>
+              <History className="w-3.5 h-3.5" /> Riwayat
+            </button>
+            {isAdminUI && (
+              <button onClick={() => setActiveTab("users")} className={cn("px-3 py-2 text-xs font-semibold flex items-center gap-1.5 rounded-lg shrink-0", activeTab === "users" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400")}>
+                <ShieldCheck className="w-3.5 h-3.5" /> Users
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </header>
 
       {/* MAIN CONTENT AREA */}
       <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
+            initial={{ opacity: 0, y: 15, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -15, filter: 'blur(4px)' }}
+            transition={{ duration: 0.25, ease: "easeInOut" }}
           >
             {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
             

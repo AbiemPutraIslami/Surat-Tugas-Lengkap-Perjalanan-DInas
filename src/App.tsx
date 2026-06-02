@@ -14,10 +14,10 @@ import { cn } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
-
 import { EmployeeDB, HistoryDB } from "@/lib/database";
 import { LogOut, Building2, Bell, Search, Sun, Moon } from "lucide-react";
 import { useAuth } from "./lib/AuthContext";
+import { motion, AnimatePresence } from "motion/react";
 
 const emptySuratData: SuratData = {
   noSurat: "",
@@ -321,52 +321,62 @@ const emptySuratData: SuratData = {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500 slide-in-from-bottom-2">
-        {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
-        
-        {activeTab === "surat" && (
-          <TabSuratTugas 
-            suratData={suratData} 
-            setSuratData={setSuratData} 
-            selectedEmployees={selectedEmployees} 
-            setSelectedEmployees={setSelectedEmployees} 
-            role={role}
-            email={user?.email || ""}
-          />
-        )}
-        
-        {activeTab === "biaya" && (
-          <TabRincianBiaya 
-            suratData={suratData} 
-            selectedEmployees={selectedEmployees} 
-            biayaMap={biayaMap} 
-            setBiayaMap={setBiayaMap}
-            logoUrl={logoUrl}
-            setLogoUrl={setLogoUrl}
-            role={role}
-            email={user?.email || ""}
-            activeHistoryId={activeHistoryId}
-            setActiveHistoryId={setActiveHistoryId}
-          />
-        )}
+      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+          >
+            {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
+            
+            {activeTab === "surat" && (
+              <TabSuratTugas 
+                suratData={suratData} 
+                setSuratData={setSuratData} 
+                selectedEmployees={selectedEmployees} 
+                setSelectedEmployees={setSelectedEmployees} 
+                role={role}
+                email={user?.email || ""}
+              />
+            )}
+            
+            {activeTab === "biaya" && (
+              <TabRincianBiaya 
+                suratData={suratData} 
+                selectedEmployees={selectedEmployees} 
+                biayaMap={biayaMap} 
+                setBiayaMap={setBiayaMap}
+                logoUrl={logoUrl}
+                setLogoUrl={setLogoUrl}
+                role={role}
+                email={user?.email || ""}
+                activeHistoryId={activeHistoryId}
+                setActiveHistoryId={setActiveHistoryId}
+              />
+            )}
 
-        {activeTab === "riwayat" && (
-          <TabRiwayat 
-            onLoadHistory={(surat, emps, biaya, id) => {
-              setSuratData(surat);
-              setSelectedEmployees(emps);
-              setBiayaMap(biaya);
-              setActiveHistoryId(id || null);
-              setActiveTab("biaya");
-            }} 
-            role={role}
-            email={user?.email || ""}
-          />
-        )}
+            {activeTab === "riwayat" && (
+              <TabRiwayat 
+                onLoadHistory={(surat, emps, biaya, id) => {
+                  setSuratData(surat);
+                  setSelectedEmployees(emps);
+                  setBiayaMap(biaya);
+                  setActiveHistoryId(id || null);
+                  setActiveTab("biaya");
+                }} 
+                role={role}
+                email={user?.email || ""}
+              />
+            )}
 
-        {activeTab === "users" && isAdminUI && (
-          <TabManajemenUser currentUserEmail={user?.email || ""} />
-        )}
+            {activeTab === "users" && isAdminUI && (
+              <TabManajemenUser currentUserEmail={user?.email || ""} />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       <ConfirmDialog 

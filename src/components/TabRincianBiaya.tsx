@@ -5,10 +5,11 @@ import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
+import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 
 interface Props {
   suratData: SuratData;
@@ -42,6 +43,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
 
@@ -385,6 +387,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
+          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-sm h-12 shadow-sm transition-colors border-slate-300 dark:border-slate-700`}>
+            <Eye className="w-4 h-4 mr-2" />
+            Lihat Ringkasan Biaya
+          </Button>
           <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
             <Button onClick={handleDownloadPDF} className={`w-full text-sm h-12 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
               {isGeneratingPDF ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
@@ -700,6 +706,125 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           </CardContent>
         </Card>
       </div>
+
+      {showPreviewModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" onClick={() => setShowPreviewModal(false)}>
+          <div 
+            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-2xl w-full p-6 text-left animate-in zoom-in-95 duration-200 border border-slate-100 dark:border-slate-800 relative max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button 
+              onClick={() => setShowPreviewModal(false)}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200">Ringkasan Biaya</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Pratinjau total biaya perjalanan dinas untuk semua pegawai.</p>
+            </div>
+            
+            {(() => {
+              const mapData: Record<string, number> = {};
+              selectedEmployees.forEach(emp => {
+                const items = biayaMap[emp.id] || [];
+                items.forEach(item => {
+                  const cat = item.keterangan || "Lainnya";
+                  mapData[cat] = (mapData[cat] || 0) + (item.jumlah || 0);
+                });
+              });
+              
+              const chartData = Object.keys(mapData)
+                .map(key => ({ name: key, total: mapData[key] }))
+                .filter(item => item.total > 0)
+                .sort((a, b) => b.total - a.total);
+                
+              const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
+                
+              return (
+                <div className="mb-8 pt-2">
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4 border-b border-slate-100 dark:border-slate-800/60 pb-2">Distribusi Anggaran</h3>
+                  <div className="h-[200px] w-full">
+                    {chartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={chartData} layout="vertical" margin={{ top: 0, right: 30, left: 10, bottom: 0 }}>
+                          <XAxis type="number" tickFormatter={(value) => `Rp${(value/1000).toLocaleString('id-ID')}k`} fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
+                          <YAxis type="category" dataKey="name" fontSize={11} tick={{ fill: '#475569', fontWeight: 500 }} axisLine={false} tickLine={false} width={110} />
+                          <RechartsTooltip 
+                            formatter={(value: number) => [`Rp${value.toLocaleString('id-ID')}`, 'Total Biaya']}
+                            cursor={{fill: 'var(--color-slate-100, #f1f5f9)'}}
+                            contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+                          />
+                          <Bar dataKey="total" radius={[0, 4, 4, 0]} barSize={24}>
+                             {chartData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+                             ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-sm text-slate-500 italic bg-slate-50 dark:bg-slate-800/30 rounded border border-dashed border-slate-200 dark:border-slate-700">
+                        Belum ada distribusi biaya
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+            
+            <div className="space-y-4">
+              {selectedEmployees.map((emp, index) => {
+                const biayaItems = biayaMap[emp.id] || [];
+                const empTotal = biayaItems.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
+                
+                return (
+                  <div key={emp.id} className="p-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                    <div className="flex justify-between items-center mb-3">
+                      <div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{index + 1}. {emp.nama}</div>
+                        <div className="text-xs text-slate-500">{emp.jabatan}</div>
+                      </div>
+                      <div className="font-bold text-lg text-emerald-600 dark:text-emerald-400">
+                        Rp{empTotal.toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                    
+                    {biayaItems.length > 0 ? (
+                      <div className="space-y-2 mt-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        {biayaItems.map((item, i) => (
+                          <div key={item.id || i} className="flex justify-between items-center text-sm">
+                            <span className="text-slate-600 dark:text-slate-400">{item.kategori} {item.keterangan ? `(${item.keterangan})` : ''}</span>
+                            <span className="text-slate-800 dark:text-slate-300 font-medium whitespace-nowrap ml-4">
+                              Rp{(item.jumlah || 0).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-slate-500 dark:text-slate-400 mt-2 pt-2 border-t border-slate-200 dark:border-slate-700 italic">
+                        Belum ada rincian biaya.
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-100 dark:bg-slate-800 p-4 rounded-xl">
+              <span className="font-bold text-slate-700 dark:text-slate-300 text-lg">Total Keseluruhan</span>
+              <span className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
+                Rp{selectedEmployees.reduce((acc, emp) => acc + (biayaMap[emp.id] || []).reduce((sum, item) => sum + (item.jumlah || 0), 0), 0).toLocaleString('id-ID')}
+              </span>
+            </div>
+            
+            <div className="mt-8 flex justify-end">
+              <Button onClick={() => setShowPreviewModal(false)} className="w-full sm:w-auto px-8">
+                Tutup Pratinjau
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={showOverwriteDialog}

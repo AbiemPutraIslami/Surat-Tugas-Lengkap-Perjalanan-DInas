@@ -24,7 +24,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [sortOrder, setSortOrder] = useState<"waktu_desc" | "waktu_asc" | "tujuan_asc" | "tujuan_desc">("waktu_desc");
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
-  const isViewer = false;
+  const isAdmin = role === "admin" || isBootstrappedAdmin;
+  const isViewer = !isAdmin;
 
   useEffect(() => {
     const unsub = HistoryDB.subscribe((data) => {

@@ -71,7 +71,7 @@ const emptySuratData: SuratData = {
   
   // Ensure unauthorized users cannot stay on access restricted tabs
   useEffect(() => {
-    if (!isAdminUI && (activeTab === "users" || activeTab === "pegawai" || activeTab === "riwayat")) {
+    if (!isAdminUI && (activeTab === "users" || activeTab === "pegawai")) {
       setActiveTab("surat");
     }
   }, [isAdminUI, activeTab]);
@@ -269,22 +269,20 @@ const emptySuratData: SuratData = {
                   3. Database Pegawai
                 </button>
               )}
-              {isAdminUI && (
-                <button
-                  onClick={() => setActiveTab("riwayat")}
-                  className={cn(
-                    "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
-                    activeTab === "riwayat"
-                      ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
-                  )}
-                >
-                  <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
-                    <History className="w-4 h-4" />
-                  </div>
-                  Riwayat
-                </button>
-              )}
+              <button
+                onClick={() => setActiveTab("riwayat")}
+                className={cn(
+                  "py-4 px-2 text-sm font-semibold flex items-center gap-2.5 border-b-2 transition-all duration-200",
+                  activeTab === "riwayat"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:border-slate-700 hover:text-slate-800 dark:text-slate-200"
+                )}
+              >
+                <div className={cn("p-1.5 rounded-md transition-colors", activeTab === "riwayat" ? "bg-blue-100 dark:bg-blue-900/50" : "bg-slate-100 dark:bg-slate-800")}>
+                  <History className="w-4 h-4" />
+                </div>
+                Riwayat
+              </button>
               {isAdminUI && (
                 <button
                   onClick={() => setActiveTab("users")}
@@ -352,7 +350,7 @@ const emptySuratData: SuratData = {
           />
         )}
 
-        {activeTab === "riwayat" && isAdminUI && (
+        {activeTab === "riwayat" && (
           <TabRiwayat 
             onLoadHistory={(surat, emps, biaya, id) => {
               setSuratData(surat);

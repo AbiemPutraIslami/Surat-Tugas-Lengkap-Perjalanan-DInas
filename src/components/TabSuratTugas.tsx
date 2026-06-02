@@ -242,95 +242,91 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
             <CardTitle>Data Surat Tugas</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label requiredIndicator>Nomor Surat</Label>
-                <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
-                  <Input readOnly={isViewer} value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
-                </Tooltip>
-              </div>
-              <div className="space-y-1">
-                <Label requiredIndicator>Tanggal Surat</Label>
-                <Input readOnly={isViewer} type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label>Asal Surat</Label>
-                <Input readOnly={isViewer} value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
-              </div>
-              <div className="space-y-1">
-                <Label>Nomor Surat Asal</Label>
-                <Input readOnly={isViewer} value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
-              </div>
-            </div>
-
-              <div className="space-y-1">
-                <Label requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
-                <div className="flex gap-2">
-                  <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
-                    <Input readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." className="flex-1" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1 md:col-span-2">
+                  <Label className="text-xs" requiredIndicator>Nomor Surat</Label>
+                  <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
+                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
                   </Tooltip>
-                  {!isViewer && (
-                    <Tooltip content="Kembangkan dengan AI (Gemini)">
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        onClick={handleGenerateDeskripsi} 
-                        disabled={isGeneratingDeskripsi || !suratData.maksudPerjalanan}
-                        className="border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-900/30"
-                      >
-                        {isGeneratingDeskripsi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      </Button>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Tanggal</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Asal Surat</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Nomor Surat Asal</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
+                </div>
+              </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
+                  <div className="flex gap-2">
+                    <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
+                      <Input className="h-8 text-[13px] flex-1" readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
                     </Tooltip>
-                  )}
+                    {!isViewer && (
+                      <Tooltip content="Kembangkan dengan AI (Gemini)">
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          onClick={handleGenerateDeskripsi} 
+                          disabled={isGeneratingDeskripsi || !suratData.maksudPerjalanan}
+                          className="h-8 w-8 p-0 border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-900/30 shrink-0"
+                        >
+                          {isGeneratingDeskripsi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                        </Button>
+                      </Tooltip>
+                    )}
+                  </div>
+                </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Tempat / Instansi Tujuan</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
+                  <Tooltip content="Nama kota tempat instansi/hotel berada" className="w-full">
+                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+                  </Tooltip>
                 </div>
               </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label requiredIndicator>Tempat / Instansi Tujuan</Label>
-                <Input readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Berangkat</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs" requiredIndicator>Kembali</Label>
+                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label requiredIndicator>Kota Tujuan</Label>
-                <Tooltip content="Nama kota tempat instansi/hotel berada" className="w-full">
-                  <Input readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
-                </Tooltip>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label requiredIndicator>Tanggal Berangkat</Label>
-                <Input readOnly={isViewer} type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
-              </div>
-              <div className="space-y-1">
-                <Label requiredIndicator>Tanggal Kembali</Label>
-                <Input readOnly={isViewer} type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
-              </div>
-            </div>
             
-            <div className="border-t pt-4 space-y-4">
-              <Label className="text-base text-slate-800 dark:text-slate-200">Pejabat & Bendahara (Tetap)</Label>
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-md border border-slate-200 dark:border-slate-800 text-sm space-y-3">
+            <div className="border-t pt-3 space-y-2">
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Pejabat & Bendahara (Tetap)</Label>
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-md border border-slate-200 dark:border-slate-800 text-[11px] grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran / Pejabat Penandatangan</div>
-                  <div className="text-slate-600 dark:text-slate-400">Regar Jeane Dealen Nangka, S.STP., M.Si.</div>
-                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19830111 200112 1 002</div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran</div>
+                  <div className="text-slate-600 dark:text-slate-400">Regar Jeane Dealen Nangka...</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pejabat Pelaksana Teknis Kegiatan</div>
-                  <div className="text-slate-600 dark:text-slate-400">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
-                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19780518 200212 2 004</div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">PPTK</div>
+                  <div className="text-slate-600 dark:text-slate-400">Nurul Aini Dwi Kusuma Wati...</div>
                 </div>
                 <div>
                   <div className="font-semibold text-slate-700 dark:text-slate-300">Bendahara Pengeluaran</div>
-                  <div className="text-slate-600 dark:text-slate-400">Prasetyo Aji Siswoyo, S.Kom.</div>
-                  <div className="text-slate-500 dark:text-slate-400 text-xs">NIP. 19840421 201903 1 005</div>
+                  <div className="text-slate-600 dark:text-slate-400">Prasetyo Aji Siswoyo...</div>
                 </div>
-                <div className="text-xs text-blue-600 mt-2 italic">* Data ini sudah di-lock agar tidak perlu diisi berulang kali.</div>
               </div>
             </div>
           </CardContent>

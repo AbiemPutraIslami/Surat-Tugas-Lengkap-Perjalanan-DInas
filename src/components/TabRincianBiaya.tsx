@@ -387,27 +387,27 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
-          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-sm h-12 shadow-sm transition-colors border-slate-300 dark:border-slate-700`}>
-            <Eye className="w-4 h-4 mr-2" />
+          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-xs h-10 shadow-sm transition-colors border-slate-300 dark:border-slate-700`}>
+            <Eye className="w-3.5 h-3.5 mr-2" />
             Lihat Ringkasan Biaya
           </Button>
           <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
-            <Button onClick={handleDownloadPDF} className={`w-full text-sm h-12 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
-              {isGeneratingPDF ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
-              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF (Rincian, Kwitansi & Rekap)"}
+            <Button onClick={handleDownloadPDF} className={`w-full text-xs h-10 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
+              {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-2" />}
+              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF"}
             </Button>
           </Tooltip>
           <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
-            <Button onClick={handleDownloadExcel} className={`w-full text-sm h-12 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
-              {isGeneratingExcel ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-              {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel (Rincian, Kwitansi & Rekap)"}
+            <Button onClick={handleDownloadExcel} className={`w-full text-xs h-10 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
+              {isGeneratingExcel ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-2" />}
+              {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel"}
             </Button>
           </Tooltip>
           {!isViewer && (
           <div className="flex gap-3">
             <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
-              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className={`w-full flex-1 text-sm h-11 transition-colors ${hasInvalidBiaya ? 'border-slate-200 text-slate-400 dark:border-slate-800 cursor-not-allowed' : 'border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40'}`} disabled={hasInvalidBiaya}>
-                <Save className="w-4 h-4 mr-2" />
+              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className={`w-full flex-1 text-xs h-10 transition-colors ${hasInvalidBiaya ? 'border-slate-200 text-slate-400 dark:border-slate-800 cursor-not-allowed' : 'border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40'}`} disabled={hasInvalidBiaya}>
+                <Save className="w-3.5 h-3.5 mr-2" />
                 Simpan Riwayat
               </Button>
             </Tooltip>
@@ -532,10 +532,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 <table className="w-full text-sm min-w-[600px]">
                   <thead className="text-slate-500 dark:text-slate-400 font-medium border-b border-t uppercase text-[11px] tracking-wider bg-slate-50 dark:bg-slate-800/50">
                     <tr>
-                      <th className="py-3 px-3 text-left w-1/4">Kategori Biaya</th>
-                      <th className="py-3 px-2 text-left">Detail Perjalanan / Keterangan Tambahan</th>
-                      <th className="py-3 px-2 text-right w-[200px]">Jumlah Biaya (Rp)</th>
-                      <th className="py-3 px-2 text-center w-12">Hapus</th>
+                      <th className="py-2 px-2 text-left w-1/4">Kategori Biaya</th>
+                      <th className="py-2 px-2 text-left">Detail Perjalanan / Keterangan</th>
+                      <th className="py-2 px-2 text-right w-[160px]">Jumlah (Rp)</th>
+                      <th className="py-2 px-2 text-center w-10">Hapus</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -543,7 +543,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <tr key={item.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-2 px-1">
                           <select 
-                            className="flex h-10 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
+                            className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
                             value={item.keterangan || "Lainnya"} 
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
                           >
@@ -561,17 +561,17 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                           {item.keterangan === 'Uang Harian' ? (
                             <div className="flex items-center gap-2">
                               <Input 
-                                className="h-10 text-[13px] bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
-                                placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
+                                className="h-8 text-xs bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
+                                placeholder='Opsional (Cth: Jakarta 2 hari)' 
                                 value={item.detail || ""} 
                                 onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
                               />
-                              <div className="flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-900/50 px-2 h-10 w-[160px] shrink-0">
-                                <Label className="text-[10px] text-slate-500 font-medium whitespace-nowrap">Rate/Hari:</Label>
+                              <div className="flex items-center gap-1 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-900/50 px-1.5 h-8 w-[140px] shrink-0">
+                                <Label className="text-[9px] text-slate-500 font-medium whitespace-nowrap">Rate:</Label>
                                 <Input
                                   type="text"
                                   inputMode="numeric"
-                                  className="h-7 text-[12px] bg-white dark:bg-slate-800 text-right font-mono font-medium px-2 border-slate-300 dark:border-slate-600 w-full"
+                                  className="h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono font-medium px-1.5 border-slate-300 dark:border-slate-600 w-full"
                                   placeholder="0"
                                   value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
                                   onChange={e => {
@@ -591,8 +591,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             </div>
                           ) : (
                             <Input 
-                              className="h-10 text-[13px] bg-white dark:bg-slate-900"
-                              placeholder='Opsional (Contoh: "Jakarta 2 hari")' 
+                              className="h-8 text-xs bg-white dark:bg-slate-900"
+                              placeholder='Opsional (Cth: Jakarta 2 hari)' 
                               value={item.detail || ""} 
                               onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
                             />
@@ -603,7 +603,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             <Input 
                               type="text" 
                               inputMode="numeric"
-                              className={`text-right font-mono font-bold text-[15px] h-10 w-full ${item.jumlah < 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-600 focus:ring-red-500' : 'bg-white dark:bg-slate-900'}`} 
+                              className={`text-right font-mono font-bold text-[13px] h-8 w-full ${item.jumlah < 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-600 focus:ring-red-500' : 'bg-white dark:bg-slate-900'}`} 
                               value={item.jumlah === 0 ? "" : (item.jumlah < 0 ? `-Rp ${Math.abs(item.jumlah).toLocaleString("id-ID")}` : `Rp ${item.jumlah.toLocaleString("id-ID")}`)} 
                               onChange={e => {
                                 let val = e.target.value.replace(/[^\d-]/g, "");
@@ -628,20 +628,20 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                             <Tooltip content="Buka Kalkulator">
                               <Button 
                                 variant="outline" 
-                                className={`p-0 h-10 w-11 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 dark:bg-blue-900/40 border-blue-300 text-blue-600" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
+                                className={`p-0 h-8 w-9 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 dark:bg-blue-900/40 border-blue-300 text-blue-600" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
                                 onClick={() => {
                                   setActiveCalc({ empId: activeEmp.id, itemId: item.id });
                                   setCalcInput(item.jumlah ? item.jumlah.toString() : "");
                                 }}
                               >
-                                <Calculator className="w-[18px] h-[18px]" />
+                                <Calculator className="w-3.5 h-3.5" />
                               </Button>
                             </Tooltip>
                           </div>
                         </td>
                         <td className="py-2 px-1 text-center align-middle">
                           <Tooltip content="Hapus baris biaya ini" className="inline-flex">
-                            <Button variant="ghost" className="h-9 w-9 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
+                            <Button variant="ghost" className="h-8 w-8 p-0 text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
                               <Trash2 className="w-4 h-4" />
                             </Button>
                           </Tooltip>
@@ -654,7 +654,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <td colSpan={4} className="py-2 px-1">
                         <Button 
                           variant="ghost" 
-                          className="w-full h-10 border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                          className="w-full h-8 text-xs border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
                           onClick={() => addBiaya(activeEmp.id)}
                         >
                           <Plus className="w-4 h-4 mr-2" />

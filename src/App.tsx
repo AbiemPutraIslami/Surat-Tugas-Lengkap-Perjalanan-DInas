@@ -113,6 +113,85 @@ const emptySuratData: SuratData = {
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   // Auto-Save feature to HistoryDB
+  const handleManualSave = async () => {
+    if (selectedEmployees.length === 0 && !suratData.maksudPerjalanan) {
+      toast.error("Tidak ada data untuk disimpan");
+      return;
+    }
+    
+    const hasInvalidBiaya = Object.values(biayaMap).some((items: any) => items.some((item: any) => item.jumlah <= 0));
+    if (hasInvalidBiaya) {
+      toast.error("Terdapat biaya tidak valid (<= 0)");
+      return;
+    }
+
+    const title = `${suratData.maksudPerjalanan || "Draf Baru"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
+    const historyItem = {
+      id: activeHistoryId || `manual-save-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      title: title,
+      suratData,
+      selectedEmployees,
+      biayaMap
+    };
+
+    try {
+      if (activeHistoryId && activeHistoryId !== "auto-save-draft") {
+        await HistoryDB.update(activeHistoryId, historyItem);
+      } else {
+        await HistoryDB.add(historyItem);
+        setActiveHistoryId(historyItem.id);
+      }
+      toast.success("Draf berhasil disimpan", {
+        description: title
+      });
+    } catch (e) {
+      console.error(e);
+      toast.error("Gagal menyimpan draf");
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl/Cmd shortcuts
+      if (e.ctrlKey || e.metaKey) {
+        switch (e.key.toLowerCase()) {
+          case '1':
+            e.preventDefault();
+            setActiveTab("surat");
+            break;
+          case '2':
+            e.preventDefault();
+            setActiveTab("biaya");
+            break;
+          case '3':
+            if (isAdminUI) {
+              e.preventDefault();
+              setActiveTab("pegawai");
+            }
+            break;
+          case '4':
+            e.preventDefault();
+            setActiveTab("riwayat");
+            break;
+          case '5':
+            if (isAdminUI) {
+              e.preventDefault();
+              setActiveTab("users");
+            }
+            break;
+          case 's':
+            e.preventDefault();
+            handleManualSave();
+            break;
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTab, isAdminUI, suratData, selectedEmployees, biayaMap, activeHistoryId]);
+
   useEffect(() => {
     const performAutoSave = () => {
       if (selectedEmployees.length === 0 && !suratData.maksudPerjalanan) return;

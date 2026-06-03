@@ -265,10 +265,10 @@ const emptySuratData: SuratData = {
   }, [logoUrl]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 pb-20">
+    <div className="fixed inset-0 flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       <Toaster position="top-right" richColors closeButton />
       {/* UNIFIED HEADER & TABS */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm shrink-0">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:h-[72px] items-center justify-between gap-4 md:gap-0 pt-4 md:pt-0">
             {/* Logo/Brand */}
@@ -409,7 +409,7 @@ const emptySuratData: SuratData = {
       </header>
 
       {/* MAIN CONTENT AREA */}
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
+      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 relative flex-1 min-h-0 flex flex-col">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -417,6 +417,7 @@ const emptySuratData: SuratData = {
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -15, filter: 'blur(4px)' }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
+            className={`flex-1 min-h-0 flex flex-col ${activeTab === "pegawai" || activeTab === "riwayat" ? "overflow-hidden" : "overflow-y-auto"}`}
           >
             {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
             

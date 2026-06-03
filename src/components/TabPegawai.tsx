@@ -138,8 +138,8 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-blue-500">
+    <div className="flex-1 flex flex-col min-h-0 space-y-6 pb-2 relative">
+      <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-blue-500 shrink-0">
         <CardContent className="p-0">
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             
@@ -202,11 +202,11 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0">
         {isAdmin && (
-      <div className="lg:col-span-4">
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between">
+      <div className="lg:col-span-4 flex flex-col min-h-0">
+        <Card className="border-slate-200 dark:border-slate-800 shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
+          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
             <CardTitle className="text-lg flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-blue-600" />
               {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
@@ -217,36 +217,38 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
               </Button>
             )}
           </CardHeader>
-          <CardContent className="pt-6">
-            <form onSubmit={handleAdd} className="space-y-5">
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Nama Lengkap & Gelar</Label>
+          <CardContent className="pt-4">
+            <form onSubmit={handleAdd} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Nama Lengkap & Gelar</Label>
                 <Tooltip content="Masukkan nama lengkap beserta gelar" className="w-full">
-                  <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
                 </Tooltip>
               </div>
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>NIP / NIK</Label>
+              <div className="space-y-1.5">
+                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>NIP / NIK</Label>
                 <Tooltip content="Masukkan 18 digit NIP pegawai" className="w-full">
-                  <Input className="h-10 border-slate-300 dark:border-slate-700 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
+                  <Input className="h-9 border-slate-300 dark:border-slate-700 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
                 </Tooltip>
               </div>
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Pangkat</Label>
-                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Pangkat</Label>
+                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Golongan</Label>
+                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Golongan</Label>
-                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
+              <div className="space-y-1.5">
+                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Jabatan Struktural</Label>
+                <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
               </div>
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Jabatan Struktural</Label>
-                <Input className="h-10 border-slate-300 dark:border-slate-700" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-slate-600 dark:text-slate-400" requiredIndicator>Bidang</Label>
+              <div className="space-y-1.5">
+                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Bidang</Label>
                 <select
-                  className="flex h-10 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
                   value={form.bidang}
                   onChange={(e) => setForm({...form, bidang: e.target.value})}
                   required
@@ -271,9 +273,9 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       </div>
       )}
       
-      <div className={!isAdmin ? "lg:col-span-12" : "lg:col-span-8"}>
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm h-full max-h-[700px] flex flex-col">
-          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className={`${!isAdmin ? "lg:col-span-12" : "lg:col-span-8"} flex flex-col min-h-0`}>
+        <Card className="border-slate-200 dark:border-slate-800 shadow-sm flex flex-col flex-1 min-h-0">
+          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 shrink-0">
             <div className="flex flex-col md:flex-row md:items-start lg:items-center justify-between gap-4">
               <CardTitle className="text-lg flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                 <Users2 className="w-5 h-5 text-slate-600 dark:text-slate-400 shrink-0" />

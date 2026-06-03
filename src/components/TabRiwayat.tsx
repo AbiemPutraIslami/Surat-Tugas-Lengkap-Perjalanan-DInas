@@ -2,9 +2,10 @@ import React, { useState, useEffect } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { HistoryDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
-import { Search, Clock, Trash2, ArrowRightCircle } from "lucide-react";
+import { Search, Clock, Trash2, ArrowRightCircle, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal } from "@/lib/utils";
+import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 
 interface Props {
   onLoadHistory: (
@@ -86,14 +87,84 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     });
   };
 
+  const monthlyStats = React.useMemo(() => {
+    const rawStats: Record<string, { count: number, label: string }> = {};
+    history.forEach(item => {
+      const tglBerangkat = item.suratData.tglBerangkat || new Date(item.createdAt).toISOString();
+      const date = new Date(tglBerangkat);
+      if (!isNaN(date.getTime())) {
+        const month = (date.getMonth() + 1).toString().padStart(2, '0');
+        const year = date.getFullYear();
+        const key = `${year}-${month}`;
+        
+        if (!rawStats[key]) {
+          rawStats[key] = {
+            count: 0,
+            label: date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })
+          };
+        }
+        rawStats[key].count += 1;
+      }
+    });
+
+    return Object.keys(rawStats).sort().slice(-6).map(key => ({
+      name: rawStats[key].label,
+      total: rawStats[key].count
+    }));
+  }, [history]);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Riwayat Perjalanan Dinas</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Akses kembali data yang pernah Anda simpan sebelumnya.</p>
+    <div className="space-y-6 flex-1 flex flex-col min-h-0 pb-2">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 shrink-0">
+        <div className="flex flex-col justify-between gap-4 bg-white dark:bg-slate-900 p-5 lg:p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm md:col-span-1">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Riwayat Perjalanan Dinas</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Akses kembali data yang pernah Anda simpan sebelumnya.</p>
+          </div>
+          <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800 flex items-center justify-between">
+             <div>
+               <div className="text-sm text-blue-600 dark:text-blue-400 font-medium tracking-wide">Total Perjalanan</div>
+               <div className="text-3xl font-bold text-blue-700 dark:text-blue-300 mt-1">{history.length}</div>
+             </div>
+             <div className="h-12 w-12 bg-blue-100 dark:bg-blue-800 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 shrink-0">
+               <Clock className="w-6 h-6" />
+             </div>
+          </div>
         </div>
-        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto mt-4 md:mt-0">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm md:col-span-2 flex flex-col justify-center min-h-[160px]">
+          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-blue-500" />
+            Statistik 6 Bulan Terakhir
+          </h3>
+          <div className="h-[120px] w-full mt-2">
+            {monthlyStats.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyStats} margin={{ top: 0, right: 10, left: -25, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} allowDecimals={false} />
+                  <RechartsTooltip 
+                    cursor={{fill: 'var(--color-slate-100, #f1f5f9)'}}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+                  />
+                  <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={40} name="Jumlah Perjalanan">
+                    {monthlyStats.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={index === monthlyStats.length - 1 ? "#3b82f6" : "#cbd5e1"} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full w-full flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+                Belum ada data cukup untuk menampilkan statistik
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm shrink-0">
+        <div className="flex flex-col md:flex-row gap-3 w-full">
           <select
             className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 dark:border-slate-800 bg-transparent px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
             value={sortOrder}
@@ -129,7 +200,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       </div>
 
       {filteredHistory.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-dashed rounded-xl">
+        <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-dashed rounded-xl shrink-0">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
             <Clock className="w-8 h-8 text-slate-400 dark:text-slate-400" />
           </div>
@@ -137,8 +208,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md">Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
-          <div className="overflow-x-auto min-h-[400px]">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+          <div className="overflow-auto flex-1 relative w-full h-full">
              <table className="w-full text-sm text-left">
                <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                  <tr>

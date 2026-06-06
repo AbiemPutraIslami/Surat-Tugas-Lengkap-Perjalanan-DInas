@@ -45,9 +45,15 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     const searchLower = search.toLowerCase();
     const searchMatches =
       item.title.toLowerCase().includes(searchLower) ||
-      item.suratData.maksudPerjalanan.toLowerCase().includes(searchLower) ||
-      item.suratData.tempatTujuan.toLowerCase().includes(searchLower) ||
-      item.selectedEmployees.some((emp) => emp.nama.toLowerCase().includes(searchLower));
+      (item.suratData.noSurat || "").toLowerCase().includes(searchLower) ||
+      (item.suratData.asalSurat || "").toLowerCase().includes(searchLower) ||
+      (item.suratData.maksudPerjalanan || "").toLowerCase().includes(searchLower) ||
+      (item.suratData.tempat || "").toLowerCase().includes(searchLower) ||
+      (item.suratData.tempatTujuan || "").toLowerCase().includes(searchLower) ||
+      item.selectedEmployees.some((emp) => 
+        emp.nama.toLowerCase().includes(searchLower) ||
+        emp.nip.toLowerCase().includes(searchLower)
+      );
 
     const employeeMatches = selectedEmployeeName === "" ||
       item.selectedEmployees.some((emp) => emp.nama === selectedEmployeeName);

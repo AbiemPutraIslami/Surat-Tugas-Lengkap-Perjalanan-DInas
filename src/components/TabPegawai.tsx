@@ -37,9 +37,14 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
 
   const filteredEmployees = employees
     .filter(emp => {
-      const matchName = emp.nama.toLowerCase().includes(searchName.toLowerCase());
+      const searchLower = searchName.toLowerCase();
+      const matchSearch = emp.nama.toLowerCase().includes(searchLower) ||
+                          emp.nip.toLowerCase().includes(searchLower) ||
+                          (emp.jabatan || "").toLowerCase().includes(searchLower) ||
+                          (emp.pangkat || "").toLowerCase().includes(searchLower) ||
+                          (emp.bidang || "").toLowerCase().includes(searchLower);
       const matchBidang = filterBidang ? emp.bidang === filterBidang : true;
-      return matchName && matchBidang;
+      return matchSearch && matchBidang;
     })
     .sort((a, b) => {
       let valA = (a[sortField] || "").toLowerCase();

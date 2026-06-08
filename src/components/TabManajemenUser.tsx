@@ -46,8 +46,8 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
   }
 
   return (
-    <Card className="border-0 shadow-sm">
-      <CardHeader className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <Card className="shadow-sm">
+      <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4">
         <CardTitle className="text-xl font-bold text-slate-800 dark:text-slate-200">Manajemen Pengguna</CardTitle>
       </CardHeader>
       <CardContent className="p-0">

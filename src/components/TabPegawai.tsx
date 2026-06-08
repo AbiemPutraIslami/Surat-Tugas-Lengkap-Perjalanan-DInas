@@ -144,7 +144,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 space-y-6 pb-2 relative">
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-blue-500 shrink-0">
+      <Card className="shadow-sm overflow-hidden border-t-4 border-t-blue-500 shrink-0">
         <CardContent className="p-0">
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             
@@ -210,8 +210,8 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0">
         {isAdmin && (
       <div className="lg:col-span-4 flex flex-col min-h-0">
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
-          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
+        <Card className="shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
+          <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
             <CardTitle className="text-lg flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-blue-600" />
               {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
@@ -279,8 +279,8 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       )}
       
       <div className={`${!isAdmin ? "lg:col-span-12" : "lg:col-span-8"} flex flex-col min-h-0`}>
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm flex flex-col flex-1 min-h-0">
-          <CardHeader className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 pb-4 shrink-0">
+        <Card className="shadow-sm flex flex-col flex-1 min-h-0">
+          <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 shrink-0">
             <div className="flex flex-col md:flex-row md:items-start lg:items-center justify-between gap-4">
               <CardTitle className="text-lg flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                 <Users2 className="w-5 h-5 text-slate-600 dark:text-slate-400 shrink-0" />

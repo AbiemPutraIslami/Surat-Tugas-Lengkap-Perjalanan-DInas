@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
 
 export const Card = ({ className, children }: { className?: string, children: React.ReactNode }) => (
-  <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-950 dark:text-slate-50 shadow-sm", className)}>
+  <div className={cn("rounded-2xl border border-slate-200/60 dark:border-slate-800/60 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-slate-950 dark:text-slate-50 shadow-sm", className)}>
     {children}
   </div>
 );
@@ -13,7 +13,7 @@ export const CardHeader = ({ className, children }: { className?: string, childr
 );
 
 export const CardTitle = ({ className, children }: { className?: string, children: React.ReactNode }) => (
-  <h3 className={cn("font-semibold leading-none tracking-tight", className)}>{children}</h3>
+  <h3 className={cn("font-bold leading-none tracking-tight text-slate-800 dark:text-slate-100", className)}>{children}</h3>
 );
 
 export const CardContent = ({ className, children }: { className?: string, children: React.ReactNode }) => (
@@ -26,7 +26,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
       <input
         type={type}
         className={cn(
-          "flex h-9 w-full rounded-md border border-slate-200 dark:border-slate-800 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-500 dark:placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 dark:focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-9 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 focus-visible:border-blue-500 dark:focus-visible:ring-blue-400/30 dark:focus-visible:border-blue-400 disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         ref={ref}
@@ -84,11 +84,11 @@ export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 dark:focus-visible:ring-slate-300 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2",
-          variant === "default" && "bg-slate-900 text-slate-50 shadow hover:bg-slate-900/90",
-          variant === "outline" && "border border-slate-200 dark:border-slate-800 bg-transparent shadow-sm hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100",
-          variant === "ghost" && "hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100",
-          variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-50 dark:hover:bg-red-900/300/90",
+          "inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:focus-visible:ring-blue-400/30 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2",
+          variant === "default" && "bg-slate-900 dark:bg-white text-slate-50 dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-100",
+          variant === "outline" && "border border-slate-200/80 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 text-slate-700 dark:text-slate-300",
+          variant === "ghost" && "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+          variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-600 dark:hover:bg-red-600",
           className
         )}
         {...props}

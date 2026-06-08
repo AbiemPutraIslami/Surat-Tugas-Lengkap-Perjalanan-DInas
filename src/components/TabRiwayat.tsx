@@ -122,22 +122,22 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   return (
     <div className="space-y-6 flex-1 flex flex-col min-h-0 pb-2">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 shrink-0">
-        <div className="flex flex-col justify-between gap-4 bg-white dark:bg-slate-900 p-5 lg:p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm md:col-span-1">
+        <div className="flex flex-col justify-between gap-4 bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-5 lg:p-6 rounded-2xl border shadow-sm md:col-span-1">
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Riwayat Perjalanan Dinas</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Akses kembali data yang pernah Anda simpan sebelumnya.</p>
           </div>
-          <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800 flex items-center justify-between">
+          <div className="p-4 bg-blue-50/80 dark:bg-blue-900/20 rounded-xl border border-blue-100/50 dark:border-blue-800/50 flex items-center justify-between">
              <div>
-               <div className="text-sm text-blue-600 dark:text-blue-400 font-medium tracking-wide">Total Perjalanan</div>
-               <div className="text-3xl font-bold text-blue-700 dark:text-blue-300 mt-1">{history.length}</div>
+               <div className="text-sm text-blue-600 dark:text-blue-400 font-bold tracking-wide">Total Perjalanan</div>
+               <div className="text-3xl font-black text-blue-700 dark:text-blue-300 mt-1">{history.length}</div>
              </div>
-             <div className="h-12 w-12 bg-blue-100 dark:bg-blue-800 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 shrink-0">
+             <div className="h-12 w-12 bg-blue-100 dark:bg-blue-800/50 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 shrink-0">
                <Clock className="w-6 h-6" />
              </div>
           </div>
         </div>
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm md:col-span-2 flex flex-col justify-center min-h-[160px]">
+        <div className="bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-5 rounded-2xl border shadow-sm md:col-span-2 flex flex-col justify-center min-h-[160px]">
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-blue-500" />
             Statistik 6 Bulan Terakhir
@@ -169,10 +169,10 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-4 rounded-2xl border shadow-sm shrink-0">
         <div className="flex flex-col md:flex-row gap-3 w-full">
           <select
-            className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 dark:border-slate-800 bg-transparent px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
+            className="flex h-10 w-full md:w-48 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 py-1 pr-8 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as any)}
           >
@@ -182,7 +182,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
             <option value="tujuan_desc">Tujuan (Z-A)</option>
           </select>
           <select
-            className="flex h-10 w-full md:w-48 rounded-md border border-slate-200 dark:border-slate-800 bg-transparent px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
+            className="flex h-10 w-full md:w-48 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 py-1 pr-8 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
             value={selectedEmployeeName}
             onChange={(e) => setSelectedEmployeeName(e.target.value)}
           >
@@ -197,7 +197,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
             <Search className="w-5 h-5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               placeholder="Cari berdasarkan judul, nama pegawai, tujuan..."
-              className="pl-10 h-10"
+              className="pl-10 h-10 bg-white dark:bg-slate-900"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -206,7 +206,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       </div>
 
       {filteredHistory.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-dashed rounded-xl shrink-0">
+        <div className="flex flex-col items-center justify-center p-12 text-center bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border border-dashed rounded-2xl shrink-0">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
             <Clock className="w-8 h-8 text-slate-400 dark:text-slate-400" />
           </div>
@@ -214,7 +214,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md">Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+        <div className="bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border rounded-2xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
           <div className="overflow-auto flex-1 relative w-full h-full">
              <table className="w-full text-sm text-left">
                <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">

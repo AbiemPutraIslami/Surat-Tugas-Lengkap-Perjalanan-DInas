@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, HistoryItem } from "@/types";
-import { EmployeeDB, TemplateDB, TemplateItem, HistoryDB } from "@/lib/database";
+import { EmployeeDB, TemplateDB, TemplateItem, HistoryDB, ConfigDB, SuratConfigItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap, Activity, Clock } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap, Activity, Clock, Save, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { GoogleGenAI } from "@google/genai";
 
@@ -19,6 +19,9 @@ interface Props {
 export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setSelectedEmployees, role, email }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
   const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
+  const [configs, setConfigs] = useState<SuratConfigItem[]>([]);
+  const [configLoadOpen, setConfigLoadOpen] = useState(false);
+  const [newConfigName, setNewConfigName] = useState("");
   const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
   const [isGeneratingWord, setIsGeneratingWord] = useState(false);
@@ -88,13 +91,43 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     const unsubHistory = HistoryDB.subscribe((data) => {
       setHistory(data.slice(0, 5));
     });
+    const unsubConfig = ConfigDB.subscribe((data) => {
+      setConfigs(data);
+    });
 
     return () => {
       unsubEmp();
       unsubTpl();
       unsubHistory();
+      unsubConfig();
     };
   }, []);
+
+  const handleSaveConfig = async () => {
+    if (!newConfigName.trim()) {
+      toast.error("Nama template konfigurasi tidak boleh kosong");
+      return;
+    }
+    const newId = crypto.randomUUID?.() || Date.now().toString();
+    await ConfigDB.add({
+      id: newId,
+      name: newConfigName,
+      suratData: suratData
+    });
+    setNewConfigName("");
+    toast.success("Konfigurasi berhasil disimpan");
+  };
+
+  const handleLoadConfig = (config: SuratConfigItem) => {
+    setSuratData(config.suratData as SuratData);
+    setConfigLoadOpen(false);
+    toast.success(`Konfigurasi "${config.name}" dimuat`);
+  };
+
+  const handleDeleteConfig = async (id: string, name: string) => {
+    await ConfigDB.delete(id);
+    toast.success(`Konfigurasi "${name}" dihapus`);
+  };
 
   const filteredDbEmployees = dbEmployees.filter(emp =>
     emp.nama.toLowerCase().includes(searchPegawai.toLowerCase()) ||
@@ -238,8 +271,55 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div className="space-y-6">
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800 mb-4 flex flex-row items-center justify-between">
             <CardTitle>Data Surat Tugas</CardTitle>
+            {!isViewer && (
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setConfigLoadOpen(!configLoadOpen)}>
+                    <BookOpen className="w-3.5 h-3.5 mr-1" /> Template Config
+                  </Button>
+                  {configLoadOpen && (
+                    <div className="absolute right-0 top-full mt-1 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl z-50 p-2">
+                      <div className="mb-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Simpan Config Saat Ini</div>
+                        <div className="flex gap-2">
+                          <Input 
+                            className="h-7 text-xs flex-1" 
+                            placeholder="Nama template baru..." 
+                            value={newConfigName} 
+                            onChange={(e) => setNewConfigName(e.target.value)} 
+                          />
+                          <Button size="sm" className="h-7 px-2 text-xs bg-blue-600 hover:bg-blue-700 text-white" onClick={handleSaveConfig}>
+                            Simpan
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Load Preset Config</div>
+                      <div className="max-h-48 overflow-y-auto space-y-1">
+                        {configs.length === 0 ? (
+                          <div className="text-xs text-slate-500 text-center py-2">Belum ada template konfigurasi</div>
+                        ) : (
+                          configs.map(c => (
+                            <div key={c.id} className="flex items-center justify-between group p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md transition-colors">
+                              <button 
+                                className="text-xs text-left font-medium text-slate-700 dark:text-slate-300 flex-1 px-1 overflow-hidden text-ellipsis whitespace-nowrap" 
+                                onClick={() => handleLoadConfig(c)}
+                              >
+                                {c.name}
+                              </button>
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteConfig(c.id, c.name)}>
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -313,19 +393,37 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             
             <div className="border-t pt-3 space-y-2">
-              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Pejabat & Bendahara (Tetap)</Label>
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-md border border-slate-200 dark:border-slate-800 text-[11px] grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div>
-                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran</div>
-                  <div className="text-slate-600 dark:text-slate-400">Regar Jeane Dealen Nangka...</div>
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Pejabat Penandatangan & Bendahara</Label>
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-md border border-slate-200 dark:border-slate-800 text-[11px] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pejabat Penandatangan</div>
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-slate-500">Nama Lengkap & Gelar</Label>
+                      <Input className="h-7 text-xs" readOnly={isViewer} value={suratData.pejabatPenandatangan?.nama || ""} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, nama: e.target.value}})} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-slate-500">NIP</Label>
+                      <Input className="h-7 text-xs font-mono" readOnly={isViewer} value={suratData.pejabatPenandatangan?.nip || ""} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, nip: e.target.value}})} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-slate-500">Jabatan (Surat)</Label>
+                      <Input className="h-7 text-xs" readOnly={isViewer} value={suratData.pejabatPenandatangan?.jabatan || ""} onChange={(e) => setSuratData({...suratData, pejabatPenandatangan: {...suratData.pejabatPenandatangan, jabatan: e.target.value}})} placeholder="Cth: Pengguna Anggaran" />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="font-semibold text-slate-700 dark:text-slate-300">PPTK</div>
-                  <div className="text-slate-600 dark:text-slate-400">Nurul Aini Dwi Kusuma Wati...</div>
-                </div>
-                <div>
+                <div className="space-y-3">
                   <div className="font-semibold text-slate-700 dark:text-slate-300">Bendahara Pengeluaran</div>
-                  <div className="text-slate-600 dark:text-slate-400">Prasetyo Aji Siswoyo...</div>
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-slate-500">Nama Lengkap & Gelar</Label>
+                      <Input className="h-7 text-xs" readOnly={isViewer} value={suratData.bendahara?.nama || ""} onChange={(e) => setSuratData({...suratData, bendahara: {...suratData.bendahara, nama: e.target.value}})} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-slate-500">NIP</Label>
+                      <Input className="h-7 text-xs font-mono" readOnly={isViewer} value={suratData.bendahara?.nip || ""} onChange={(e) => setSuratData({...suratData, bendahara: {...suratData.bendahara, nip: e.target.value}})} />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

@@ -203,7 +203,41 @@ export const HistoryDB = {
   }
 };
 
+export interface SuratConfigItem {
+  id: string;
+  name: string;
+  suratData: Record<string, any>;
+}
+
+export const ConfigDB = {
+  subscribe: (callback: (data: SuratConfigItem[]) => void) => {
+    const q = query(collection(db, `configs`));
+    return onSnapshot(q, (snapshot) => {
+      const configs: SuratConfigItem[] = [];
+      snapshot.forEach(doc => configs.push({ ...doc.data() } as SuratConfigItem));
+      callback(configs);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `configs`);
+    });
+  },
+  add: async (config: SuratConfigItem) => {
+    try {
+      await setDoc(doc(db, `configs/${config.id}`), { ...config });
+    } catch(e) {
+      handleFirestoreError(e, OperationType.CREATE, `configs/${config.id}`);
+    }
+  },
+  delete: async (id: string) => {
+    try {
+      await deleteDoc(doc(db, `configs/${id}`));
+    } catch(e) {
+      handleFirestoreError(e, OperationType.DELETE, `configs/${id}`);
+    }
+  }
+};
+
 export interface TemplateItem {
+
   id: string;
   name: string;
   content: string;

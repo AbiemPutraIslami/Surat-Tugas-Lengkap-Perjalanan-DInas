@@ -96,6 +96,23 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(templateId);
     }
     
+    match /configs/{configId} {
+      allow read: if isViewerOrHigher();
+      allow list: if isViewerOrHigher();
+      allow create: if isUserOrAdmin()
+        && isValidId(configId)
+        && incoming().keys().hasAll(['id', 'name', 'suratData'])
+        && incoming().id is string && incoming().id.size() <= 128
+        && incoming().name is string && incoming().name.size() <= 200
+        && incoming().suratData is map;
+      allow update: if isUserOrAdmin()
+        && isValidId(configId)
+        && incoming().keys().hasAll(['id', 'name', 'suratData'])
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'suratData']);
+      allow delete: if isUserOrAdmin() && isValidId(configId);
+    }
+    
     match /userRoles/{userId} {
       allow get: if isSignedIn() && userId == request.auth.uid;
       allow get: if isSignedIn() && userId != request.auth.uid && isAdmin();

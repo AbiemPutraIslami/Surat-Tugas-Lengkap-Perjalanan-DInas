@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -95,18 +95,10 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
   const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
   // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
-  const tglTugas = surat.tglBerangkat ? new Date(surat.tglBerangkat) : new Date();
-  const fromDate = new Date("2026-05-20T00:00:00");
-  const toDate = new Date("2026-06-30T23:59:59");
-  let paName = "Regar Jeane Dealen Nangka, S.STP., M.Si.";
-  let paNip = "19830111 200112 1 002";
-  let paPangkat = "Pembina Tk. I";
-  
-  if (tglTugas >= fromDate && tglTugas <= toDate) {
-    paName = "Gatot Triyono, A.Md.LLAJ., S.T., M.Si";
-    paNip = "19790306 200112 1 002";
-    paPangkat = "Pembina Utama Muda";
-  }
+  const defaultPA = getPenggunaAnggaran(surat.tglBerangkat || surat.tglSurat);
+  const paName = defaultPA.nama;
+  const paNip = defaultPA.nip;
+  const paPangkat = defaultPA.pangkat;
 
   for (let i = 0; i < pegawaiArr.length; i++) {
     const emp = pegawaiArr[i];
@@ -199,13 +191,14 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     });
 
     let currentY = (doc as any).lastAutoTable.finalY + 20;
+    const pageWidth = doc.internal.pageSize.getWidth();
     
     doc.setFont("helvetica", "italic");
-    doc.text(`Terbilang : ${terbilang(empTotal)} Rupiah`, 50, currentY);
+    const rincianTerbilangLines = doc.splitTextToSize(`Terbilang : ${terbilang(empTotal)} Rupiah`, pageWidth - 100);
+    doc.text(rincianTerbilangLines, 50, currentY);
     
-    currentY += 30;
+    currentY += 15 + (rincianTerbilangLines.length * 15);
     doc.setFont("helvetica", "normal");
-    const pageWidth = doc.internal.pageSize.getWidth();
     doc.text("Telah dibayar sejumlah", 190, currentY, { align: "center" });
     doc.text(`Jember, ${formatTanggal(surat.tglKembali)}`, pageWidth - 160, currentY, { align: "center" });
     
@@ -264,27 +257,39 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
     // Draw box for Terbilang
     doc.setLineWidth(1);
     const boxWidth = kwitansiPageWidth - 170;
-    doc.rect(130, 155, boxWidth, 25);
+    const terbilangText = `${terbilang(empTotal)} Rupiah`;
     doc.setFont("helvetica", "bolditalic");
-    doc.text(`${terbilang(empTotal)} Rupiah`, 130 + boxWidth / 2, 171, { align: "center" });
+    const terbilangLines = doc.splitTextToSize(terbilangText, boxWidth - 10);
+    const boxHeight = Math.max(25, 10 + 12 * terbilangLines.length);
+    
+    doc.rect(130, 155, boxWidth, boxHeight);
+    
+    const textBaseY = 155 + (boxHeight / 2) - ((terbilangLines.length - 1) * 6);
+    for (let i = 0; i < terbilangLines.length; i++) {
+        doc.text(terbilangLines[i], 130 + boxWidth / 2, textBaseY + 4 + (i * 12), { align: "center" });
+    }
+
+    const rpRectY = 155 + boxHeight + 5;
 
     doc.setFont("helvetica", "italic");
-    doc.text("Terbilang :", 40, 200);
+    doc.text("Terbilang :", 40, rpRectY + 15);
     
     doc.setFillColor(217, 217, 217);
-    doc.rect(130, 185, boxWidth, 20, "F");
-    doc.rect(130, 185, boxWidth, 20, "S");
+    doc.rect(130, rpRectY, boxWidth, 20, "F");
+    doc.rect(130, rpRectY, boxWidth, 20, "S");
     doc.setFont("helvetica", "bold");
-    doc.text(`Rp. ${formatRp(empTotal)}`, 140, 199);
+    doc.text(`Rp. ${formatRp(empTotal)}`, 140, rpRectY + 14);
+
+    const bayarY = rpRectY + 45;
 
     doc.setFont("helvetica", "normal");
-    doc.text("Guna membayar", 40, 230);
+    doc.text("Guna membayar", 40, bayarY);
     
     const maksudLines = doc.splitTextToSize(`: ${surat.maksudPerjalanan || "-"}`, boxWidth);
-    doc.text(maksudLines, 130, 230);
+    doc.text(maksudLines, 130, bayarY);
 
     // Signatures Header
-    const sigY = 300;
+    const sigY = Math.max(300, bayarY + 20 + maksudLines.length * 12);
     const x1 = 92;
     const x2 = 229;
     const x3 = 366;
@@ -462,9 +467,10 @@ export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biaya
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "bolditalic");
-  doc.text(`Terbilang : ${terbilang(rekapGrandTotal)} Rupiah`, 40, rekapFinalY);
+  const rekapTerbilangLines = doc.splitTextToSize(`Terbilang : ${terbilang(rekapGrandTotal)} Rupiah`, pageWidthL - 80);
+  doc.text(rekapTerbilangLines, 40, rekapFinalY);
 
-  rekapFinalY += 40;
+  rekapFinalY += 20 + (rekapTerbilangLines.length * 15);
 
   doc.setFont("helvetica", "normal");
   doc.text("Menyetujui,", 150, rekapFinalY, { align: "center" });

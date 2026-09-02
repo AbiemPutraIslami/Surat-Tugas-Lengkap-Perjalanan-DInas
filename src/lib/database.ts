@@ -1,11 +1,22 @@
 import { collection, doc, setDoc, deleteDoc, getDocs, onSnapshot, query, getDoc } from 'firebase/firestore';
 import { db, auth } from './firebase';
-import { Employee, HistoryItem } from '@/types';
+import { Employee, HistoryItem, ActivityLog, UserStamp } from '@/types';
 
 function getUserId() {
   const user = auth.currentUser;
   if (!user) throw new Error("User not authenticated");
   return user.uid;
+}
+
+function getCurrentUserStamp(): UserStamp {
+  const user = auth.currentUser;
+  const email = user?.email || (user?.isAnonymous ? "Tamu (Anonim)" : "user@sppd.local");
+  const name = user?.displayName || email.split("@")[0];
+  return {
+    email,
+    name,
+    timestamp: new Date().toISOString()
+  };
 }
 
 export enum OperationType {
@@ -150,7 +161,10 @@ export const HistoryDB = {
           title: docData.data?.title || "Draf Tanpa Judul",
           suratData: docData.data?.suratData || {},
           selectedEmployees: docData.data?.selectedEmployees || [],
-          biayaMap: docData.data?.biayaMap || {}
+          biayaMap: docData.data?.biayaMap || {},
+          createdBy: docData.data?.createdBy || null,
+          updatedBy: docData.data?.updatedBy || null,
+          activityLogs: docData.data?.activityLogs || []
         } as HistoryItem);
       });
       // Sort by date DESC
@@ -160,45 +174,178 @@ export const HistoryDB = {
       handleFirestoreError(error, OperationType.LIST, `history`);
     });
   },
-  add: async (item: HistoryItem) => {
+  add: async (item: HistoryItem, userEmail?: string, userName?: string) => {
     try {
+      const stamp = getCurrentUserStamp();
+      const authorEmail = userEmail || stamp.email;
+      const authorName = userName || stamp.name || authorEmail.split("@")[0];
+      const now = new Date().toISOString();
+
+      const initialLog: ActivityLog = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        timestamp: now,
+        action: "create",
+        userEmail: authorEmail,
+        userName: authorName,
+        suratId: item.id,
+        noSurat: item.suratData?.noSurat || "",
+        title: item.title || "Draf Surat",
+        description: `Surat dibuat oleh ${authorEmail}`,
+        details: {
+          totalBiaya: Object.values(item.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+          employeeCount: item.selectedEmployees?.length || 0,
+          tujuan: item.suratData?.tempatTujuan || "",
+          tglBerangkat: item.suratData?.tglBerangkat || ""
+        }
+      };
+
+      const existingLogs = item.activityLogs || [];
+      const updatedLogs = [initialLog, ...existingLogs];
+
+      const createdBy: UserStamp = item.createdBy || {
+        email: authorEmail,
+        name: authorName,
+        timestamp: now
+      };
+      const updatedBy: UserStamp = {
+        email: authorEmail,
+        name: authorName,
+        timestamp: now
+      };
+
       await setDoc(doc(db, `history/${item.id}`), {
         id: item.id,
-        date: item.createdAt,
+        date: item.createdAt || now,
         data: {
           title: item.title,
           suratData: item.suratData,
           selectedEmployees: item.selectedEmployees,
-          biayaMap: item.biayaMap
+          biayaMap: item.biayaMap,
+          createdBy,
+          updatedBy,
+          activityLogs: updatedLogs
         },
         type: "history"
       });
+
+      // Also persist to global activity_logs collection for fast audit queries
+      try {
+        await setDoc(doc(db, `activity_logs/${initialLog.id}`), initialLog);
+      } catch (err) {
+        console.warn("Global activity log doc sync:", err);
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, `history/${item.id}`);
     }
   },
-  update: async (id: string, updatedItem: HistoryItem) => {
+  update: async (id: string, updatedItem: HistoryItem, userEmail?: string, userName?: string, changeDescription?: string) => {
     try {
+      const stamp = getCurrentUserStamp();
+      const authorEmail = userEmail || stamp.email;
+      const authorName = userName || stamp.name || authorEmail.split("@")[0];
+      const now = new Date().toISOString();
+
+      const updateLog: ActivityLog = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        timestamp: now,
+        action: "update",
+        userEmail: authorEmail,
+        userName: authorName,
+        suratId: id,
+        noSurat: updatedItem.suratData?.noSurat || "",
+        title: updatedItem.title || "Draf Surat",
+        description: changeDescription || `Surat diubah dan diperbarui oleh ${authorEmail}`,
+        details: {
+          totalBiaya: Object.values(updatedItem.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+          employeeCount: updatedItem.selectedEmployees?.length || 0,
+          tujuan: updatedItem.suratData?.tempatTujuan || "",
+          tglBerangkat: updatedItem.suratData?.tglBerangkat || ""
+        }
+      };
+
+      const existingLogs = updatedItem.activityLogs || [];
+      const updatedLogs = [updateLog, ...existingLogs.slice(0, 49)];
+
+      const updatedBy: UserStamp = {
+        email: authorEmail,
+        name: authorName,
+        timestamp: now
+      };
+
       await setDoc(doc(db, `history/${id}`), {
         id: updatedItem.id,
-        date: updatedItem.createdAt,
+        date: updatedItem.createdAt || now,
         data: {
           title: updatedItem.title,
           suratData: updatedItem.suratData,
           selectedEmployees: updatedItem.selectedEmployees,
-          biayaMap: updatedItem.biayaMap
+          biayaMap: updatedItem.biayaMap,
+          createdBy: updatedItem.createdBy || { email: authorEmail, name: authorName, timestamp: updatedItem.createdAt || now },
+          updatedBy,
+          activityLogs: updatedLogs
         },
         type: "history"
       }, { merge: true });
+
+      try {
+        await setDoc(doc(db, `activity_logs/${updateLog.id}`), updateLog);
+      } catch (err) {
+        console.warn("Global activity log doc sync:", err);
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `history/${id}`);
     }
   },
-  delete: async (id: string) => {
+  delete: async (id: string, userEmail?: string, title?: string) => {
     try {
+      const stamp = getCurrentUserStamp();
+      const authorEmail = userEmail || stamp.email;
+      const authorName = stamp.name || authorEmail.split("@")[0];
+      const now = new Date().toISOString();
+
+      const deleteLog: ActivityLog = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        timestamp: now,
+        action: "delete",
+        userEmail: authorEmail,
+        userName: authorName,
+        suratId: id,
+        title: title || "Surat Dihapus",
+        description: `Riwayat surat "${title || id}" dihapus oleh ${authorEmail}`
+      };
+
+      try {
+        await setDoc(doc(db, `activity_logs/${deleteLog.id}`), deleteLog);
+      } catch (err) {
+        console.warn("Global activity log delete sync:", err);
+      }
+
       await deleteDoc(doc(db, `history/${id}`));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, `history/${id}`);
+    }
+  }
+};
+
+export const ActivityLogDB = {
+  subscribe: (callback: (logs: ActivityLog[]) => void) => {
+    const q = query(collection(db, `activity_logs`));
+    return onSnapshot(q, (snapshot) => {
+      const logs: ActivityLog[] = [];
+      snapshot.forEach(doc => {
+        logs.push(doc.data() as ActivityLog);
+      });
+      logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      callback(logs);
+    }, (error) => {
+      console.warn("ActivityLogDB subscription warning:", error);
+    });
+  },
+  add: async (log: ActivityLog) => {
+    try {
+      await setDoc(doc(db, `activity_logs/${log.id}`), log);
+    } catch (e) {
+      console.warn("ActivityLogDB add error:", e);
     }
   }
 };

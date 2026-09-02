@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
+import { CalculatorModal } from "./CalculatorModal";
 
 interface Props {
   suratData: SuratData;
@@ -55,9 +56,15 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isViewer = false;
   
-  // Custom smart calculator state tied to a row
-  const [activeCalc, setActiveCalc] = useState<{empId: string, itemId: string} | null>(null);
-  const [calcInput, setCalcInput] = useState("");
+  // Custom smart calculator state tied to a row or quick calculation
+  const [calcTarget, setCalcTarget] = useState<{
+    empId: string;
+    itemId: string;
+    itemKeterangan: string;
+    itemDetail?: string;
+    empNama: string;
+    initialValue: number;
+  } | null>(null);
   const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
 
   const getUangHarianDetail = () => {
@@ -166,10 +173,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       return;
     }
 
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       toast.error("Tidak Dapat Diunduh", {
-        description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+        description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
       });
       return;
     }
@@ -203,10 +210,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       return;
     }
 
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       toast.error("Tidak Dapat Diunduh", {
-        description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+        description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
       });
       return;
     }
@@ -286,20 +293,24 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     if (isViewer) return;
 
     const defaultTitle = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
+    const existing = overwriteId ? historyItems.find(h => h.id === overwriteId) : null;
+    
     const historyItem: HistoryItem = {
       id: overwriteId || generateId(),
-      createdAt: new Date().toISOString(),
+      createdAt: existing?.createdAt || new Date().toISOString(),
       title: title || defaultTitle,
       suratData,
       selectedEmployees,
       biayaMap,
+      createdBy: existing?.createdBy,
+      activityLogs: existing?.activityLogs
     };
     
     try {
       if (overwriteId) {
-        HistoryDB.update(overwriteId, historyItem);
+        HistoryDB.update(overwriteId, historyItem, email);
       } else {
-        HistoryDB.add(historyItem);
+        HistoryDB.add(historyItem, email);
         // After successfully saving as a new draft, set it as the active item
         setActiveHistoryId(historyItem.id);
       }
@@ -424,103 +435,31 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{activeEmp.jabatan}{activeEmp.bidang ? ` (${activeEmp.bidang})` : ""} | Lampiran: {suratData.noSurat || "-"}</p>
             </div>
             <div className="flex gap-2">
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="border-slate-300 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                onClick={() => {
+                  const firstItem = currentBiaya[0];
+                  setCalcTarget({
+                    empId: activeEmp.id,
+                    itemId: firstItem ? firstItem.id : '',
+                    itemKeterangan: firstItem ? (firstItem.keterangan || 'Biaya') : 'Kalkulator Cepat Biaya',
+                    itemDetail: firstItem ? firstItem.detail : activeEmp.nama,
+                    empNama: activeEmp.nama,
+                    initialValue: firstItem ? (firstItem.jumlah || 0) : 0
+                  });
+                }}
+              >
+                <Calculator className="w-4 h-4 mr-1.5" />
+                Kalkulator
+              </Button>
               <Button size="sm" onClick={() => addBiaya(activeEmp.id)}>
                 <Plus className="w-4 h-4 mr-2" />
                 Tambah Biaya Baru
               </Button>
             </div>
           </CardHeader>
-
-          {/* Calculator Floating Widget */}
-          {activeCalc && (
-             <div className="bg-[#202020] fixed sm:absolute sm:top-1/4 sm:right-8 top-1/4 left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto rounded-xl shadow-2xl border border-[#333] z-50 w-[90vw] sm:w-[320px] max-w-[320px] overflow-hidden flex flex-col select-none font-sans">
-               <div className="flex justify-between items-center p-3 text-xs font-medium text-slate-300 bg-[#202020]">
-                 <div className="flex items-center gap-2 text-blue-400">
-                   <Calculator className="w-4 h-4" />
-                   Alat Hitung
-                 </div>
-                 <button onClick={() => setActiveCalc(null)} className="text-slate-400 dark:text-slate-400 hover:text-white hover:bg-red-50 dark:hover:bg-red-900/300 rounded px-2 py-1 transition-colors">✕ Tutup</button>
-               </div>
-               
-               <div className="px-1 pb-1 pt-2">
-                 <input
-                   autoFocus
-                   type="text"
-                   className="w-full bg-transparent text-right text-4xl text-white font-semibold mb-2 mt-2 px-3 min-h-[50px] outline-none tracking-wide placeholder-slate-500 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-                   placeholder="0"
-                   value={calcInput.replace(/\*/g, '×').replace(/\//g, '÷')}
-                   onChange={(e) => {
-                     let val = e.target.value.replace(/×/g, '*').replace(/÷/g, '/');
-                     val = val.replace(/[^0-9+\-*/.,()]/g, '');
-                     setCalcInput(val);
-                   }}
-                   onKeyDown={(e) => {
-                     if (e.key === 'Enter' || e.key === '=') {
-                       e.preventDefault();
-                       try {
-                         const evalStr = calcInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
-                         const result = new Function('return ' + (evalStr || '0'))();
-                         if (!isFinite(result)) setCalcInput("Error");
-                         else {
-                           setCalcInput(result.toString());
-                           updateBiaya(activeCalc.empId, activeCalc.itemId, 'jumlah', result);
-                         }
-                       } catch (err) {
-                         setCalcInput("Error");
-                       }
-                     } else if (e.key === 'Escape') {
-                       setActiveCalc(null);
-                     }
-                   }}
-                 />
-                 
-                 <div className="grid grid-cols-4 gap-[2px] bg-black/50 p-1">
-                    {[
-                      { l: 'CE', a: 'CE' }, { l: 'C', a: 'C' }, { l: '⌫', a: 'BACK' }, { l: '÷', a: '/' },
-                      { l: '7', a: '7' }, { l: '8', a: '8' }, { l: '9', a: '9' }, { l: '×', a: '*' },
-                      { l: '4', a: '4' }, { l: '5', a: '5' }, { l: '6', a: '6' }, { l: '−', a: '-' },
-                      { l: '1', a: '1' }, { l: '2', a: '2' }, { l: '3', a: '3' }, { l: '+', a: '+' },
-                      { l: '000', a: '000' }, { l: '0', a: '0' }, { l: ',', a: '.' }, { l: '=', a: '=' }
-                    ].map((btn, i) => (
-                      <button 
-                        key={i}
-                        onClick={() => {
-                          if (btn.a === 'C' || btn.a === 'CE') setCalcInput("");
-                          else if (btn.a === 'BACK') setCalcInput(prev => prev.slice(0, -1));
-                          else if (btn.a === '=') {
-                            try {
-                              const evalStr = calcInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
-                              const result = new Function('return ' + (evalStr || '0'))();
-                              if (!isFinite(result)) setCalcInput("Error");
-                              else {
-                                setCalcInput(result.toString());
-                                updateBiaya(activeCalc.empId, activeCalc.itemId, 'jumlah', result);
-                              }
-                            } catch (e) {
-                              setCalcInput("Error");
-                            }
-                          }
-                          else if (btn.a) {
-                            if (calcInput === "Error") setCalcInput(btn.a);
-                            else setCalcInput(prev => prev + btn.a);
-                          }
-                        }}
-                        className={`h-14 font-medium text-lg transition-colors flex items-center justify-center ${
-                          btn.a === '=' ? "bg-blue-500 text-white hover:bg-blue-400" :
-                          ['/','*','-','+','C','CE','BACK'].includes(btn.a) ? "bg-[#333333] text-white hover:bg-[#3b3b3b]" :
-                          "bg-[#2a2a2a] text-white hover:bg-[#323232]"
-                        }`}
-                      >
-                        {btn.l}
-                      </button>
-                    ))}
-                 </div>
-                 <div className="p-2 text-center text-[11px] text-slate-400 dark:text-slate-400 mt-1">
-                   Tekan <strong className="text-blue-400">(=)</strong> untuk menyimpan hasil hitungan ke kolom biaya.
-                 </div>
-               </div>
-             </div>
-          )}
 
           <CardContent className="pt-6">
             {currentBiaya.length === 0 ? (
@@ -625,13 +564,19 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                                 }
                               }}
                             />
-                            <Tooltip content="Buka Kalkulator">
+                            <Tooltip content="Buka Kalkulator untuk baris ini">
                               <Button 
                                 variant="outline" 
-                                className={`p-0 h-8 w-9 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${activeCalc?.itemId === item.id ? "bg-blue-50 dark:bg-blue-900/40 border-blue-300 text-blue-600" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
+                                className={`p-0 h-8 w-9 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${calcTarget?.itemId === item.id ? "bg-blue-100 dark:bg-blue-900/60 border-blue-400 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/20" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
                                 onClick={() => {
-                                  setActiveCalc({ empId: activeEmp.id, itemId: item.id });
-                                  setCalcInput(item.jumlah ? item.jumlah.toString() : "");
+                                  setCalcTarget({
+                                    empId: activeEmp.id,
+                                    itemId: item.id,
+                                    itemKeterangan: item.keterangan || "Biaya",
+                                    itemDetail: item.detail,
+                                    empNama: activeEmp.nama,
+                                    initialValue: item.jumlah || 0
+                                  });
                                 }}
                               >
                                 <Calculator className="w-3.5 h-3.5" />
@@ -793,7 +738,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div className="space-y-2 mt-2 pt-2 border-t border-slate-200 dark:border-slate-700">
                         {biayaItems.map((item, i) => (
                           <div key={item.id || i} className="flex justify-between items-center text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">{item.kategori} {item.keterangan ? `(${item.keterangan})` : ''}</span>
+                            <span className="text-slate-600 dark:text-slate-400">{item.keterangan || "Biaya"} {item.detail ? `(${item.detail})` : ''}</span>
                             <span className="text-slate-800 dark:text-slate-300 font-medium whitespace-nowrap ml-4">
                               Rp{(item.jumlah || 0).toLocaleString('id-ID')}
                             </span>
@@ -843,6 +788,39 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           setShowOverwriteDialog(false);
         }}
         icon={<Save className="w-10 h-10 text-orange-500 mb-4 mx-auto" />}
+      />
+
+      <CalculatorModal
+        isOpen={calcTarget !== null}
+        onClose={() => setCalcTarget(null)}
+        onApply={(newAmount) => {
+          if (calcTarget) {
+            if (calcTarget.itemId) {
+              updateBiaya(calcTarget.empId, calcTarget.itemId, 'jumlah', newAmount);
+              toast.success("Biaya Berhasil Dihitung", {
+                description: `${calcTarget.itemKeterangan}: Rp ${newAmount.toLocaleString("id-ID")}`
+              });
+            } else {
+              // Add new row with computed amount
+              const map = { ...biayaMap };
+              if (!map[calcTarget.empId]) map[calcTarget.empId] = [];
+              map[calcTarget.empId].push({
+                id: generateId(),
+                keterangan: "Lainnya",
+                detail: "Hasil Perhitungan",
+                jumlah: newAmount
+              });
+              setBiayaMap(map);
+              toast.success("Baris Biaya Ditambahkan", {
+                description: `Rp ${newAmount.toLocaleString("id-ID")}`
+              });
+            }
+          }
+        }}
+        initialValue={calcTarget?.initialValue || 0}
+        title={calcTarget?.itemId ? `Kalkulator: ${calcTarget.itemKeterangan}` : "Kalkulator Biaya Perjalanan"}
+        subtitle={`${calcTarget?.empNama || activeEmp.nama}${calcTarget?.itemDetail ? ` • ${calcTarget.itemDetail}` : ''}`}
+        travelDuration={calculateDuration(suratData.tglBerangkat, suratData.tglKembali)}
       />
     </div>
   );

@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, HistoryItem } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, HistoryDB, ConfigDB, SuratConfigItem } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
+import { getPenggunaAnggaran } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
-import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap, Activity, Clock, Save, BookOpen } from "lucide-react";
+import { FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, Zap, Activity, Clock, Save, BookOpen, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { GoogleGenAI } from "@google/genai";
 
 interface Props {
   suratData: SuratData;
@@ -38,32 +38,32 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
 
   const handleGenerateDeskripsi = async () => {
     if (!suratData.maksudPerjalanan) {
-      toast.error("Data Kurang", { description: "Isi terlebih dahulu judul singkat perjalanan dinas untuk di kembangkan." });
-      return;
-    }
-    
-    // Check if Gemini API key exists
-    if (!process.env.GEMINI_API_KEY) {
-      toast.error("Gemini API Key Tidak Ditemukan", { description: "Konfigurasi sistem belum lengkap." });
+      toast.error("Data Kurang", { description: "Isi terlebih dahulu judul singkat perjalanan dinas untuk dikembangkan." });
       return;
     }
 
     setIsGeneratingDeskripsi(true);
     const toastId = toast.loading("Mengembangkan deskripsi dengan AI...");
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const prompt = `Saya sedang membuat Surat Tugas perjalanan dinas. Judul singkat perjalanan dinas ini adalah: "${suratData.maksudPerjalanan}". Tolong kembangkan judul singkat ini menjadi deskripsi "Maksud Perjalanan Dinas" yang lebih resmi, formal, dan pantas untuk dokumen pemerintahan/perusahaan. Kembalikan HANYA teks hasilnya tanpa tanda kutip, maksimal 1 kalimat panjang atau 2 kalimat singkat.`;
-      
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
+      const response = await fetch("/api/generate-description", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: suratData.maksudPerjalanan }),
       });
 
-      if (response.text) {
-        setSuratData({ ...suratData, maksudPerjalanan: response.text.trim() });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Gagal menghubungi server untuk AI");
+      }
+
+      const data = await response.json();
+      if (data.result) {
+        setSuratData({ ...suratData, maksudPerjalanan: data.result });
         toast.success("Deskripsi berhasil dikembangkan.", { id: toastId });
       } else {
-        throw new Error("Respon kosong dari AI");
+        throw new Error("Respon kosong dari server");
       }
     } catch (err: any) {
       console.error(err);
@@ -384,7 +384,35 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs" requiredIndicator>Berangkat</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglBerangkat} onChange={(e) => setSuratData({...suratData, tglBerangkat: e.target.value})} />
+                  <Input 
+                    className="h-8 text-[13px]" 
+                    readOnly={isViewer} 
+                    type="date" 
+                    value={suratData.tglBerangkat} 
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const currentNama = suratData.pejabatPenandatangan?.nama;
+                      const isStandardPA = !currentNama || 
+                        currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
+                        currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
+                        currentNama === "Akhmad Helmi Luqman, S.Sos";
+
+                      if (isStandardPA && val) {
+                        const defaultPA = getPenggunaAnggaran(val);
+                        setSuratData({
+                          ...suratData,
+                          tglBerangkat: val,
+                          pejabatPenandatangan: {
+                            nama: defaultPA.nama,
+                            nip: defaultPA.nip,
+                            jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
+                          }
+                        });
+                      } else {
+                        setSuratData({...suratData, tglBerangkat: val});
+                      }
+                    }} 
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs" requiredIndicator>Kembali</Label>
@@ -393,10 +421,39 @@ export function TabSuratTugas({ suratData, setSuratData, selectedEmployees, setS
               </div>
             
             <div className="border-t pt-3 space-y-2">
-              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Pejabat Penandatangan & Bendahara</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Pejabat Penandatangan & Bendahara</Label>
+                {!isViewer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tgl = suratData.tglBerangkat || suratData.tglSurat || new Date().toISOString().split("T")[0];
+                      const defaultPA = getPenggunaAnggaran(tgl);
+                      setSuratData({
+                        ...suratData,
+                        pejabatPenandatangan: {
+                          nama: defaultPA.nama,
+                          nip: defaultPA.nip,
+                          jabatan: "Pengguna Anggaran"
+                        }
+                      });
+                      toast.success("Pejabat Penandatangan disesuaikan", {
+                        description: `Default sesuai tanggal tugas (${defaultPA.nama})`
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    title="Sesuaikan otomatis nama & NIP Pengguna Anggaran berdasarkan tanggal tugas"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset Default PA
+                  </button>
+                )}
+              </div>
               <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-md border border-slate-200 dark:border-slate-800 text-[11px] grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-3">
-                  <div className="font-semibold text-slate-700 dark:text-slate-300">Pejabat Penandatangan</div>
+                  <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300">
+                    <span>Pejabat Penandatangan</span>
+                  </div>
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <Label className="text-[10px] text-slate-500">Nama Lengkap & Gelar</Label>

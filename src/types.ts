@@ -37,6 +37,30 @@ export interface BiayaItem {
   dailyRate?: number;
 }
 
+export interface UserStamp {
+  email: string;
+  name?: string;
+  timestamp: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  timestamp: string;
+  action: "create" | "update" | "delete" | "load";
+  userEmail: string;
+  userName?: string;
+  suratId?: string;
+  noSurat?: string;
+  title: string;
+  description?: string;
+  details?: {
+    totalBiaya?: number;
+    employeeCount?: number;
+    tujuan?: string;
+    tglBerangkat?: string;
+  };
+}
+
 export interface HistoryItem {
   id: string;
   createdAt: string;
@@ -44,6 +68,9 @@ export interface HistoryItem {
   suratData: SuratData;
   selectedEmployees: Employee[];
   biayaMap: BiayaPegawaiMap;
+  createdBy?: UserStamp;
+  updatedBy?: UserStamp;
+  activityLogs?: ActivityLog[];
 }
 
 export interface BiayaPegawaiMap {

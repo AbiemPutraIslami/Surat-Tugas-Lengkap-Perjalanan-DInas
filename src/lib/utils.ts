@@ -10,20 +10,38 @@ export function generateId() {
   return Math.random().toString(36).substring(2, 9);
 }
 
+// Robust local date parsing to prevent UTC timezone day-shifting on YYYY-MM-DD strings
+export function parseLocalDate(dateString: string): Date {
+  if (!dateString) return new Date();
+  if (dateString.includes("T")) {
+    return new Date(dateString);
+  }
+  const parts = dateString.split("-");
+  if (parts.length === 3) {
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
+      return new Date(year, month, day, 12, 0, 0); // Noon local time avoids DST/timezone shifts
+    }
+  }
+  return new Date(dateString);
+}
+
 // Calculate duration in days
 export function calculateDuration(start: string, end: string): number {
   if (!start || !end) return 0;
-  const startDate = new Date(start);
-  const endDate = new Date(end);
+  const startDate = parseLocalDate(start);
+  const endDate = parseLocalDate(end);
   const diffTime = endDate.getTime() - startDate.getTime();
   if (diffTime < 0) return 0;
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  return Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
 }
 
 // Format date to Indonesian locale (e.g. 15 Agustus 2026)
 export function formatTanggal(dateString: string): string {
   if (!dateString) return "";
-  const date = new Date(dateString);
+  const date = parseLocalDate(dateString);
   const months = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
@@ -31,9 +49,52 @@ export function formatTanggal(dateString: string): string {
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+export interface PejabatPA {
+  nama: string;
+  nip: string;
+  pangkat: string;
+  jabatan: string;
+}
+
+// Menentukan Pengguna Anggaran berdasarkan kurun waktu tanggal tugas / surat
+export function getPenggunaAnggaran(dateString?: string): PejabatPA {
+  const tglTugas = dateString ? parseLocalDate(dateString) : new Date();
+
+  // Mulai 1 September 2026: Akhmad Helmi Luqman, S.Sos
+  const sept2026 = new Date(2026, 8, 1, 0, 0, 0); // Bulan September (index 8)
+  if (tglTugas >= sept2026) {
+    return {
+      nama: "Akhmad Helmi Luqman, S.Sos",
+      nip: "19760507 199602 1 004",
+      pangkat: "Pembina Utama Muda IV.c",
+      jabatan: "Pengguna Anggaran"
+    };
+  }
+
+  // Periode 20 Mei 2026 s/d 30 Juni 2026: Gatot Triyono, A.Md.LLAJ., S.T., M.Si
+  const gatotStart = new Date(2026, 4, 20, 0, 0, 0); // 20 Mei 2026
+  const gatotEnd = new Date(2026, 5, 30, 23, 59, 59); // 30 Juni 2026
+  if (tglTugas >= gatotStart && tglTugas <= gatotEnd) {
+    return {
+      nama: "Gatot Triyono, A.Md.LLAJ., S.T., M.Si",
+      nip: "19790306 200112 1 002",
+      pangkat: "Pembina Utama Muda",
+      jabatan: "Pengguna Anggaran"
+    };
+  }
+
+  // Sebelum 1 September 2026 (kecuali periode Gatot Triyono): Regar Jeane Dealen Nangka, S.STP., M.Si.
+  return {
+    nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.",
+    nip: "19830111 200112 1 002",
+    pangkat: "Pembina Tk. I",
+    jabatan: "Pengguna Anggaran"
+  };
+}
+
 export function getHari(dateString: string): string {
   if (!dateString) return "";
-  const date = new Date(dateString);
+  const date = parseLocalDate(dateString);
   const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   return hari[date.getDay()];
 }

@@ -38,6 +38,19 @@
       },
       "required": ["id", "name", "content"]
     },
+    "activityLog": {
+      "title": "Activity Log",
+      "description": "Log of user actions on letters and drafts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "action": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "title": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "action", "userEmail", "title"]
+    },
     "userRole": {
       "title": "User Role",
       "description": "Role of the user",
@@ -62,6 +75,10 @@
     "/templates/{templateId}": {
       "schema": { "$ref": "#/entities/templateItem" },
       "description": "Global template data"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/activityLog" },
+      "description": "Activity audit log for user actions"
     },
     "/userRoles/{userId}": {
       "schema": { "$ref": "#/entities/userRole" },

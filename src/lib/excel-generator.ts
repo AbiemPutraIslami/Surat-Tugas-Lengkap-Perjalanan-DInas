@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -29,18 +29,10 @@ export const generateExcel = async (
   wb.created = new Date();
 
   // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
-  const tglTugas = surat.tglBerangkat ? new Date(surat.tglBerangkat) : new Date();
-  const fromDate = new Date("2026-05-20T00:00:00");
-  const toDate = new Date("2026-06-30T23:59:59");
-  let paName = "Regar Jeane Dealen Nangka, S.STP., M.Si.";
-  let paNip = "19830111 200112 1 002";
-  let paPangkat = "Pembina Tk. I";
-  
-  if (tglTugas >= fromDate && tglTugas <= toDate) {
-    paName = "Gatot Triyono, A.Md.LLAJ., S.T., M.Si";
-    paNip = "19790306 200112 1 002";
-    paPangkat = "Pembina Utama Muda";
-  }
+  const defaultPA = getPenggunaAnggaran(surat.tglBerangkat || surat.tglSurat);
+  const paName = defaultPA.nama;
+  const paNip = defaultPA.nip;
+  const paPangkat = defaultPA.pangkat;
 
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {

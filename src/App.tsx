@@ -10,14 +10,15 @@ import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
-import { cn } from "./lib/utils";
+import { cn, getPenggunaAnggaran } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 import { EmployeeDB, HistoryDB } from "@/lib/database";
-import { LogOut, Building2, Bell, Search, Sun, Moon } from "lucide-react";
+import { LogOut, Building2, Bell, Search, Sun, Moon, Calculator } from "lucide-react";
 import { useAuth } from "./lib/AuthContext";
 import { motion, AnimatePresence } from "motion/react";
+import { CalculatorModal } from "./components/CalculatorModal";
 
 const emptySuratData: SuratData = {
   noSurat: "",
@@ -30,8 +31,8 @@ const emptySuratData: SuratData = {
   tglBerangkat: "",
   tglKembali: "",
   pejabatPenandatangan: { 
-    nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.", 
-    nip: "19830111 200112 1 002", 
+    nama: "Akhmad Helmi Luqman, S.Sos", 
+    nip: "19760507 199602 1 004", 
     jabatan: "Pengguna Anggaran" 
   },
   bendahara: { 
@@ -66,6 +67,7 @@ const emptySuratData: SuratData = {
     return (localStorage.getItem("sppd_activeTab") as any) || "surat";
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [globalCalcOpen, setGlobalCalcOpen] = useState(false);
 
   const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
   const isAdminUI = role === "admin" || isBootstrappedAdmin;
@@ -81,7 +83,19 @@ const emptySuratData: SuratData = {
   const [suratData, setSuratData] = useState<SuratData>(() => {
     const saved = localStorage.getItem("sppd_suratData");
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed?.pejabatPenandatangan?.nama === "Regar Jeane Dealen Nangka, S.STP., M.Si.") {
+          const tgl = parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
+          const defaultPA = getPenggunaAnggaran(tgl);
+          parsed.pejabatPenandatangan = {
+            nama: defaultPA.nama,
+            nip: defaultPA.nip,
+            jabatan: "Pengguna Anggaran"
+          };
+        }
+        return parsed;
+      } catch (e) {}
     }
     return { ...emptySuratData };
   });
@@ -138,9 +152,9 @@ const emptySuratData: SuratData = {
 
     try {
       if (activeHistoryId && activeHistoryId !== "auto-save-draft") {
-        await HistoryDB.update(activeHistoryId, historyItem);
+        await HistoryDB.update(activeHistoryId, historyItem, user?.email || undefined);
       } else {
-        await HistoryDB.add(historyItem);
+        await HistoryDB.add(historyItem, user?.email || undefined);
         setActiveHistoryId(historyItem.id);
       }
       toast.success("Draf berhasil disimpan", {
@@ -185,7 +199,14 @@ const emptySuratData: SuratData = {
             e.preventDefault();
             handleManualSave();
             break;
+          case 'k':
+            e.preventDefault();
+            setGlobalCalcOpen(prev => !prev);
+            break;
         }
+      } else if (e.altKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        setGlobalCalcOpen(prev => !prev);
       }
     };
 
@@ -280,6 +301,11 @@ const emptySuratData: SuratData = {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Tooltip content="Kalkulator Cepat (Alt+C)">
+            <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800">
+              <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </Button>
+          </Tooltip>
           <Tooltip content="Bersihkan Form">
             <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-dashed border-slate-300 dark:border-slate-700">
               <RefreshCw className="w-4 h-4"/>
@@ -343,6 +369,19 @@ const emptySuratData: SuratData = {
           >
             <Banknote className={cn("w-4 h-4", activeTab === "biaya" && "fill-blue-100 dark:fill-blue-900/50")} /> Rincian Biaya
           </button>
+          
+          <div className="pt-2">
+            <button
+              onClick={() => setGlobalCalcOpen(true)}
+              className="w-full px-3 py-2 text-xs font-medium flex items-center justify-between rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <Calculator className="w-4 h-4 text-blue-500" />
+                <span>Kalkulator Cepat</span>
+              </div>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-slate-500">Alt+C</span>
+            </button>
+          </div>
           
           <div className="pt-4 pb-2">
             <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3 px-3">Data Pokok</div>
@@ -518,6 +557,22 @@ const emptySuratData: SuratData = {
         description="Apakah Anda yakin ingin menghapus form data surat ini? Semua inputan pada form surat akan dibersihkan, tetapi pegawai di database Anda akan tetap aman."
         confirmText="Ya, Bersihkan"
         icon={<AlertTriangle className="w-10 h-10 text-orange-500 mb-4 mx-auto" />}
+      />
+
+      <CalculatorModal
+        isOpen={globalCalcOpen}
+        onClose={() => setGlobalCalcOpen(false)}
+        onApply={(amount) => {
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(amount.toString());
+          }
+          toast.success("Hasil Perhitungan Disalin", {
+            description: `Rp ${amount.toLocaleString("id-ID")} disalin ke clipboard.`
+          });
+        }}
+        title="Kalkulator Cepat SPPD"
+        subtitle="Alat bantu hitung biaya riil, uang harian, dan tiket dinas"
+        travelDuration={0}
       />
     </div>
   );

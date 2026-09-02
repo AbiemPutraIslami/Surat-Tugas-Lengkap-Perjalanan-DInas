@@ -32,7 +32,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       acc[b] = (acc[b] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
-    return Object.entries(dist).sort((a, b) => b[1] - a[1]);
+    return (Object.entries(dist) as [string, number][]).sort((a, b) => b[1] - a[1]);
   }, [employees]);
 
   const filteredEmployees = employees
@@ -65,7 +65,13 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   }, []);
 
   const handleNipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let digitStr = e.target.value.replace(/\D/g, "");
+    const val = e.target.value;
+    if (val === "-" || val.toLowerCase() === "non-pns" || val.toLowerCase() === "non pns") {
+      setForm({ ...form, nip: val });
+      return;
+    }
+
+    let digitStr = val.replace(/\D/g, "");
     if (digitStr.length > 18) {
       digitStr = digitStr.slice(0, 18);
     }
@@ -76,22 +82,25 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
     if (digitStr.length > 14) formatted += " " + digitStr.slice(14, 15);
     if (digitStr.length > 15) formatted += " " + digitStr.slice(15, 18);
 
-    setForm({...form, nip: formatted});
+    setForm({...form, nip: formatted || val});
   };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.nama || !form.nip) {
+    if (!form.nama) {
       toast.error(editingId ? "Gagal memperbarui pegawai" : "Gagal menambah pegawai", {
-        description: "Nama dan NIP wajib diisi."
+        description: "Nama pegawai wajib diisi."
       });
       return;
     }
 
-    const nipRegex = /^\d{8}\s\d{6}\s\d{1}\s\d{3}$/;
-    if (!nipRegex.test(form.nip)) {
+    const nipClean = form.nip.trim();
+    const isPnsFormat = /^\d{8}\s\d{6}\s\d{1}\s\d{3}$/.test(nipClean);
+    const isNonPns = nipClean === "-" || nipClean === "" || /^[a-zA-Z0-9\s\.\-]+$/.test(nipClean);
+
+    if (nipClean && !isPnsFormat && !isNonPns) {
       toast.error("Format NIP Tidak Valid", {
-        description: "NIP harus mengikuti format XXXXXXXX XXXXXX X XXX."
+        description: "NIP PNS harus 18 digit (XXXXXXXX XXXXXX X XXX) atau isi '-' untuk non-PNS."
       });
       return;
     }

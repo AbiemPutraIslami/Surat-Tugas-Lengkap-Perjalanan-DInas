@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { HistoryDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
-import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, Shield, CheckCircle2 } from "lucide-react";
+import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, Shield, CheckCircle2, MapPin, Calendar, Filter, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal, cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
@@ -25,6 +25,9 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [activeSubTab, setActiveSubTab] = useState<"surat" | "logs">("surat");
   const [search, setSearch] = useState("");
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
+  const [selectedDestination, setSelectedDestination] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [sortOrder, setSortOrder] = useState<"waktu_desc" | "waktu_asc" | "tujuan_asc" | "tujuan_desc">("waktu_desc");
   const [selectedItemForLog, setSelectedItemForLog] = useState<HistoryItem | null>(null);
 
@@ -39,15 +42,40 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     return () => unsub();
   }, []);
 
-  const uniqueEmployees = Array.from(
-    new Set(
-      history.flatMap((item) => item.selectedEmployees.map((emp) => emp.nama))
-    )
-  ).sort();
+  const uniqueEmployees = useMemo(() => {
+    return Array.from(
+      new Set(
+        history.flatMap((item) => item.selectedEmployees.map((emp) => emp.nama))
+      )
+    ).sort();
+  }, [history]);
+
+  const uniqueDestinations = useMemo(() => {
+    return Array.from(
+      new Set(
+        history
+          .map((item) => (item.suratData.tempatTujuan || "").trim())
+          .filter(Boolean)
+      )
+    ).sort();
+  }, [history]);
+
+  const hasActiveFilters = Boolean(
+    search || selectedEmployeeName || selectedDestination || startDate || endDate
+  );
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setSelectedEmployeeName("");
+    setSelectedDestination("");
+    setStartDate("");
+    setEndDate("");
+  };
 
   const filteredHistory = history.filter((item) => {
     const searchLower = search.toLowerCase();
     const searchMatches =
+      !search ||
       item.title.toLowerCase().includes(searchLower) ||
       (item.suratData.noSurat || "").toLowerCase().includes(searchLower) ||
       (item.suratData.asalSurat || "").toLowerCase().includes(searchLower) ||
@@ -64,7 +92,26 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     const employeeMatches = selectedEmployeeName === "" ||
       item.selectedEmployees.some((emp) => emp.nama === selectedEmployeeName);
 
-    return searchMatches && employeeMatches;
+    const destinationMatches = selectedDestination === "" ||
+      (item.suratData.tempatTujuan || "").toLowerCase() === selectedDestination.toLowerCase();
+
+    // Date range filter: checks overlap with item's departure or return date or created date
+    let dateMatches = true;
+    const itemStart = item.suratData.tglBerangkat || item.suratData.tglSurat || item.createdAt.split("T")[0];
+    const itemEnd = item.suratData.tglKembali || itemStart;
+
+    if (startDate) {
+      if (itemEnd < startDate) {
+        dateMatches = false;
+      }
+    }
+    if (endDate) {
+      if (itemStart > endDate) {
+        dateMatches = false;
+      }
+    }
+
+    return searchMatches && employeeMatches && destinationMatches && dateMatches;
   }).sort((a, b) => {
     switch (sortOrder) {
       case "waktu_asc":
@@ -223,38 +270,121 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       ) : (
         /* View 2: Daftar Surat Disimpan */
         <>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-4 rounded-2xl border shadow-sm shrink-0">
-            <div className="flex flex-col md:flex-row gap-3 w-full">
-              <select
-                className="flex h-10 w-full md:w-48 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 py-1 pr-8 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as any)}
-              >
-                <option value="waktu_desc">Waktu (Terbaru)</option>
-                <option value="waktu_asc">Waktu (Terlama)</option>
-                <option value="tujuan_asc">Tujuan (A-Z)</option>
-                <option value="tujuan_desc">Tujuan (Z-A)</option>
-              </select>
-              <select
-                className="flex h-10 w-full md:w-48 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 py-1 pr-8 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:16px_16px] appearance-none"
-                value={selectedEmployeeName}
-                onChange={(e) => setSelectedEmployeeName(e.target.value)}
-              >
-                <option value="">Semua Pegawai</option>
-                {uniqueEmployees.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <div className="relative w-full md:w-80">
-                <Search className="w-5 h-5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Filter & Search Bar */}
+          <div className="bg-white/60 border-slate-200/70 dark:bg-slate-900/60 dark:border-slate-800/70 backdrop-blur-sm p-4 rounded-2xl border shadow-sm shrink-0 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+              {/* Search Bar */}
+              <div className="relative sm:col-span-2 lg:col-span-4">
+                <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
-                  placeholder="Cari judul, user, no. surat, tujuan..."
-                  className="pl-10 h-10 bg-white dark:bg-slate-900"
+                  placeholder="Cari judul, no. surat, pembuat, maksud..."
+                  className="pl-9 h-9.5 text-xs bg-white dark:bg-slate-900 rounded-lg"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Filter: Tujuan */}
+              <div className="relative sm:col-span-1 lg:col-span-3">
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+                <select
+                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 pl-8 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  value={selectedDestination}
+                  onChange={(e) => setSelectedDestination(e.target.value)}
+                >
+                  <option value="">Semua Tempat Tujuan</option>
+                  {uniqueDestinations.map((dest) => (
+                    <option key={dest} value={dest}>
+                      {dest}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Filter: Pegawai */}
+              <div className="relative sm:col-span-1 lg:col-span-3">
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                  <User className="w-3.5 h-3.5 text-slate-400" />
+                </div>
+                <select
+                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 pl-8 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  value={selectedEmployeeName}
+                  onChange={(e) => setSelectedEmployeeName(e.target.value)}
+                >
+                  <option value="">Semua Pegawai</option>
+                  {uniqueEmployees.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sort Order */}
+              <div className="sm:col-span-2 lg:col-span-2">
+                <select
+                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as any)}
+                >
+                  <option value="waktu_desc">Waktu (Terbaru)</option>
+                  <option value="waktu_asc">Waktu (Terlama)</option>
+                  <option value="tujuan_asc">Tujuan (A-Z)</option>
+                  <option value="tujuan_desc">Tujuan (Z-A)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Date Range & Reset Filters row */}
+            <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
+                  <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                  <span>Rentang Tanggal:</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="date"
+                    className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    placeholder="Dari tanggal"
+                  />
+                  <span className="text-slate-400 text-xs">s/d</span>
+                  <Input
+                    type="date"
+                    className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    placeholder="Sampai tanggal"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Menampilkan <strong className="text-slate-800 dark:text-slate-200">{filteredHistory.length}</strong> dari {history.length} surat
+                </span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors cursor-pointer border border-red-200 dark:border-red-900/40"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset Filter
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -262,10 +392,31 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           {filteredHistory.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-12 text-center bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border border-dashed rounded-2xl shrink-0">
               <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <Clock className="w-8 h-8 text-slate-400 dark:text-slate-400" />
+                <Filter className="w-8 h-8 text-slate-400 dark:text-slate-400" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Belum ada riwayat data terdeteksi</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md">Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya.</p>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {hasActiveFilters ? "Tidak ada surat yang sesuai dengan filter" : "Belum ada riwayat data terdeteksi"}
+              </h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md">
+                {hasActiveFilters ? (
+                  <>
+                    Coba sesuaikan kata kunci pencarian, filter tujuan, atau rentang tanggal perjalanan Anda.
+                  </>
+                ) : (
+                  "Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya."
+                )}
+              </p>
+              {hasActiveFilters && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="mt-4 text-xs h-8"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                  Reset Semua Filter
+                </Button>
+              )}
             </div>
           ) : (
             <div className="bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border rounded-2xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
@@ -395,3 +546,4 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     </div>
   );
 }
+

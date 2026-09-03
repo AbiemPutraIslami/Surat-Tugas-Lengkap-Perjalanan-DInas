@@ -1,11 +1,29 @@
 import { SuratData, Employee, BiayaPegawaiMap, GoogleDriveFile, GoogleDriveSyncState } from "@/types";
 import firebaseConfig from "../../firebase-applet-config.json";
 
-// The OAuth Client ID provisioned for this application
-export const GOOGLE_CLIENT_ID =
+export const DEFAULT_GOOGLE_CLIENT_ID =
   ((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string) ||
   firebaseConfig.oAuthClientId ||
   "696446164220-k21ublpq2q6f0s448dokgs2ib91ln2fi.apps.googleusercontent.com";
+
+const STORAGE_KEY_CUSTOM_CLIENT_ID = "gdrive_custom_client_id";
+
+export function getActiveGoogleClientId(): string {
+  return localStorage.getItem(STORAGE_KEY_CUSTOM_CLIENT_ID) || DEFAULT_GOOGLE_CLIENT_ID;
+}
+
+export function setCustomGoogleClientId(clientId: string | null) {
+  if (clientId && clientId.trim()) {
+    localStorage.setItem(STORAGE_KEY_CUSTOM_CLIENT_ID, clientId.trim());
+  } else {
+    localStorage.removeItem(STORAGE_KEY_CUSTOM_CLIENT_ID);
+  }
+  disconnectGoogleDrive();
+}
+
+export function getCustomGoogleClientId(): string | null {
+  return localStorage.getItem(STORAGE_KEY_CUSTOM_CLIENT_ID);
+}
 
 export const DRIVE_FOLDER_NAME = "SPPD Satria - Dokumen Perjalanan Dinas";
 const STORAGE_KEY_TOKEN = "gdrive_oauth_token";
@@ -135,8 +153,9 @@ export async function connectGoogleDrive(): Promise<string> {
 
   return new Promise((resolve, reject) => {
     try {
+      const activeClientId = getActiveGoogleClientId();
       const client = window.google.accounts.oauth2.initTokenClient({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: activeClientId,
         scope: "https://www.googleapis.com/auth/drive.file",
         callback: async (response) => {
           if (response.error || !response.access_token) {
@@ -192,33 +211,50 @@ export async function getOrCreateAppFolder(token: string): Promise<string> {
         `https://www.googleapis.com/drive/v3/files/${cachedFolderId}?fields=id,trashed`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
+      if (checkRes.status === 401) {
+        disconnectGoogleDrive();
+        throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
+      }
       if (checkRes.ok) {
         const checkData = await checkRes.json();
         if (!checkData.trashed) return cachedFolderId;
       }
-    } catch {
-      // Continue to recreate
+    } catch (e: any) {
+      if (e?.message?.includes("Sesi Google Drive")) throw e;
+      // Cached folder might have been deleted, clear cache and search
+      localStorage.removeItem(STORAGE_KEY_FOLDER_ID);
     }
   }
 
   // Search by name
-  const query = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${DRIVE_FOLDER_NAME}' and trashed=false`);
-  const searchRes = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&spaces=drive`,
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
+  try {
+    const escapedName = DRIVE_FOLDER_NAME.replace(/'/g, "\\'");
+    const query = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${escapedName}' and trashed=false`);
+    const searchRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&spaces=drive`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
 
-  if (searchRes.ok) {
-    const searchData = await searchRes.json();
-    if (searchData.files && searchData.files.length > 0) {
-      const folderId = searchData.files[0].id;
-      localStorage.setItem(STORAGE_KEY_FOLDER_ID, folderId);
-      return folderId;
+    if (searchRes.status === 401) {
+      disconnectGoogleDrive();
+      throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
     }
+
+    if (searchRes.ok) {
+      const searchData = await searchRes.json();
+      if (searchData.files && searchData.files.length > 0) {
+        const folderId = searchData.files[0].id;
+        localStorage.setItem(STORAGE_KEY_FOLDER_ID, folderId);
+        return folderId;
+      }
+    }
+  } catch (e: any) {
+    if (e?.message?.includes("Sesi Google Drive")) throw e;
+    console.warn("Pencarian folder Drive gagal, mencoba membuat baru:", e);
   }
 
   // Create folder
-  const createRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+  const createRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -230,13 +266,36 @@ export async function getOrCreateAppFolder(token: string): Promise<string> {
     }),
   });
 
+  if (createRes.status === 401 || createRes.status === 403) {
+    disconnectGoogleDrive();
+    if (createRes.status === 403) {
+      throw new Error("Layanan Google Drive pada proyek ini ditangguhkan (403). Silakan konfigurasi Client ID kustom di Pengaturan Drive.");
+    }
+    throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
+  }
+
   if (!createRes.ok) {
-    throw new Error("Gagal membuat folder di Google Drive.");
+    let errorDetail = "";
+    try {
+      const errJson = await createRes.json();
+      errorDetail = errJson.error?.message || JSON.stringify(errJson);
+    } catch {
+      errorDetail = await createRes.text().catch(() => "");
+    }
+    console.error("Gagal membuat folder di Google Drive:", createRes.status, errorDetail);
+    if (errorDetail.includes("suspended") || errorDetail.includes("Permission denied")) {
+      disconnectGoogleDrive();
+      throw new Error("Proyek Google OAuth default ditangguhkan oleh Google. Silakan masukkan Client ID kustom di menu Pengaturan Drive.");
+    }
+    throw new Error(`Gagal membuat folder di Google Drive (${createRes.status}): ${errorDetail || "Izin akses ditolak"}`);
   }
 
   const createData = await createRes.json();
-  localStorage.setItem(STORAGE_KEY_FOLDER_ID, createData.id);
-  return createData.id;
+  if (createData.id) {
+    localStorage.setItem(STORAGE_KEY_FOLDER_ID, createData.id);
+    return createData.id;
+  }
+  throw new Error("Gagal mendapatkan ID folder Google Drive yang baru.");
 }
 
 // Upload a file (Blob or text string) to Google Drive using multipart upload
@@ -249,32 +308,48 @@ export async function uploadFileToDrive(
     description?: string;
   }
 ): Promise<GoogleDriveFile> {
-  const folderId = await getOrCreateAppFolder(token);
+  let folderId: string | null = null;
+  try {
+    folderId = await getOrCreateAppFolder(token);
+  } catch (err: any) {
+    if (err?.message?.includes("Sesi Google Drive")) throw err;
+    console.warn("Folder SPPD Satria tidak dapat dibuat, menyimpan ke root Drive:", err);
+  }
 
-  // Check if file with exact same name already exists in folder to update it or create new
+  // Check if file with exact same name already exists in folder/root to update it or create new
   let existingFileId: string | null = null;
   try {
-    const q = encodeURIComponent(`'${folderId}' in parents and name='${params.name.replace(/'/g, "\\'")}' and trashed=false`);
+    const parentQuery = folderId ? `'${folderId}' in parents and ` : "";
+    const escapedFileName = params.name.replace(/'/g, "\\'");
+    const q = encodeURIComponent(`${parentQuery}name='${escapedFileName}' and trashed=false`);
     const searchRes = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
+    if (searchRes.status === 401) {
+      disconnectGoogleDrive();
+      throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
+    }
     if (searchRes.ok) {
       const searchJson = await searchRes.json();
       if (searchJson.files && searchJson.files.length > 0) {
         existingFileId = searchJson.files[0].id;
       }
     }
-  } catch (e) {
-    console.warn("Error checking existing drive file:", e);
+  } catch (e: any) {
+    if (e?.message?.includes("Sesi Google Drive")) throw e;
+    console.warn("Pemeriksaan berkas yang ada di Drive gagal:", e);
   }
 
-  const metadata = {
+  const metadata: Record<string, any> = {
     name: params.name,
     mimeType: params.mimeType,
     description: params.description || "Dokumen SPPD Satria",
-    parents: existingFileId ? undefined : [folderId],
   };
+
+  if (!existingFileId && folderId) {
+    metadata.parents = [folderId];
+  }
 
   const boundary = "-------sppdsatriaboundary" + Date.now();
   const delimiter = `\r\n--${boundary}\r\n`;
@@ -314,6 +389,11 @@ export async function uploadFileToDrive(
     body,
   });
 
+  if (res.status === 401) {
+    disconnectGoogleDrive();
+    throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
+  }
+
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(`Google Drive Upload Error (${res.status}): ${errText}`);
@@ -323,27 +403,42 @@ export async function uploadFileToDrive(
   return data;
 }
 
-// List all files in the app's Drive folder
+// List all files in the app's Drive folder or created by app
 export async function listDriveFiles(token: string): Promise<GoogleDriveFile[]> {
   try {
-    const folderId = await getOrCreateAppFolder(token);
-    const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+    let folderId: string | null = null;
+    try {
+      folderId = await getOrCreateAppFolder(token);
+    } catch (e: any) {
+      if (e?.message?.includes("Sesi Google Drive")) throw e;
+      console.warn("Folder tidak ditemukan saat mendaftar berkas, menggunakan pencarian nama file:", e);
+    }
+
+    const q = folderId
+      ? encodeURIComponent(`'${folderId}' in parents and trashed=false`)
+      : encodeURIComponent(`(name contains 'SPPD' or name contains 'Surat_Tugas') and trashed=false`);
+
     const res = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=50&fields=files(id,name,mimeType,webViewLink,webContentLink,createdTime,modifiedTime,size)`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
+    if (res.status === 401) {
+      disconnectGoogleDrive();
+      return [];
+    }
+
     if (!res.ok) {
-      if (res.status === 401) {
-        disconnectGoogleDrive();
-      }
       return [];
     }
 
     const data = await res.json();
     return data.files || [];
-  } catch (e) {
-    console.error("Error listing Drive files:", e);
+  } catch (e: any) {
+    if (e?.message?.includes("Sesi Google Drive")) {
+      disconnectGoogleDrive();
+    }
+    console.warn("Peringatan saat mendaftar berkas Drive:", e?.message || e);
     return [];
   }
 }
@@ -353,6 +448,10 @@ export async function downloadDriveFileContent<T = any>(token: string, fileId: s
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) {
+    disconnectGoogleDrive();
+    throw new Error("Sesi Google Drive telah berakhir. Silakan hubungkan kembali.");
+  }
   if (!res.ok) {
     throw new Error(`Gagal mengunduh isi file dari Google Drive (${res.status})`);
   }

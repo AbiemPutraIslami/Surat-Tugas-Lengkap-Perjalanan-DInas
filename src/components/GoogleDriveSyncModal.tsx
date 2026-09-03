@@ -18,9 +18,12 @@ import {
   Smartphone,
   Check,
   X,
-  Radio
+  Settings,
+  ShieldAlert,
+  KeyRound,
+  RotateCcw
 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Tooltip } from "./ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Tooltip, Input } from "./ui";
 import { toast } from "sonner";
 import {
   getCurrentSyncState,
@@ -31,6 +34,10 @@ import {
   refreshDriveFilesList,
   downloadDriveFileContent,
   setAutoSyncEnabled,
+  getCustomGoogleClientId,
+  setCustomGoogleClientId,
+  getActiveGoogleClientId,
+  DEFAULT_GOOGLE_CLIENT_ID,
   DRIVE_FOLDER_NAME
 } from "@/lib/google-drive";
 import { generateSuratTugasPDF } from "@/lib/pdf-generator";
@@ -64,6 +71,9 @@ export function GoogleDriveSyncModal({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [importingFileId, setImportingFileId] = useState<string | null>(null);
+  const [showConfig, setShowConfig] = useState(false);
+  const [customClientIdInput, setCustomClientIdInput] = useState(getCustomGoogleClientId() || "");
+  const [authErrorAlert, setAuthErrorAlert] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = subscribeGoogleDriveState((state) => {
@@ -73,13 +83,21 @@ export function GoogleDriveSyncModal({
   }, []);
 
   useEffect(() => {
-    if (open && syncState.isConnected) {
-      refreshDriveFilesList().catch(console.error);
+    if (open) {
+      setCustomClientIdInput(getCustomGoogleClientId() || "");
+      if (syncState.isConnected) {
+        refreshDriveFilesList().catch((err: any) => {
+          if (err?.message?.includes("suspended") || err?.message?.includes("Permission denied")) {
+            setAuthErrorAlert(err.message);
+          }
+        });
+      }
     }
   }, [open, syncState.isConnected]);
 
   const handleConnect = async () => {
     setIsConnecting(true);
+    setAuthErrorAlert(null);
     try {
       await connectGoogleDrive();
       toast.success("Berhasil terhubung ke Google Drive", {
@@ -87,12 +105,32 @@ export function GoogleDriveSyncModal({
       });
       await refreshDriveFilesList();
     } catch (err: any) {
+      const errMsg = err?.message || "";
+      if (errMsg.includes("suspended") || errMsg.includes("403") || errMsg.includes("Permission denied")) {
+        setAuthErrorAlert(
+          "Proyek Google Cloud OAuth default ditangguhkan oleh Google (" +
+          errMsg +
+          "). Anda dapat memasukkan OAuth Client ID milik Anda sendiri di menu Konfigurasi di bawah ini."
+        );
+      }
       toast.error("Gagal menghubungkan Google Drive", {
-        description: err.message || "Pastikan pop-up browser tidak diblokir."
+        description: errMsg || "Pastikan pop-up browser tidak diblokir."
       });
     } finally {
       setIsConnecting(false);
     }
+  };
+
+  const handleSaveCustomClientId = () => {
+    const trimmed = customClientIdInput.trim();
+    setCustomGoogleClientId(trimmed ? trimmed : null);
+    setShowConfig(false);
+    setAuthErrorAlert(null);
+    toast.success(
+      trimmed
+        ? "OAuth Client ID khusus berhasil disimpan. Silakan klik 'Hubungkan Drive'."
+        : "Menggunakan OAuth Client ID default."
+    );
   };
 
   const handleDisconnect = () => {
@@ -244,6 +282,30 @@ export function GoogleDriveSyncModal({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* OAUTH SUSPENDED / PERMISSION ALERT */}
+          {authErrorAlert && (
+            <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+              <div className="flex items-start gap-2.5 font-semibold">
+                <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span>Kendala Akses Google OAuth Cloud</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                {authErrorAlert}
+              </p>
+              <div className="pt-1 flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowConfig(true)}
+                  className="h-7 text-xs border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
+                >
+                  <KeyRound className="w-3 h-3 mr-1 text-amber-600" />
+                  Buka Pengaturan Client ID
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* AKUN & KONEKSI CARD */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -272,6 +334,16 @@ export function GoogleDriveSyncModal({
               </div>
 
               <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowConfig(!showConfig)}
+                  className="h-8 px-2 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  title="Konfigurasi OAuth Client ID"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </Button>
+
                 {syncState.isConnected ? (
                   <Button
                     variant="outline"
@@ -298,6 +370,54 @@ export function GoogleDriveSyncModal({
                 )}
               </div>
             </div>
+
+            {/* CUSTOM CLIENT ID CONFIG PANEL */}
+            {showConfig && (
+              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5 bg-white/70 dark:bg-slate-900/50 p-3 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-blue-500" />
+                    Custom Google OAuth 2.0 Client ID (Opsional)
+                  </label>
+                  {getCustomGoogleClientId() && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCustomGoogleClientId(null);
+                        setCustomClientIdInput("");
+                        toast.info("Mengembalikan ke Client ID default.");
+                      }}
+                      className="h-6 px-1.5 text-[10px] text-slate-500 hover:text-red-600 gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset Default
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Jika proyek Google Cloud default ditangguhkan, Anda dapat membuat OAuth Client ID baru di Google Cloud Console dan menempelkannya di sini.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="text"
+                    value={customClientIdInput}
+                    onChange={(e) => setCustomClientIdInput(e.target.value)}
+                    placeholder="Contoh: 123456789-abc.apps.googleusercontent.com"
+                    className="h-8 text-xs font-mono"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleSaveCustomClientId}
+                    className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white shrink-0"
+                  >
+                    Simpan
+                  </Button>
+                </div>
+                <div className="text-[10px] text-slate-400 font-mono truncate">
+                  Aktif saat ini: {getActiveGoogleClientId()}
+                </div>
+              </div>
+            )}
 
             {/* SYNC SETTINGS */}
             {syncState.isConnected && (

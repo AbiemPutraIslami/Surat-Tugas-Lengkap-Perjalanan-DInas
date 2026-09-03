@@ -137,7 +137,7 @@ service cloud.firestore {
         && incoming().keys().hasAll(['id', 'email', 'role'])
         && incoming().keys().size() == 3
         && incoming().id == request.auth.uid
-        && (incoming().role == 'viewer' || (incoming().role == 'admin' && (incoming().email == 'abiemputra1@gmail.com' || incoming().email == 'admin@sppd.local' || incoming().email == 'superadmin@sppd.local')));
+        && (incoming().role in ['user', 'viewer'] || (incoming().role == 'admin' && (incoming().email == 'abiemputra1@gmail.com' || incoming().email == 'admin@sppd.local' || incoming().email == 'superadmin@sppd.local')));
 
       allow update: if isAdmin()
         && incoming().keys().hasAll(['id', 'email', 'role'])
@@ -145,7 +145,7 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
         
-      allow delete: if request.auth.token.email == 'abiemputra1@gmail.com';
+      allow delete: if isAdmin();
     }
   }
 }

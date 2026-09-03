@@ -166,3 +166,105 @@ export function ConfirmDialog({
     </div>
   );
 }
+
+export const Dialog = ({
+  open,
+  onOpenChange,
+  children
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: React.ReactNode;
+}) => {
+  useEffect(() => {
+    if (open) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "auto";
+    }
+    return () => {
+      document.body.style.overflow = "auto";
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div 
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      onClick={() => onOpenChange(false)}
+    >
+      <div 
+        className="relative w-full my-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
+
+export const DialogContent = ({
+  className,
+  children
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <div 
+    className={cn(
+      "bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden mx-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-200",
+      className
+    )}
+  >
+    {children}
+  </div>
+);
+
+export const DialogHeader = ({
+  className,
+  children
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <div className={cn("px-6 py-5 border-b border-slate-100 dark:border-slate-800 shrink-0", className)}>
+    {children}
+  </div>
+);
+
+export const DialogTitle = ({
+  className,
+  children
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <h2 className={cn("text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight", className)}>
+    {children}
+  </h2>
+);
+
+export const DialogDescription = ({
+  className,
+  children
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <p className={cn("text-xs text-slate-500 dark:text-slate-400 mt-1", className)}>
+    {children}
+  </p>
+);
+
+export const DialogFooter = ({
+  className,
+  children
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <div className={cn("px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 shrink-0 flex items-center justify-end gap-2.5", className)}>
+    {children}
+  </div>
+);

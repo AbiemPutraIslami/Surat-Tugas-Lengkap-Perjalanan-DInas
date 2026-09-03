@@ -45,7 +45,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const uniqueEmployees = useMemo(() => {
     return Array.from(
       new Set(
-        history.flatMap((item) => item.selectedEmployees.map((emp) => emp.nama))
+        history.flatMap((item) => (item.selectedEmployees || []).map((emp) => emp.nama))
       )
     ).sort();
   }, [history]);
@@ -54,7 +54,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     return Array.from(
       new Set(
         history
-          .map((item) => (item.suratData.tempatTujuan || "").trim())
+          .map((item) => (item.suratData?.tempatTujuan || "").trim())
           .filter(Boolean)
       )
     ).sort();
@@ -74,31 +74,33 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
 
   const filteredHistory = history.filter((item) => {
     const searchLower = search.toLowerCase();
+    const surat = item.suratData || {};
+    const employees = item.selectedEmployees || [];
     const searchMatches =
       !search ||
-      item.title.toLowerCase().includes(searchLower) ||
-      (item.suratData.noSurat || "").toLowerCase().includes(searchLower) ||
-      (item.suratData.asalSurat || "").toLowerCase().includes(searchLower) ||
-      (item.suratData.maksudPerjalanan || "").toLowerCase().includes(searchLower) ||
-      (item.suratData.tempat || "").toLowerCase().includes(searchLower) ||
-      (item.suratData.tempatTujuan || "").toLowerCase().includes(searchLower) ||
+      (item.title || "").toLowerCase().includes(searchLower) ||
+      (surat.noSurat || "").toLowerCase().includes(searchLower) ||
+      (surat.asalSurat || "").toLowerCase().includes(searchLower) ||
+      (surat.maksudPerjalanan || "").toLowerCase().includes(searchLower) ||
+      (surat.tempat || "").toLowerCase().includes(searchLower) ||
+      (surat.tempatTujuan || "").toLowerCase().includes(searchLower) ||
       (item.createdBy?.email || "").toLowerCase().includes(searchLower) ||
       (item.updatedBy?.email || "").toLowerCase().includes(searchLower) ||
-      item.selectedEmployees.some((emp) => 
-        emp.nama.toLowerCase().includes(searchLower) ||
-        emp.nip.toLowerCase().includes(searchLower)
+      employees.some((emp) => 
+        (emp.nama || "").toLowerCase().includes(searchLower) ||
+        (emp.nip || "").toLowerCase().includes(searchLower)
       );
 
     const employeeMatches = selectedEmployeeName === "" ||
-      item.selectedEmployees.some((emp) => emp.nama === selectedEmployeeName);
+      employees.some((emp) => emp.nama === selectedEmployeeName);
 
     const destinationMatches = selectedDestination === "" ||
-      (item.suratData.tempatTujuan || "").toLowerCase() === selectedDestination.toLowerCase();
+      (surat.tempatTujuan || "").toLowerCase() === selectedDestination.toLowerCase();
 
     // Date range filter: checks overlap with item's departure or return date or created date
     let dateMatches = true;
-    const itemStart = item.suratData.tglBerangkat || item.suratData.tglSurat || item.createdAt.split("T")[0];
-    const itemEnd = item.suratData.tglKembali || itemStart;
+    const itemStart = surat.tglBerangkat || surat.tglSurat || (item.createdAt ? item.createdAt.split("T")[0] : "");
+    const itemEnd = surat.tglKembali || itemStart;
 
     if (startDate) {
       if (itemEnd < startDate) {

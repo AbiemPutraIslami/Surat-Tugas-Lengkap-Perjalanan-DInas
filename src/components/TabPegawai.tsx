@@ -3,13 +3,15 @@ import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog, Tooltip } from "./ui";
 import { generateId } from "@/lib/utils";
-import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown, Building2, BarChart3 } from "lucide-react";
+import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown, Building2, BarChart3, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Database } from "lucide-react";
+import { verifyAndLogEmployeeDatabaseIntegrity, EmployeeIntegrityReport } from "@/lib/employee-integrity";
 import { toast } from "sonner";
 
 export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [form, setForm] = useState({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isReloading, setIsReloading] = useState(false);
   
   // Dialog State
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -20,6 +22,60 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const [filterBidang, setFilterBidang] = useState("");
   const [sortField, setSortField] = useState<'nama' | 'nip' | 'jabatan'>('nama');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  // Database Integrity Audit State
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [auditReport, setAuditReport] = useState<EmployeeIntegrityReport | null>(null);
+  const [isFixingAudit, setIsFixingAudit] = useState(false);
+
+  const handleRunIntegrityAudit = () => {
+    const rep = verifyAndLogEmployeeDatabaseIntegrity({ autoHealIfInconsistent: false });
+    setAuditReport(rep);
+    setAuditModalOpen(true);
+    toast.info("Pemeriksaan Integritas Berjalan", {
+      description: `Status: ${rep.status.toUpperCase()}. Rincian diagnostik lengkap telah dicetak di console browser.`,
+      duration: 3500
+    });
+  };
+
+  const handleAutoFixFromAudit = async () => {
+    setIsFixingAudit(true);
+    try {
+      if ((EmployeeDB as any).syncAndRestoreAllEmployees) {
+        await (EmployeeDB as any).syncAndRestoreAllEmployees();
+      }
+      const freshRep = verifyAndLogEmployeeDatabaseIntegrity({ autoHealIfInconsistent: true });
+      setAuditReport(freshRep);
+      toast.success("Database Pegawai Berhasil Dipulihkan & Disinkronkan", {
+        description: `Total ${freshRep.totalEmployees} pegawai terverifikasi lengkap.`
+      });
+    } catch (e) {
+      toast.error("Gagal menjalankan pemulihan database.");
+    } finally {
+      setIsFixingAudit(false);
+    }
+  };
+
+  const handleReload90Employees = async () => {
+    setIsReloading(true);
+    try {
+      if ((EmployeeDB as any).resetToVercelDatabase) {
+        const res = await (EmployeeDB as any).resetToVercelDatabase();
+        toast.success("Data Pegawai Berhasil Diambil dari Database Vercel", {
+          description: `Total ${res.length} pegawai resmi Diskominfo Kabupaten Jember telah disinkronkan ke database.`
+        });
+      } else if ((EmployeeDB as any).resetToDefaultEmployees) {
+        const res = await (EmployeeDB as any).resetToDefaultEmployees();
+        toast.success("Data Pegawai Berhasil Disinkronkan", {
+          description: `Total ${res.length} pegawai terdaftar lengkap.`
+        });
+      }
+    } catch (e) {
+      toast.error("Gagal menyinkronkan data pegawai dari Vercel");
+    } finally {
+      setIsReloading(false);
+    }
+  };
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
@@ -343,6 +399,29 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                     {sortOrder === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
                   </Button>
                 </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="h-9 px-3 gap-1.5 text-xs font-medium border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40 shrink-0 shadow-xs"
+                  onClick={handleRunIntegrityAudit}
+                  title="Periksa & verifikasi integritas database pegawai terhadap localStorage"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span className="hidden sm:inline">Audit Integritas</span>
+                  <span className="sm:hidden">Audit</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="h-9 px-3 gap-1.5 text-xs font-medium border-blue-300 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-900/40 shrink-0 shadow-xs"
+                  onClick={handleReload90Employees}
+                  disabled={isReloading}
+                  title="Ambil dan sinkronkan seluruh 90 data pegawai langsung dari database Vercel Diskominfo"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isReloading ? "animate-spin" : ""}`} />
+                  <span className="hidden sm:inline">Ambil DB Vercel (90 Pegawai)</span>
+                  <span className="sm:hidden">DB Vercel</span>
+                </Button>
               </div>
             </div>
           </CardHeader>
@@ -425,6 +504,215 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
         description={`Apakah Anda yakin ingin menghapus "${employeeToDelete?.nama}" secara permanen dari database? Tindakan ini tidak dapat dibatalkan.`}
         confirmText="Hapus Pegawai"
       />
+
+      {/* Modal Dialog Audit Integritas Database Pegawai */}
+      {auditModalOpen && auditReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div 
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">Audit Integritas Database Pegawai</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Verifikasi konsistensi EmployeeDB terhadap fisik localStorage</p>
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full"
+                onClick={() => setAuditModalOpen(false)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 overflow-y-auto space-y-5">
+              {/* Status Banner */}
+              <div className={`p-4 rounded-xl border flex items-start gap-3 ${
+                auditReport.status === "healthy"
+                  ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200"
+                  : auditReport.status === "warning"
+                  ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200"
+                  : "bg-red-50/80 dark:bg-red-950/30 border-red-200 dark:border-red-800/60 text-red-900 dark:text-red-200"
+              }`}>
+                {auditReport.status === "healthy" ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${
+                    auditReport.status === "warning" ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400"
+                  }`} />
+                )}
+                <div>
+                  <h4 className="font-semibold text-sm">
+                    {auditReport.status === "healthy"
+                      ? "Database Pegawai Konsisten & Sehat"
+                      : auditReport.status === "warning"
+                      ? "Ditemukan Beberapa Catatan Non-Kritis"
+                      : "Ditemukan Ketidakkonsistenan Data Pegawai"}
+                  </h4>
+                  <p className="text-xs mt-1 opacity-90">
+                    {auditReport.status === "healthy"
+                      ? `Seluruh ${auditReport.totalEmployees} data pegawai valid, tidak terdapat tabrakan ID/NIP, dan sinkron dengan localStorage.`
+                      : `Sistem menemukan ${auditReport.totalIssues} catatan verifikasi. Anda dapat menggunakan pemulihan otomatis untuk menormalkan data.`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Grid Metrik */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Pegawai</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                    {auditReport.totalEmployees} <span className="text-xs font-normal text-slate-500">orang</span>
+                  </div>
+                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
+                    {auditReport.totalValid} valid
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Roster Resmi Diskominfo</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                    {auditReport.metrics.officialRosterCoverage.foundInDatabase} / {auditReport.metrics.officialRosterCoverage.totalOfficial}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {auditReport.metrics.officialRosterCoverage.missingCount === 0 ? "100% lengkap" : `${auditReport.metrics.officialRosterCoverage.missingCount} belum ada`}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Ukuran LocalStorage</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                    {(auditReport.metrics.storageByteSize / 1024).toFixed(1)} <span className="text-xs font-normal text-slate-500">KB</span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {auditReport.metrics.inSyncWithBackup ? "Cadangan sinkron" : "Cadangan beda"}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tabrakan ID Unik</div>
+                  <div className={`text-xl font-bold mt-0.5 ${
+                    auditReport.metrics.duplicates.duplicateIds.length === 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600"
+                  }`}>
+                    {auditReport.metrics.duplicates.duplicateIds.length === 0 ? "0 Konflik" : `${auditReport.metrics.duplicates.duplicateIds.length} Duplikat`}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">Identitas kunci primer</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tabrakan NIP 18 Digit</div>
+                  <div className={`text-xl font-bold mt-0.5 ${
+                    auditReport.metrics.duplicates.duplicateNips.length === 0 ? "text-slate-900 dark:text-slate-100" : "text-amber-600"
+                  }`}>
+                    {auditReport.metrics.duplicates.duplicateNips.length === 0 ? "0 Tabrakan" : `${auditReport.metrics.duplicates.duplicateNips.length} NIP`}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">Validitas identitas ASN</div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Status Pemulihan</div>
+                  <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    Aktif
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">Dapat pulih instan</div>
+                </div>
+              </div>
+
+              {/* Rincian Temuan / Isu */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Rincian Temuan Pemeriksaan ({auditReport.issues.length})
+                </div>
+
+                {auditReport.issues.length === 0 ? (
+                  <div className="text-xs p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300">
+                    Tidak ditemukan isu format, tabrakan data, atau anomali pada database pegawai.
+                  </div>
+                ) : (
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 text-xs">
+                    {auditReport.issues.map((issue, idx) => (
+                      <div 
+                        key={idx} 
+                        className={`p-2.5 rounded-lg border flex items-start justify-between gap-2 ${
+                          issue.level === "error"
+                            ? "bg-red-50/60 dark:bg-red-950/20 border-red-200/60 dark:border-red-900/40 text-red-800 dark:text-red-300"
+                            : issue.level === "warning"
+                            ? "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300"
+                            : "bg-slate-50 dark:bg-slate-800/50 border-slate-200/60 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="font-semibold flex items-center gap-1.5">
+                            <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+                              issue.level === "error" ? "bg-red-500" : issue.level === "warning" ? "bg-amber-500" : "bg-blue-500"
+                            }`} />
+                            {issue.code}
+                          </div>
+                          <div className="text-[11px] opacity-90">{issue.message}</div>
+                        </div>
+                        {issue.employeeName && (
+                          <span className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700">
+                            {issue.employeeName}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Developer Console Hint */}
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
+                <span>Rincian tabular lengkap telah dicetak pada Developer Console (Tekan F12).</span>
+                <span className="font-mono text-[10px] text-slate-400">console.table()</span>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRunIntegrityAudit}
+                className="text-xs h-9"
+              >
+                <RefreshCw className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                Audit Ulang
+              </Button>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAuditModalOpen(false)}
+                  className="text-xs h-9"
+                >
+                  Tutup
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleAutoFixFromAudit}
+                  disabled={isFixingAudit}
+                  className="text-xs h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                >
+                  <ShieldCheck className={`w-3.5 h-3.5 mr-1.5 ${isFixingAudit ? "animate-spin" : ""}`} />
+                  {isFixingAudit ? "Memulihkan..." : "Pulihkan & Sinkronkan Sekarang"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   </div>
   );

@@ -8,77 +8,248 @@ const formatRp = (num: number) => {
   return typeof num === "number" ? num.toLocaleString("id-ID") : "0";
 };
 
-export const generateSuratTugasPDF = (surat: SuratData, pegawaiArr: Employee[]) => {
+export const generateSuratTugasPDF = (
+  surat: SuratData,
+  pegawaiArr: Employee[],
+  logoUrl?: string,
+  options?: { save?: boolean }
+): { doc: jsPDF; blob: Blob; filename: string } => {
   if (!pegawaiArr || pegawaiArr.length === 0) {
     throw new Error("Daftar pegawai kosong. Silakan pilih minimal satu pegawai (Ketua).");
   }
 
   const doc = new jsPDF("p", "pt", "a4");
+  const pageWidth = doc.internal.pageSize.getWidth();
   const ketua = pegawaiArr[0];
   const pengikut = pegawaiArr.slice(1);
 
-  // Simple Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("SURAT TUGAS", doc.internal.pageSize.getWidth() / 2, 60, { align: "center" });
-  
+  // --- KOP SURAT RESMI PEMERINTAH KABUPATEN JEMBER ---
+  if (logoUrl) {
+    try {
+      const imgProps = doc.getImageProperties(logoUrl);
+      const maxWidth = 45;
+      const maxHeight = 55;
+      const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
+      const w = imgProps.width * ratio;
+      const h = imgProps.height * ratio;
+      const xOffset = 50 + (maxWidth - w) / 2;
+      const yOffset = 30 + (maxHeight - h) / 2;
+      doc.addImage(logoUrl, "PNG", xOffset, yOffset, w, h);
+    } catch (e) {
+      console.error("Gagal memuat logo Jember:", e);
+    }
+  }
+
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  doc.text(`Nomor: ${surat.noSurat || "........"}`, doc.internal.pageSize.getWidth() / 2, 75, { align: "center" });
-
-  doc.text("MEMBERI TUGAS:", 50, 110);
-  
-  doc.text("Kepada:", 50, 130);
-  doc.text(`Nama: ${ketua.nama}`, 100, 130);
-  doc.text(isValidNip(ketua.nip) ? `NIP: ${formatNIP(ketua.nip)}` : "", 100, 145);
-  doc.text(`Pangkat/Gol: ${ketua.pangkat}${ketua.golongan ? ` (${ketua.golongan})` : ""}`, 100, 160);
-  doc.text(`Jabatan: ${ketua.jabatan}`, 100, 175);
-
-  let startY = 200;
-  if (pengikut.length > 0) {
-    doc.text("Pengikut:", 50, startY);
-    pengikut.forEach((p, index) => {
-      startY += 15;
-      doc.text(`${index + 1}. ${p.nama}`, 100, startY);
-    });
-    startY += 20;
-  }
-
-  doc.text("Untuk:", 50, startY);
-  doc.text(`Maksud: ${surat.maksudPerjalanan}`, 100, startY, { maxWidth: doc.internal.pageSize.getWidth() - 150 });
-  
-  // Calculate height needed for maksud
-  const maksudLines = doc.splitTextToSize(`Maksud: ${surat.maksudPerjalanan}`, doc.internal.pageSize.getWidth() - 150);
-  startY += (maksudLines.length * 15);
-
-  if (surat.asalSurat) {
-    doc.text(`Asal Surat: ${surat.asalSurat}`, 100, startY);
-    startY += 15;
-  }
-  if (surat.noSuratAsal) {
-    doc.text(`Nomor Surat Asal: ${surat.noSuratAsal}`, 100, startY);
-    startY += 15;
-  }
-  if (surat.tempat) {
-    doc.text(`Tempat: ${surat.tempat}`, 100, startY);
-    startY += 15;
-  }
-
-  doc.text(`Tujuan: ${surat.tempatTujuan}`, 100, startY);
-  startY += 15;
-  doc.text(`Waktu: ${formatTanggal(surat.tglBerangkat)} s/d ${formatTanggal(surat.tglKembali)}`, 100, startY);
-
-  startY += 50;
-  doc.text(`Ditetapkan di: Jember`, doc.internal.pageSize.getWidth() - 200, startY);
-  doc.text(`Pada tanggal: ${formatTanggal(surat.tglSurat)}`, doc.internal.pageSize.getWidth() - 200, startY + 15);
-  doc.text(`${surat.pejabatPenandatangan?.jabatan || "Pejabat"},`, doc.internal.pageSize.getWidth() - 200, startY + 30);
-  
+  doc.text("PEMERINTAH KABUPATEN JEMBER", pageWidth / 2 + 10, 40, { align: "center" });
   doc.setFont("helvetica", "bold");
-  doc.text(`${surat.pejabatPenandatangan?.nama || "........"}`, doc.internal.pageSize.getWidth() - 200, startY + 80);
+  doc.setFontSize(13);
+  doc.text("DINAS KOMUNIKASI DAN INFORMATIKA", pageWidth / 2 + 10, 52, { align: "center" });
   doc.setFont("helvetica", "normal");
-  doc.text(isValidNip(surat.pejabatPenandatangan?.nip || "") ? `NIP. ${formatNIP(surat.pejabatPenandatangan?.nip || "")}` : "", doc.internal.pageSize.getWidth() - 200, startY + 95);
+  doc.setFontSize(9.5);
+  doc.text("Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur 68131", pageWidth / 2 + 10, 64, { align: "center" });
+  doc.text("Telepon (0331) 5102507, Pos-el: diskominfo@jemberkab.go.id, Laman: diskominfo.jemberkab.go.id", pageWidth / 2 + 10, 74, { align: "center" });
+  
+  // Garis Kop Ganda
+  doc.setLineWidth(1.5);
+  doc.line(50, 85, pageWidth - 50, 85);
+  doc.setLineWidth(0.5);
+  doc.line(50, 88, pageWidth - 50, 88);
 
-  doc.save(`Surat_Tugas_${ketua.nama.replace(/\s+/g, '_')}.pdf`);
+  // --- JUDUL DOKUMEN ---
+  let currentY = 112;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.text("SURAT TUGAS", pageWidth / 2, currentY, { align: "center" });
+  const titleW = doc.getTextWidth("SURAT TUGAS");
+  doc.setLineWidth(1);
+  doc.line(pageWidth / 2 - titleW / 2, currentY + 2, pageWidth / 2 + titleW / 2, currentY + 2);
+
+  currentY += 15;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10.5);
+  const noSuratFormatted = surat.noSurat 
+    ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/2026`)
+    : "800.1.11.1/......../35.09.323/2026";
+  doc.text(`Nomor: ${noSuratFormatted}`, pageWidth / 2, currentY, { align: "center" });
+
+  currentY += 22;
+
+  // --- DASAR HUKUM / SURAT RUJUKAN (JIKA ADA) ---
+  if (surat.asalSurat || surat.noSuratAsal) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("Dasar :", 50, currentY);
+    doc.setFont("helvetica", "normal");
+    
+    let dasarText = "";
+    if (surat.asalSurat && surat.noSuratAsal) {
+      dasarText = `Surat dari ${surat.asalSurat} Nomor: ${surat.noSuratAsal}`;
+    } else if (surat.asalSurat) {
+      dasarText = `Surat dari ${surat.asalSurat}`;
+    } else {
+      dasarText = `Surat Nomor: ${surat.noSuratAsal}`;
+    }
+
+    const dasarLines = doc.splitTextToSize(dasarText, pageWidth - 160);
+    doc.text(dasarLines, 105, currentY);
+    currentY += Math.max(16, dasarLines.length * 13 + 6);
+  }
+
+  // --- PERINTAH / MEMBERI TUGAS ---
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.text("MEMERINTAHKAN :", pageWidth / 2, currentY, { align: "center" });
+  currentY += 18;
+
+  // --- KEPADA ---
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.text("Kepada :", 50, currentY);
+
+  if (pegawaiArr.length === 1) {
+    currentY += 15;
+    const itemX = 70;
+    const valX = 175;
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("1. Nama", itemX, currentY);
+    doc.text(`:  ${ketua.nama}`, valX, currentY);
+    
+    currentY += 14;
+    doc.text("   Pangkat / Golongan", itemX, currentY);
+    const pangkatGol = [ketua.pangkat, ketua.golongan].filter(Boolean).join(" / ") || "-";
+    doc.text(`:  ${pangkatGol}`, valX, currentY);
+
+    currentY += 14;
+    doc.text("   NIP", itemX, currentY);
+    doc.text(`:  ${isValidNip(ketua.nip) ? formatNIP(ketua.nip) : (ketua.nip || "-")}`, valX, currentY);
+
+    currentY += 14;
+    doc.text("   Jabatan", itemX, currentY);
+    doc.text(`:  ${ketua.jabatan || "-"}`, valX, currentY);
+
+    currentY += 20;
+  } else {
+    currentY += 6;
+    const tableBody = pegawaiArr.map((emp, idx) => [
+      idx + 1,
+      `${emp.nama}\n${isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : ""}`,
+      [emp.pangkat, emp.golongan].filter(Boolean).join(" / ") || "-",
+      emp.jabatan || "-",
+      idx === 0 ? "Ketua Tim" : "Anggota"
+    ]);
+
+    autoTable(doc, {
+      startY: currentY,
+      head: [["NO", "NAMA / NIP", "PANGKAT / GOL", "JABATAN", "KEDUDUKAN"]],
+      body: tableBody,
+      theme: "plain",
+      headStyles: { 
+        fillColor: [245, 245, 245], 
+        textColor: 0, 
+        halign: "center", 
+        fontStyle: "bold", 
+        lineWidth: 0.5, 
+        lineColor: [120, 120, 120],
+        fontSize: 8.5
+      },
+      bodyStyles: { 
+        textColor: 0, 
+        lineWidth: 0.5, 
+        lineColor: [150, 150, 150], 
+        fontSize: 8.5 
+      },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 25 },
+        1: { cellWidth: 155 },
+        2: { cellWidth: 100 },
+        3: { cellWidth: 130 },
+        4: { halign: "center", cellWidth: 75 }
+      },
+      margin: { left: 50, right: 50 }
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 16;
+  }
+
+  // --- UNTUK ---
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.text("Untuk :", 50, currentY);
+  currentY += 14;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+
+  const durasiHari = calculateDuration(surat.tglBerangkat, surat.tglKembali);
+  const durasiText = durasiHari > 0 ? `${durasiHari} (${terbilang(durasiHari).toLowerCase()}) hari` : "-";
+
+  const untukList = [
+    {
+      label: "1.",
+      text: `Melaksanakan perjalanan dinas dalam rangka : ${surat.maksudPerjalanan || "-"}`
+    },
+    {
+      label: "2.",
+      text: `Tempat Pelaksanaan : ${[surat.tempat, surat.tempatTujuan].filter(Boolean).join(", ") || "-"}`
+    },
+    {
+      label: "3.",
+      text: `Waktu Pelaksanaan : Selama ${durasiText}, terhitung mulai tanggal ${formatTanggal(surat.tglBerangkat) || "..."} s/d ${formatTanggal(surat.tglKembali) || "..."}.`
+    },
+    {
+      label: "4.",
+      text: "Biaya yang timbul sebagai akibat diterbitkannya Surat Tugas ini dibebankan pada Dokumen Pelaksanaan Anggaran (DPA) Dinas Komunikasi dan Informatika Kabupaten Jember Tahun Anggaran 2026."
+    },
+    {
+      label: "5.",
+      text: "Setelah melaksanakan tugas, segera melaporkan hasil pelaksanaan kegiatan kepada pejabat pemberi tugas."
+    }
+  ];
+
+  untukList.forEach(item => {
+    doc.text(item.label, 65, currentY);
+    const lines = doc.splitTextToSize(item.text, pageWidth - 140);
+    doc.text(lines, 80, currentY);
+    currentY += lines.length * 12 + 4;
+  });
+
+  // --- TANDA TANGAN PEJABAT ---
+  currentY = Math.max(currentY + 15, doc.internal.pageSize.getHeight() - 175);
+  const sigX = pageWidth - 220;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.text("Ditetapkan di : Jember", sigX, currentY);
+  currentY += 13;
+  doc.text(`Pada tanggal  : ${formatTanggal(surat.tglSurat) || formatTanggal(new Date().toISOString())}`, sigX, currentY);
+  currentY += 16;
+  doc.text(`${surat.pejabatPenandatangan?.jabatan || "Kepala Dinas Komunikasi dan Informatika"},`, sigX, currentY);
+
+  currentY += 52;
+  doc.setFont("helvetica", "bold");
+  const namaPejabat = surat.pejabatPenandatangan?.nama || "........................";
+  doc.text(namaPejabat, sigX, currentY);
+  const nameWidth = doc.getTextWidth(namaPejabat);
+  doc.setLineWidth(0.8);
+  doc.line(sigX, currentY + 2, sigX + nameWidth, currentY + 2);
+
+  currentY += 14;
+  doc.setFont("helvetica", "normal");
+  const nipPejabat = surat.pejabatPenandatangan?.nip || "";
+  doc.text(isValidNip(nipPejabat) ? `NIP. ${formatNIP(nipPejabat)}` : (nipPejabat ? `NIP. ${nipPejabat}` : ""), sigX, currentY);
+
+  const cleanKetuaName = (ketua.nama || "Pegawai").replace(/[^a-zA-Z0-9]/g, '_');
+  const filename = `Surat_Tugas_${cleanKetuaName}.pdf`;
+
+  if (options?.save !== false) {
+    doc.save(filename);
+  }
+
+  const blob = doc.output("blob");
+  return { doc, blob, filename };
 };
 
 export const generateBiayaPDF = (surat: SuratData, pegawaiArr: Employee[], biayaMap: BiayaPegawaiMap, logoUrl: string) => {

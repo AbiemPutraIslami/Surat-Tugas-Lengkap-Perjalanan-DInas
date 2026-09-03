@@ -61,6 +61,17 @@
         "role": { "type": "string", "enum": ["admin", "user", "viewer"] }
       },
       "required": ["id", "email", "role"]
+    },
+    "configItem": {
+      "title": "Config Item",
+      "description": "Presets and saved surat settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "suratData": { "type": "object" }
+      },
+      "required": ["id", "name", "suratData"]
     }
   },
   "firestore": {
@@ -75,6 +86,10 @@
     "/templates/{templateId}": {
       "schema": { "$ref": "#/entities/templateItem" },
       "description": "Global template data"
+    },
+    "/configs/{configId}": {
+      "schema": { "$ref": "#/entities/configItem" },
+      "description": "Preset configuration settings"
     },
     "/activity_logs/{logId}": {
       "schema": { "$ref": "#/entities/activityLog" },

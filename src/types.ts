@@ -76,3 +76,23 @@ export interface HistoryItem {
 export interface BiayaPegawaiMap {
   [employeeId: string]: BiayaItem[];
 }
+
+export interface GoogleDriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  webViewLink?: string;
+  webContentLink?: string;
+  createdTime?: string;
+  modifiedTime?: string;
+  size?: string;
+}
+
+export interface GoogleDriveSyncState {
+  isConnected: boolean;
+  userEmail?: string;
+  lastSyncTime?: string;
+  autoSync: boolean;
+  isSyncing: boolean;
+  syncedFiles: GoogleDriveFile[];
+}

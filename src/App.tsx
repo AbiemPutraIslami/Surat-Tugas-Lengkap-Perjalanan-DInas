@@ -7,7 +7,7 @@ import {
   Users, FileText, Banknote, Navigation, History, RefreshCw, AlertTriangle, 
   ShieldCheck, LogOut, Sun, Moon, Calculator, ChevronRight, ArrowRight, 
   PanelLeftClose, PanelLeftOpen, MapPin, Sparkles, FolderOpen, FolderSync, Cloud, Loader2,
-  Lock, Unlock, Eye, EyeOff
+  Lock, Unlock, Eye, EyeOff, Search
 } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
@@ -16,6 +16,7 @@ import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
 import { GoogleDriveSyncModal } from "./components/GoogleDriveSyncModal";
+import { GlobalSearchBar } from "./components/GlobalSearchBar";
 import { getCurrentSyncState, subscribeGoogleDriveState, syncToGoogleDrive } from "./lib/google-drive";
 import { cn, getPenggunaAnggaran, calculateDuration } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
@@ -98,6 +99,7 @@ const emptySuratData: SuratData = {
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [globalCalcOpen, setGlobalCalcOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
   const isAdminUI = role === "admin" || isBootstrappedAdmin;
@@ -183,6 +185,14 @@ const emptySuratData: SuratData = {
   }, []);
 
   // Auto-Save feature to HistoryDB
+  const handleLoadHistory = (surat: SuratData, emps: Employee[], biaya: BiayaPegawaiMap, id?: string) => {
+    setSuratData(surat);
+    setSelectedEmployees(emps);
+    setBiayaMap(biaya);
+    setActiveHistoryId(id || null);
+    setActiveTab("biaya");
+  };
+
   const handleManualSave = async () => {
     if (selectedEmployees.length === 0 && !suratData.maksudPerjalanan) {
       toast.error("Tidak ada data untuk disimpan");
@@ -268,8 +278,7 @@ const emptySuratData: SuratData = {
             handleManualSave();
             break;
           case 'k':
-            e.preventDefault();
-            setGlobalCalcOpen(prev => !prev);
+            // Ctrl+K is used for Global Search; calculator uses Alt+C
             break;
         }
       } else if (e.altKey && e.key.toLowerCase() === 'c') {
@@ -379,6 +388,16 @@ const emptySuratData: SuratData = {
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <Tooltip content="Pencarian Cepat Pegawai & Riwayat (Ctrl+K)">
+            <Button 
+              onClick={() => setIsMobileSearchOpen(true)} 
+              variant="outline" 
+              size="sm" 
+              className="w-8 h-8 p-0 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:text-blue-600 hover:border-blue-300"
+            >
+              <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            </Button>
+          </Tooltip>
           <Tooltip content="Sinkronisasi Cloud Google Drive">
             <Button 
               onClick={() => setDriveSyncOpen(true)} 
@@ -825,15 +844,36 @@ const emptySuratData: SuratData = {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {/* Global Search Bar (Simultaneous Selected Employees & History Search) */}
+            <GlobalSearchBar
+              selectedEmployees={selectedEmployees}
+              biayaMap={biayaMap}
+              onNavigateToTab={(tab) => setActiveTab(tab)}
+              onLoadHistory={handleLoadHistory}
+              isMobileModalOpen={isMobileSearchOpen}
+              onCloseMobileModal={() => setIsMobileSearchOpen(false)}
+            />
+
             {/* Destination & Duration Quick Tag */}
             {suratData.tempatTujuan && (
-              <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60">
+              <div className="hidden 2xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60">
                 <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
-                <span className="max-w-[150px] truncate">{suratData.tempatTujuan}</span>
+                <span className="max-w-[130px] truncate">{suratData.tempatTujuan}</span>
                 {travelDays > 0 && <span className="text-slate-400">• {travelDays} Hari</span>}
               </div>
             )}
+
+            <Tooltip content="Pencarian Cepat Pegawai & Riwayat (Ctrl+K)">
+              <Button 
+                onClick={() => setIsMobileSearchOpen(true)} 
+                variant="outline" 
+                size="sm" 
+                className="md:hidden h-8 w-8 p-0 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+              >
+                <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              </Button>
+            </Tooltip>
 
             <Tooltip content="Kalkulator Cepat SPPD (Alt+C)">
               <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="h-8 px-2.5 gap-1.5 text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800">
@@ -926,13 +966,7 @@ const emptySuratData: SuratData = {
 
                 {activeTab === "riwayat" && (
                   <TabRiwayat 
-                    onLoadHistory={(surat, emps, biaya, id) => {
-                      setSuratData(surat);
-                      setSelectedEmployees(emps);
-                      setBiayaMap(biaya);
-                      setActiveHistoryId(id || null);
-                      setActiveTab("biaya");
-                    }} 
+                    onLoadHistory={handleLoadHistory} 
                     role={role}
                     email={user?.email || ""}
                   />

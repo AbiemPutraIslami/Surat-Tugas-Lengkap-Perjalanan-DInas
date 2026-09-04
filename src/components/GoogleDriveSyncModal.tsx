@@ -27,6 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button,
 import { toast } from "sonner";
 import {
   getCurrentSyncState,
+  getSavedAccessToken,
   subscribeGoogleDriveState,
   connectGoogleDrive,
   disconnectGoogleDrive,
@@ -84,8 +85,10 @@ export function GoogleDriveSyncModal({
 
   useEffect(() => {
     if (open) {
+      setSyncState(getCurrentSyncState());
       setCustomClientIdInput(getCustomGoogleClientId() || "");
-      if (syncState.isConnected) {
+      const currentToken = getSavedAccessToken();
+      if (currentToken) {
         refreshDriveFilesList().catch((err: any) => {
           if (err?.message?.includes("suspended") || err?.message?.includes("Permission denied")) {
             setAuthErrorAlert(err.message);
@@ -93,7 +96,7 @@ export function GoogleDriveSyncModal({
         });
       }
     }
-  }, [open, syncState.isConnected]);
+  }, [open]);
 
   const handleConnect = async () => {
     setIsConnecting(true);

@@ -119,12 +119,35 @@ const listeners: Set<SyncListener> = new Set();
 export function subscribeGoogleDriveState(listener: SyncListener) {
   listeners.add(listener);
   listener(getCurrentSyncState());
+
+  // Listen for storage changes across tabs or windows
+  const handleStorageChange = (e: StorageEvent) => {
+    if (
+      e.key === STORAGE_KEY_TOKEN ||
+      e.key === STORAGE_KEY_EXPIRY ||
+      e.key === STORAGE_KEY_USER ||
+      e.key === STORAGE_KEY_AUTO_SYNC
+    ) {
+      notifyListeners();
+    }
+  };
+
+  // Re-verify and notify on window focus
+  const handleFocus = () => {
+    notifyListeners();
+  };
+
+  window.addEventListener("storage", handleStorageChange);
+  window.addEventListener("focus", handleFocus);
+
   return () => {
     listeners.delete(listener);
+    window.removeEventListener("storage", handleStorageChange);
+    window.removeEventListener("focus", handleFocus);
   };
 }
 
-function notifyListeners() {
+export function notifyListeners() {
   const state = getCurrentSyncState();
   listeners.forEach((fn) => fn(state));
 }

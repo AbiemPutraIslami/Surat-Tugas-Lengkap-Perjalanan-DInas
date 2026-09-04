@@ -29,3 +29,50 @@ body {
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+@media print {
+  /* Hide navigation, sidebar, headers, mobile bars, modals, tooltips, toasts, and non-printable action buttons */
+  aside,
+  header,
+  nav,
+  .no-print,
+  [role="dialog"],
+  [role="tooltip"],
+  [role="region"][aria-label="Notifications (F8)"],
+  [data-sonner-toaster],
+  button:not(.printable-button) {
+    display: none !important;
+  }
+
+  /* Reset body and container backgrounds for pristine print output */
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  /* Ensure card backgrounds and borders print cleanly without dark mode tints */
+  .card, div[class*="Card"], div[class*="bg-slate-50"], div[class*="bg-slate-900"] {
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  @page {
+    margin: 1.5cm;
+    size: A4 portrait;
+  }
+}

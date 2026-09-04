@@ -192,6 +192,9 @@ export async function connectGoogleDrive(): Promise<string> {
           localStorage.setItem(STORAGE_KEY_TOKEN, token);
           localStorage.setItem(STORAGE_KEY_EXPIRY, expiryTime.toString());
 
+          // Immediately broadcast online state to UI before async fetches
+          notifyListeners();
+
           // Fetch user info for UI display
           try {
             const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
@@ -201,6 +204,7 @@ export async function connectGoogleDrive(): Promise<string> {
               const userInfo = await userInfoRes.json();
               if (userInfo.email) {
                 localStorage.setItem(STORAGE_KEY_USER, userInfo.email);
+                notifyListeners();
               }
             }
           } catch {
@@ -208,7 +212,11 @@ export async function connectGoogleDrive(): Promise<string> {
           }
 
           // Initial listing & folder setup
-          await refreshDriveFilesList();
+          try {
+            await refreshDriveFilesList();
+          } catch {
+            // Handled
+          }
           notifyListeners();
           resolve(token);
         },
@@ -464,6 +472,62 @@ export async function listDriveFiles(token: string): Promise<GoogleDriveFile[]> 
     console.warn("Peringatan saat mendaftar berkas Drive:", e?.message || e);
     return [];
   }
+}
+
+// Explicitly test Drive connection and check scopes
+export async function testDriveConnection(): Promise<{
+  success: boolean;
+  userEmail?: string;
+  folderId?: string;
+  filesCount: number;
+  message: string;
+}> {
+  const token = getSavedAccessToken();
+  if (!token) {
+    throw new Error("Belum ada token sesi Google Drive yang aktif. Silakan klik 'Hubungkan Drive' terlebih dahulu.");
+  }
+
+  // 1. Verify user profile / identity
+  let userEmail: string | undefined = getSavedUserEmail() || undefined;
+  try {
+    const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (userRes.ok) {
+      const userData = await userRes.json();
+      if (userData.email) {
+        userEmail = userData.email;
+        localStorage.setItem(STORAGE_KEY_USER, userEmail);
+      }
+    } else if (userRes.status === 401) {
+      disconnectGoogleDrive();
+      throw new Error("Sesi token telah kedaluwarsa (401). Silakan hubungkan kembali.");
+    }
+  } catch (err: any) {
+    if (err?.message?.includes("401") || err?.message?.includes("kedaluwarsa")) throw err;
+    console.warn("Gagal mengambil user info:", err);
+  }
+
+  // 2. Test Drive root / app folder query
+  let folderId: string | undefined;
+  try {
+    folderId = await getOrCreateAppFolder(token);
+  } catch (err: any) {
+    throw new Error(`Gagal memverifikasi folder Google Drive: ${err.message || err}`);
+  }
+
+  // 3. Test listing files in the folder
+  const files = await listDriveFiles(token);
+  cachedSyncedFiles = files;
+  notifyListeners();
+
+  return {
+    success: true,
+    userEmail,
+    folderId,
+    filesCount: files.length,
+    message: `Koneksi Google Drive berhasil diverifikasi! Folder siap dengan ${files.length} berkas tersinkronisasi.`,
+  };
 }
 
 // Download content of a JSON file from Drive

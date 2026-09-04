@@ -21,7 +21,8 @@ import {
   Settings,
   ShieldAlert,
   KeyRound,
-  RotateCcw
+  RotateCcw,
+  Activity
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Tooltip, Input } from "./ui";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ import {
   getCustomGoogleClientId,
   setCustomGoogleClientId,
   getActiveGoogleClientId,
+  testDriveConnection,
   DEFAULT_GOOGLE_CLIENT_ID,
   DRIVE_FOLDER_NAME
 } from "@/lib/google-drive";
@@ -71,6 +73,7 @@ export function GoogleDriveSyncModal({
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
   const [importingFileId, setImportingFileId] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [customClientIdInput, setCustomClientIdInput] = useState(getCustomGoogleClientId() || "");
@@ -213,6 +216,22 @@ export function GoogleDriveSyncModal({
       toast.error("Gagal menyegarkan berkas", { description: err.message });
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleTestConnection = async () => {
+    setIsTestingConnection(true);
+    try {
+      const result = await testDriveConnection();
+      toast.success("Uji Koneksi Google Drive Berhasil!", {
+        description: `${result.message} (Email: ${result.userEmail || "Terautentikasi"})`
+      });
+    } catch (err: any) {
+      toast.error("Uji Koneksi Google Drive Gagal", {
+        description: err.message || "Izin akses Google Drive belum lengkap atau sesi kedaluwarsa."
+      });
+    } finally {
+      setIsTestingConnection(false);
     }
   };
 
@@ -506,16 +525,33 @@ export function GoogleDriveSyncModal({
                 </h4>
               </div>
               {syncState.isConnected && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleRefresh}
-                  disabled={isRefreshing}
-                  className="h-7 px-2 text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                >
-                  <RefreshCw className={`w-3 h-3 mr-1 ${isRefreshing ? "animate-spin" : ""}`} />
-                  Segarkan
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleTestConnection}
+                    disabled={isTestingConnection}
+                    className="h-7 px-2.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:text-emerald-800"
+                    title="Uji akses koneksi dan daftar berkas Google Drive"
+                  >
+                    {isTestingConnection ? (
+                      <Loader2 className="w-3 h-3 mr-1 animate-spin text-emerald-600" />
+                    ) : (
+                      <Activity className="w-3 h-3 mr-1 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    {isTestingConnection ? "Menguji..." : "Test Connection"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleRefresh}
+                    disabled={isRefreshing}
+                    className="h-7 px-2 text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    <RefreshCw className={`w-3 h-3 mr-1 ${isRefreshing ? "animate-spin" : ""}`} />
+                    Segarkan
+                  </Button>
+                </div>
               )}
             </div>
 

@@ -10,7 +10,8 @@ import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { 
   FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
   Zap, Save, BookOpen, ArrowRight, CloudUpload, Sparkles, 
-  MapPin, Calendar, Users, CheckCircle2, FolderSync, ChevronRight, Check
+  MapPin, Calendar, Users, CheckCircle2, FolderSync, ChevronRight, Check,
+  AlertCircle
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -56,6 +57,13 @@ export function TabSuratTugas({
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
   const isViewer = false;
+
+  // Real-time date range validation (tglKembali must be >= tglBerangkat)
+  const isDateRangeInvalid = Boolean(
+    suratData.tglBerangkat &&
+    suratData.tglKembali &&
+    new Date(suratData.tglKembali) < new Date(suratData.tglBerangkat)
+  );
 
   const handleGenerateDeskripsi = async () => {
     if (!suratData.maksudPerjalanan) {
@@ -557,43 +565,72 @@ export function TabSuratTugas({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Berangkat</Label>
-                  <Input 
-                    className="h-8 text-[13px]" 
-                    readOnly={isViewer} 
-                    type="date" 
-                    value={suratData.tglBerangkat} 
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const currentNama = suratData.pejabatPenandatangan?.nama;
-                      const isStandardPA = !currentNama || 
-                        currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
-                        currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
-                        currentNama === "Akhmad Helmi Luqman, S.Sos";
+              <div className="space-y-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs" requiredIndicator>Berangkat</Label>
+                    </div>
+                    <Input 
+                      className={`h-8 text-[13px] ${isDateRangeInvalid ? "border-amber-500/80 focus-visible:ring-amber-500" : ""}`} 
+                      readOnly={isViewer} 
+                      type="date" 
+                      value={suratData.tglBerangkat} 
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const currentNama = suratData.pejabatPenandatangan?.nama;
+                        const isStandardPA = !currentNama || 
+                          currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
+                          currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
+                          currentNama === "Akhmad Helmi Luqman, S.Sos";
 
-                      if (isStandardPA && val) {
-                        const defaultPA = getPenggunaAnggaran(val);
-                        setSuratData({
-                          ...suratData,
-                          tglBerangkat: val,
-                          pejabatPenandatangan: {
-                            nama: defaultPA.nama,
-                            nip: defaultPA.nip,
-                            jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
-                          }
-                        });
-                      } else {
-                        setSuratData({...suratData, tglBerangkat: val});
-                      }
-                    }} 
-                  />
+                        if (isStandardPA && val) {
+                          const defaultPA = getPenggunaAnggaran(val);
+                          setSuratData({
+                            ...suratData,
+                            tglBerangkat: val,
+                            pejabatPenandatangan: {
+                              nama: defaultPA.nama,
+                              nip: defaultPA.nip,
+                              jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
+                            }
+                          });
+                        } else {
+                          setSuratData({...suratData, tglBerangkat: val});
+                        }
+                      }} 
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs" requiredIndicator>Kembali</Label>
+                      {isDateRangeInvalid && (
+                        <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold flex items-center gap-0.5">
+                          <AlertCircle className="w-3 h-3 text-red-500" />
+                          Tidak valid
+                        </span>
+                      )}
+                    </div>
+                    <Input 
+                      className={`h-8 text-[13px] ${isDateRangeInvalid ? "border-red-500 focus-visible:ring-red-500 bg-red-50/40 dark:bg-red-950/20 text-red-900 dark:text-red-200" : ""}`} 
+                      readOnly={isViewer} 
+                      type="date" 
+                      min={suratData.tglBerangkat || undefined}
+                      value={suratData.tglKembali} 
+                      onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} 
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Kembali</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglKembali} onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} />
-                </div>
+                {isDateRangeInvalid && (
+                  <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-start gap-2 text-red-700 dark:text-red-300 text-xs mt-1">
+                    <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                    <div className="leading-snug">
+                      <span className="font-semibold">Kesalahan Rentang Tanggal:</span> Tanggal Kembali (
+                      {suratData.tglKembali}) harus sama dengan atau sesudah Tanggal Berangkat (
+                      {suratData.tglBerangkat}).
+                    </div>
+                  </div>
+                )}
               </div>
           </CardContent>
         </Card>

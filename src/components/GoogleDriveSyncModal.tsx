@@ -10,6 +10,7 @@ import {
   AlertCircle,
   FileText,
   FileJson,
+  FileSpreadsheet,
   Trash2,
   Loader2,
   HardDrive,
@@ -583,6 +584,7 @@ export function GoogleDriveSyncModal({
                 {syncState.syncedFiles.map((file) => {
                   const isPdf = file.mimeType === "application/pdf" || file.name.endsWith(".pdf");
                   const isJson = file.mimeType === "application/json" || file.name.endsWith(".json");
+                  const isSpreadsheet = file.mimeType === "application/vnd.google-apps.spreadsheet" || file.name.includes("Laporan Biaya SPPD") || file.name.endsWith(".xlsx");
 
                   return (
                     <div
@@ -592,14 +594,18 @@ export function GoogleDriveSyncModal({
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            isPdf
+                            isSpreadsheet
+                              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+                              : isPdf
                               ? "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400"
                               : isJson
                               ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                           }`}
                         >
-                          {isPdf ? (
+                          {isSpreadsheet ? (
+                            <FileSpreadsheet className="w-4 h-4" />
+                          ) : isPdf ? (
                             <FileText className="w-4 h-4" />
                           ) : isJson ? (
                             <FileJson className="w-4 h-4" />

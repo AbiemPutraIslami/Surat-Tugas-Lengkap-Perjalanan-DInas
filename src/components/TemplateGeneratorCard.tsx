@@ -3,7 +3,7 @@ import { TemplateItem } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
 import { 
   FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
-  ArrowRight, ChevronRight 
+  ArrowRight, ChevronRight, Sliders, Printer
 } from "lucide-react";
 
 interface TemplateGeneratorCardProps {
@@ -23,6 +23,7 @@ interface TemplateGeneratorCardProps {
   setEditingTemplateName: (name: string) => void;
   handleGenerate: () => void;
   handleGeneratePdf: () => void;
+  onOpenPrintModal?: () => void;
   onNavigateToBiaya?: () => void;
 }
 
@@ -43,6 +44,7 @@ export function TemplateGeneratorCard({
   setEditingTemplateName,
   handleGenerate,
   handleGeneratePdf,
+  onOpenPrintModal,
   onNavigateToBiaya
 }: TemplateGeneratorCardProps) {
   return (
@@ -151,7 +153,7 @@ export function TemplateGeneratorCard({
         )}
 
         {/* ACTION BUTTONS */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5">
           <Tooltip content="Buat dan unduh dokumen Microsoft Word (.docx)" className="w-full">
             <Button 
               onClick={handleGenerate} 
@@ -174,6 +176,21 @@ export function TemplateGeneratorCard({
               <span>{isGeneratingPdf ? "Menyusun..." : "Simpan PDF"}</span>
             </Button>
           </Tooltip>
+
+          {onOpenPrintModal && (
+            <Tooltip content="Atur orientasi, batas margin, dan skala agar dokumen pas 1 halaman A4 (Pintasan: Ctrl+P)" className="w-full">
+              <Button 
+                type="button"
+                onClick={onOpenPrintModal} 
+                variant="outline"
+                className="w-full h-9 text-xs border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750 font-semibold shadow-2xs transition-all flex items-center justify-center gap-1.5" 
+              >
+                <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Tata Letak A4</span>
+                <span className="hidden xl:inline-block text-[10px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 font-mono">Ctrl+P</span>
+              </Button>
+            </Tooltip>
+          )}
 
           {onNavigateToBiaya && (
             <Tooltip content="Lanjut ke langkah berikutnya untuk mengisi rincian biaya & kuitansi SPPD" className="w-full">

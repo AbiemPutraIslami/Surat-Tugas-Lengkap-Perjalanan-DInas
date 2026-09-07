@@ -2,15 +2,18 @@ import React, { useState, useEffect } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, getPenggunaAnggaran } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sliders, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 import { CalculatorModal } from "./CalculatorModal";
+import { PrintCustomizationModal } from "./PrintCustomizationModal";
+import { GoogleSheetsExportModal } from "./GoogleSheetsExportModal";
+import { isAutoSyncEnabled, getSavedAccessToken, syncToGoogleDrive } from "@/lib/google-drive";
 
 interface Props {
   suratData: SuratData;
@@ -44,6 +47,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isSheetsModalOpen, setIsSheetsModalOpen] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [pendingSaveContext, setPendingSaveContext] = useState<{ id: string | null, isAutoSave: boolean }>({ id: null, isAutoSave: false });
@@ -56,6 +61,36 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isViewer = false;
+  const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+
+  // Pintasan Keyboard Ctrl+P / Cmd+P
+  useEffect(() => {
+    const handlePrintEvent = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      if (customEvent.detail?.activeTab === "biaya") {
+        if (selectedEmployees.length === 0) {
+          toast.error("Pilih Pegawai Terlebih Dahulu", {
+            description: "Pilih minimal 1 pegawai sebelum mencetak Rincian Biaya."
+          });
+          return;
+        }
+        if (hasInvalidBiaya) {
+          toast.error("Biaya Belum Valid", {
+            description: "Terdapat nilai biaya yang kurang dari 0 atau kosong. Mohon periksa kembali."
+          });
+          return;
+        }
+        setIsPrintModalOpen(true);
+        toast.info("Pintasan Ctrl+P", {
+          description: "Membuka dialog Tata Letak & Cetak A4 Rincian Biaya & Kwitansi.",
+          duration: 2500
+        });
+      }
+    };
+
+    window.addEventListener("sppd-trigger-print", handlePrintEvent);
+    return () => window.removeEventListener("sppd-trigger-print", handlePrintEvent);
+  }, [selectedEmployees.length, hasInvalidBiaya]);
   
   // Custom smart calculator state tied to a row or quick calculation
   const [calcTarget, setCalcTarget] = useState<{
@@ -66,7 +101,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     empNama: string;
     initialValue: number;
   } | null>(null);
-  const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
 
   const getUangHarianDetail = () => {
     const kota = suratData.tempatTujuan || "Kota Tujuan";
@@ -223,12 +257,28 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     setIsGeneratingPDF(true);
 
     try {
-      generateBiayaPDF(suratData, selectedEmployees, biayaMap, logoUrl);
+      const { blob, filename } = generateBiayaPDF(suratData, selectedEmployees, biayaMap, logoUrl, { save: true });
       toast.success("PDF Berhasil Diunduh", {
         id: toastId,
-        description: "File rincian, kwitansi, dan rekap sudah siap."
+        description: `${filename} (Rincian Biaya, Kuitansi, dan Rekap SPPD) siap digunakan.`
       });
       handleSaveToHistory(true);
+
+      // Background auto-sync to Google Drive if active
+      if (isAutoSyncEnabled() && getSavedAccessToken()) {
+        syncToGoogleDrive({
+          suratData,
+          selectedEmployees,
+          biayaMap: biayaMap || {},
+          title: `Rincian Biaya SPPD: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
+          pdfBlob: blob,
+          pdfFileName: filename
+        }).then(() => {
+          toast.info("Tersinkronisasi ke Google Drive", {
+            description: "Dokumen PDF rincian biaya tersimpan aman di Google Drive Anda."
+          });
+        }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
+      }
     } catch(err: any) {
       console.error("PDF GENERATION ERROR:", err);
       toast.error("Gagal Menyusun PDF", {
@@ -238,6 +288,25 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     } finally {
       setIsGeneratingPDF(false);
     }
+  };
+
+  const handlePrintLaporanBiaya = () => {
+    if (selectedEmployees.length === 0) {
+      toast.error("Daftar Penugasan Kosong", {
+        description: "Tampaknya belum ada pegawai yang dipilih. Silakan kembali ke tab Surat Tugas dan pilih pegawai yang akan ditugaskan."
+      });
+      return;
+    }
+
+    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+    if (hasInvalidBiaya) {
+      toast.error("Tidak Dapat Dicetak", {
+        description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
+      });
+      return;
+    }
+
+    window.print();
   };
 
   const handleSaveToHistory = (isAutoSave: boolean = false) => {
@@ -452,20 +521,49 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
 
         <div className="space-y-3 mt-4">
-          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-xs h-10 shadow-sm transition-colors border-slate-300 dark:border-slate-700`}>
+          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-xs h-10 shadow-xs transition-colors border-slate-300 dark:border-slate-700`}>
             <Eye className="w-3.5 h-3.5 mr-2" />
             Lihat Ringkasan Biaya
           </Button>
+
+          <Tooltip content="Kustomisasi orientasi, skala, margin, dan komponen agar selalu pas 1 halaman A4 (Pintasan: Ctrl+P)" className="w-full">
+            <Button 
+              type="button"
+              onClick={() => setIsPrintModalOpen(true)} 
+              variant="outline" 
+              className={`w-full text-xs h-10 shadow-xs transition-colors border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center justify-between px-3 ${hasInvalidBiaya ? 'opacity-60 cursor-not-allowed' : ''}`} 
+              disabled={hasInvalidBiaya}
+            >
+              <div className="flex items-center">
+                <Sliders className="w-3.5 h-3.5 mr-2 text-blue-600 dark:text-blue-400" />
+                <span>Tata Letak & Cetak A4</span>
+              </div>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100/70 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-mono font-medium">Ctrl+P</span>
+            </Button>
+          </Tooltip>
+
           <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
-            <Button onClick={handleDownloadPDF} className={`w-full text-xs h-10 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
+            <Button onClick={handleDownloadPDF} className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
               {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-2" />}
               {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF"}
             </Button>
           </Tooltip>
           <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
-            <Button onClick={handleDownloadExcel} className={`w-full text-xs h-10 text-white shadow-sm transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
+            <Button onClick={handleDownloadExcel} className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
               {isGeneratingExcel ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-2" />}
               {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel"}
+            </Button>
+          </Tooltip>
+
+          <Tooltip content="Ekspor pembukuan, rekapitulasi, dan kuitansi langsung ke Google Sheets cloud dinas" className="w-full">
+            <Button 
+              type="button"
+              onClick={() => setIsSheetsModalOpen(true)} 
+              className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700'}`} 
+              disabled={hasInvalidBiaya}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 mr-2" />
+              Ekspor ke Google Sheets
             </Button>
           </Tooltip>
           {!isViewer && (
@@ -836,14 +934,310 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               </span>
             </div>
             
-            <div className="mt-8 flex justify-end">
-              <Button onClick={() => setShowPreviewModal(false)} className="w-full sm:w-auto px-8">
+            <div className="mt-8 flex flex-col sm:flex-row justify-end items-center gap-3">
+              <Button 
+                onClick={handlePrintLaporanBiaya} 
+                className="w-full sm:w-auto px-6 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                Cetak / Simpan PDF
+              </Button>
+              <Button onClick={() => setShowPreviewModal(false)} variant="outline" className="w-full sm:w-auto px-6">
                 Tutup Pratinjau
               </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* =========================================================
+          PRINT-ONLY OFFICIAL DINAS DOCUMENT FORMAT (@media print)
+          Memanfaatkan CSS print-only untuk menghasilkan dokumen PDF
+          Rincian Biaya, Kuitansi, dan Rekap SPPD yang rapi & presisi.
+          ========================================================= */}
+      <div className="hidden print-only text-black bg-white">
+        {selectedEmployees.map((emp, empIdx) => {
+          const items = biayaMap[emp.id] || [];
+          const totalEmpBiaya = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
+          const defaultPA = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
+
+          return (
+            <React.Fragment key={`print-page-${emp.id}`}>
+              {/* PAGE 1: RINCIAN BIAYA PERJALANAN DINAS */}
+              <div className={`p-4 ${empIdx > 0 ? "page-break-before" : ""}`}>
+                {/* KOP SURAT */}
+                <div className="flex items-center gap-4 border-b-2 border-black pb-3 mb-4">
+                  {logoUrl && (
+                    <img src={logoUrl} alt="Logo Dinas" className="w-14 h-16 object-contain" />
+                  )}
+                  <div className="text-center flex-1">
+                    <div className="text-sm font-semibold tracking-wide">PEMERINTAH KABUPATEN JEMBER</div>
+                    <div className="text-base font-bold tracking-tight">DINAS KOMUNIKASI DAN INFORMATIKA</div>
+                    <div className="text-[10px] leading-tight mt-0.5">Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur 68131</div>
+                    <div className="text-[10px] leading-tight">Telepon (0331) 5102507, Pos-el: diskominfo@jemberkab.go.id</div>
+                  </div>
+                </div>
+
+                <div className="text-center mb-4">
+                  <div className="text-sm font-bold underline uppercase tracking-wider">RINCIAN BIAYA PERJALANAN DINAS</div>
+                  <div className="text-xs mt-1">Lampiran SPD Nomor : {suratData.noSurat || "......................................................."}</div>
+                  <div className="text-xs">Tanggal : {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
+                </div>
+
+                {/* TABEL RINCIAN BIAYA */}
+                <table className="w-full border-collapse border border-black text-xs mb-4">
+                  <thead>
+                    <tr className="bg-slate-100 font-bold text-center">
+                      <th className="border border-black p-1.5 w-10">NO</th>
+                      <th className="border border-black p-1.5 text-left">PERINCIAN BIAYA</th>
+                      <th className="border border-black p-1.5 w-32 text-right">JUMLAH (RP)</th>
+                      <th className="border border-black p-1.5 text-left w-48">KETERANGAN</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item, idx) => (
+                      <tr key={`print-item-${item.id || idx}`}>
+                        <td className="border border-black p-1.5 text-center align-top">{idx + 1}.</td>
+                        <td className="border border-black p-1.5 align-top">
+                          <div className="font-semibold">{item.keterangan || "Biaya"}</div>
+                          {item.detail && <div className="text-[11px] text-slate-700">{item.detail}</div>}
+                        </td>
+                        <td className="border border-black p-1.5 text-right font-mono align-top">
+                          Rp {(item.jumlah || 0).toLocaleString("id-ID")}
+                        </td>
+                        <td className="border border-black p-1.5 align-top text-[11px]">
+                          {item.detail || "-"}
+                        </td>
+                      </tr>
+                    ))}
+                    {items.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="border border-black p-3 text-center italic text-slate-500">
+                          Tidak ada rincian biaya.
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="font-bold bg-slate-50">
+                      <td colSpan={2} className="border border-black p-2 text-right">JUMLAH TOTAL</td>
+                      <td className="border border-black p-2 text-right font-mono">
+                        Rp {totalEmpBiaya.toLocaleString("id-ID")}
+                      </td>
+                      <td className="border border-black p-2"></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* TERBILANG */}
+                <div className="text-xs italic font-semibold mb-6">
+                  Terbilang : {terbilang(totalEmpBiaya)} Rupiah
+                </div>
+
+                {/* TANDA TANGAN */}
+                <div className="grid grid-cols-2 gap-8 text-xs avoid-page-break">
+                  <div className="text-center">
+                    <div>Telah dibayar sejumlah</div>
+                    <div className="font-semibold font-mono">Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
+                    <div className="mt-2">Bendahara Pengeluaran,</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">Prasetyo Aji Siswoyo, S.Kom.</div>
+                    <div>NIP. 19840421 201903 1 005</div>
+                  </div>
+
+                  <div className="text-center">
+                    <div>Jember, {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
+                    <div>Telah menerima jumlah uang sebesar</div>
+                    <div className="font-semibold font-mono">Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
+                    <div className="mt-2">Yang Menerima,</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">{emp.nama}</div>
+                    <div>{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                  </div>
+                </div>
+
+                {/* MENGETAHUI / MENYETUJUI */}
+                <div className="mt-6 pt-4 border-t border-dashed border-black text-center text-xs avoid-page-break">
+                  <div className="font-semibold">PERHITUNGAN SPPD RAMPUNG</div>
+                  <div className="mt-2 grid grid-cols-2 gap-4 max-w-lg mx-auto text-left">
+                    <div>Ditetapkan sejumlah</div>
+                    <div className="font-mono">: Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
+                    <div>Yang telah dibayar semula</div>
+                    <div className="font-mono">: Rp 0</div>
+                    <div>Sisa kurang / lebih</div>
+                    <div className="font-mono font-bold">: Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
+                  </div>
+
+                  <div className="mt-6 text-center">
+                    <div>Mengetahui / Menyetujui,</div>
+                    <div className="font-semibold">{defaultPA.jabatan}</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">{defaultPA.nama}</div>
+                    <div>{defaultPA.pangkat}</div>
+                    <div>NIP. {defaultPA.nip}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* PAGE 2: KUITANSI TANDA PEMBAYARAN */}
+              <div className="p-4 page-break-before">
+                <div className="flex items-center gap-4 border-b-2 border-black pb-3 mb-4">
+                  {logoUrl && (
+                    <img src={logoUrl} alt="Logo Dinas" className="w-14 h-16 object-contain" />
+                  )}
+                  <div className="text-center flex-1">
+                    <div className="text-sm font-semibold tracking-wide">PEMERINTAH KABUPATEN JEMBER</div>
+                    <div className="text-base font-bold tracking-tight">DINAS KOMUNIKASI DAN INFORMATIKA</div>
+                    <div className="text-[10px] leading-tight mt-0.5">Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur 68131</div>
+                  </div>
+                </div>
+
+                <div className="text-center mb-6">
+                  <div className="text-sm font-bold underline uppercase tracking-wider">KUITANSI / BUKTI PEMBAYARAN</div>
+                  <div className="text-xs mt-1">Nomor Rekening: {(suratData.tempatTujuan || "").toLowerCase().includes("jember") ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001"}</div>
+                </div>
+
+                <div className="border border-black p-4 text-xs space-y-3 mb-6">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="font-semibold">Sudah Terima Dari</div>
+                    <div className="col-span-2">: Kuasa Pengguna Anggaran / Bendahara Pengeluaran Diskominfo Jember</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="font-semibold">Uang Sebesar</div>
+                    <div className="col-span-2 font-bold font-mono text-sm">: Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="font-semibold">Terbilang</div>
+                    <div className="col-span-2 italic font-semibold">: {terbilang(totalEmpBiaya)} Rupiah</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="font-semibold">Untuk Keperluan</div>
+                    <div className="col-span-2">: Biaya Perjalanan Dinas Dalam Rangka {suratData.maksudPerjalanan || "Kegiatan Dinas"} ke {suratData.tempatTujuan || "Lokasi Tujuan"} sesuai Surat Perintah Tugas Nomor: {suratData.noSurat || "-"}</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 text-xs text-center avoid-page-break mt-8">
+                  <div>
+                    <div>Setuju Dibayar,</div>
+                    <div className="font-semibold">Pengguna Anggaran</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">{defaultPA.nama}</div>
+                    <div>NIP. {defaultPA.nip}</div>
+                  </div>
+
+                  <div>
+                    <div>Lunas Dibayar,</div>
+                    <div className="font-semibold">Bendahara Pengeluaran</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">Prasetyo Aji Siswoyo, S.Kom.</div>
+                    <div>NIP. 19840421 201903 1 005</div>
+                  </div>
+
+                  <div>
+                    <div>Jember, {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
+                    <div className="font-semibold">Penerima Uang</div>
+                    <div className="h-16"></div>
+                    <div className="font-bold underline">{emp.nama}</div>
+                    <div>{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                  </div>
+                </div>
+              </div>
+            </React.Fragment>
+          );
+        })}
+
+        {/* PAGE 3: REKAPITULASI BIAYA SPPD SELURUH PEGAWAI */}
+        {selectedEmployees.length > 1 && (
+          <div className="p-4 page-break-before">
+            <div className="flex items-center gap-4 border-b-2 border-black pb-3 mb-4">
+              {logoUrl && (
+                <img src={logoUrl} alt="Logo Dinas" className="w-14 h-16 object-contain" />
+              )}
+              <div className="text-center flex-1">
+                <div className="text-sm font-semibold tracking-wide">PEMERINTAH KABUPATEN JEMBER</div>
+                <div className="text-base font-bold tracking-tight">DINAS KOMUNIKASI DAN INFORMATIKA</div>
+                <div className="text-[10px] leading-tight mt-0.5">Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur 68131</div>
+              </div>
+            </div>
+
+            <div className="text-center mb-4">
+              <div className="text-sm font-bold underline uppercase tracking-wider">REKAPITULASI BIAYA PERJALANAN DINAS</div>
+              <div className="text-xs mt-1">Kegiatan: {suratData.maksudPerjalanan || "Perjalanan Dinas"}</div>
+              <div className="text-xs">Tujuan: {suratData.tempatTujuan || "-"} | Waktu: {suratData.tglBerangkat ? formatTanggal(suratData.tglBerangkat) : ""} s/d {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : ""}</div>
+            </div>
+
+            <table className="w-full border-collapse border border-black text-xs mb-4">
+              <thead>
+                <tr className="bg-slate-100 font-bold text-center">
+                  <th className="border border-black p-1.5 w-10">NO</th>
+                  <th className="border border-black p-1.5 text-left">NAMA PEGAWAI</th>
+                  <th className="border border-black p-1.5 text-left">NIP / JABATAN</th>
+                  <th className="border border-black p-1.5 text-right w-36">TOTAL BIAYA (RP)</th>
+                  <th className="border border-black p-1.5 text-center w-28">TANDA TANGAN</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedEmployees.map((emp, idx) => {
+                  const items = biayaMap[emp.id] || [];
+                  const empTotal = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
+
+                  return (
+                    <tr key={`rekap-print-${emp.id}`}>
+                      <td className="border border-black p-1.5 text-center align-middle">{idx + 1}.</td>
+                      <td className="border border-black p-1.5 font-semibold align-middle">{emp.nama}</td>
+                      <td className="border border-black p-1.5 align-middle text-[11px]">
+                        <div>{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                        <div className="text-slate-600">{emp.jabatan}</div>
+                      </td>
+                      <td className="border border-black p-1.5 text-right font-mono font-bold align-middle">
+                        Rp {empTotal.toLocaleString("id-ID")}
+                      </td>
+                      <td className="border border-black p-2 align-bottom h-10 text-[10px]">
+                        {idx + 1}...........
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr className="font-bold bg-slate-50 text-sm">
+                  <td colSpan={3} className="border border-black p-2 text-right">TOTAL KESELURUHAN</td>
+                  <td className="border border-black p-2 text-right font-mono text-blue-700">
+                    Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
+                  </td>
+                  <td className="border border-black p-2"></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div className="text-xs italic font-semibold mb-8">
+              Terbilang : {terbilang(grandTotalSemuaPegawai)} Rupiah
+            </div>
+
+            <div className="grid grid-cols-3 gap-4 text-xs text-center avoid-page-break">
+              <div>
+                <div>Menyetujui,</div>
+                <div className="font-semibold">Pengguna Anggaran</div>
+                <div className="h-16"></div>
+                <div className="font-bold underline">{getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat).nama}</div>
+                <div>NIP. {getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat).nip}</div>
+              </div>
+
+              <div>
+                <div>Pejabat Pelaksana Teknis Kegiatan,</div>
+                <div className="font-semibold">PPTK</div>
+                <div className="h-16"></div>
+                <div className="font-bold underline">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
+                <div>NIP. 19780518 200212 2 004</div>
+              </div>
+
+              <div>
+                <div>Bendahara Pengeluaran,</div>
+                <div className="font-semibold">Bendahara</div>
+                <div className="h-16"></div>
+                <div className="font-bold underline">Prasetyo Aji Siswoyo, S.Kom.</div>
+                <div>NIP. 19840421 201903 1 005</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       <ConfirmDialog
         isOpen={showOverwriteDialog}
@@ -895,6 +1289,40 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         title={calcTarget?.itemId ? `Kalkulator: ${calcTarget.itemKeterangan}` : "Kalkulator Biaya Perjalanan"}
         subtitle={`${calcTarget?.empNama || activeEmp.nama}${calcTarget?.itemDetail ? ` • ${calcTarget.itemDetail}` : ''}`}
         travelDuration={calculateDuration(suratData.tglBerangkat, suratData.tglKembali)}
+      />
+
+      <PrintCustomizationModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        documentType="rincian_biaya"
+        suratData={suratData}
+        selectedEmployees={selectedEmployees}
+        biayaMap={biayaMap}
+        logoUrl={logoUrl || ""}
+        onSuccess={(blob, filename) => {
+          handleSaveToHistory(true);
+          if (isAutoSyncEnabled() && getSavedAccessToken()) {
+            syncToGoogleDrive({
+              suratData,
+              selectedEmployees,
+              biayaMap: biayaMap || {},
+              title: `Rincian Biaya SPPD: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
+              pdfBlob: blob,
+              pdfFileName: filename
+            }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
+          }
+        }}
+      />
+
+      <GoogleSheetsExportModal
+        isOpen={isSheetsModalOpen}
+        onClose={() => setIsSheetsModalOpen(false)}
+        suratData={suratData}
+        selectedEmployees={selectedEmployees}
+        biayaMap={biayaMap}
+        onExportSuccess={() => {
+          handleSaveToHistory(true);
+        }}
       />
       </div>
     </div>

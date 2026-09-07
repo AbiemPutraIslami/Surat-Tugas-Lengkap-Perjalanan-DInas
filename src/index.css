@@ -31,7 +31,7 @@ body {
 }
 
 @media print {
-  /* Hide navigation, sidebar, headers, mobile bars, modals, tooltips, toasts, and non-printable action buttons */
+  /* Hide navigation, sidebar, headers, mobile bars, modals, tooltips, toasts, and non-printable elements */
   aside,
   header,
   nav,
@@ -44,16 +44,23 @@ body {
     display: none !important;
   }
 
+  /* Show dedicated print-only elements */
+  .print-only {
+    display: block !important;
+  }
+
   /* Reset body and container backgrounds for pristine print output */
   html, body {
     background: #ffffff !important;
     color: #000000 !important;
-    font-size: 12pt;
+    font-size: 11pt;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
     height: auto !important;
     overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   main {
@@ -71,8 +78,23 @@ body {
     background: transparent !important;
   }
 
+  .page-break-before {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .page-break-after {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .avoid-page-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
   @page {
-    margin: 1.5cm;
+    margin: 1.2cm;
     size: A4 portrait;
   }
 }

@@ -277,6 +277,28 @@ const emptySuratData: SuratData = {
             e.preventDefault();
             handleManualSave();
             break;
+          case 'p':
+            e.preventDefault();
+            if (activeTab === "surat" || activeTab === "biaya") {
+              window.dispatchEvent(new CustomEvent("sppd-trigger-print", {
+                detail: { activeTab }
+              }));
+            } else {
+              // Jika pengguna berada di tab lain, alihkan ke Surat Tugas atau Rincian Biaya lalu cetak
+              if (selectedEmployees.length > 0) {
+                setActiveTab("surat");
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent("sppd-trigger-print", {
+                    detail: { activeTab: "surat" }
+                  }));
+                }, 100);
+              } else {
+                toast.info("Pintasan Ctrl+P Siap", {
+                  description: "Buka tab Surat Tugas atau Rincian Biaya untuk mencetak dokumen A4 resmi."
+                });
+              }
+            }
+            break;
           case 'k':
             // Ctrl+K is used for Global Search; calculator uses Alt+C
             break;

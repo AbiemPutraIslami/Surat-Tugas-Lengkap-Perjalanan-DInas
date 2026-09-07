@@ -7,11 +7,12 @@ import { syncToGoogleDrive, isAutoSyncEnabled, getSavedAccessToken } from "@/lib
 import { getPenggunaAnggaran } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
+import { PrintCustomizationModal } from "./PrintCustomizationModal";
 import { 
   FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
   Zap, Save, BookOpen, ArrowRight, CloudUpload, Sparkles, 
   MapPin, Calendar, Users, CheckCircle2, FolderSync, ChevronRight, Check,
-  AlertCircle
+  AlertCircle, Printer, Sliders
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -49,6 +50,7 @@ export function TabSuratTugas({
   const [searchPegawai, setSearchPegawai] = useState("");
   const [isGeneratingWord, setIsGeneratingWord] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isGeneratingDeskripsi, setIsGeneratingDeskripsi] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
@@ -127,6 +129,29 @@ export function TabSuratTugas({
       unsubConfig();
     };
   }, []);
+
+  // Pintasan Keyboard Ctrl+P / Cmd+P
+  useEffect(() => {
+    const handlePrintEvent = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      if (customEvent.detail?.activeTab === "surat") {
+        if (selectedEmployees.length === 0) {
+          toast.error("Pilih Pegawai Terlebih Dahulu", {
+            description: "Tandai minimal 1 pegawai di daftar penugasan sebelum mencetak Surat Tugas."
+          });
+          return;
+        }
+        setIsPrintModalOpen(true);
+        toast.info("Pintasan Ctrl+P", {
+          description: "Membuka dialog Tata Letak & Cetak A4 Surat Tugas.",
+          duration: 2500
+        });
+      }
+    };
+
+    window.addEventListener("sppd-trigger-print", handlePrintEvent);
+    return () => window.removeEventListener("sppd-trigger-print", handlePrintEvent);
+  }, [selectedEmployees.length]);
 
   const handleSaveConfig = async () => {
     if (!newConfigName.trim()) {
@@ -652,6 +677,7 @@ export function TabSuratTugas({
           setEditingTemplateName={setEditingTemplateName}
           handleGenerate={handleGenerate}
           handleGeneratePdf={handleGeneratePdf}
+          onOpenPrintModal={() => setIsPrintModalOpen(true)}
           onNavigateToBiaya={onNavigateToBiaya}
         />
       </div>
@@ -784,6 +810,27 @@ export function TabSuratTugas({
         </Card>
       </div>
     </div>
+
+    <PrintCustomizationModal
+      isOpen={isPrintModalOpen}
+      onClose={() => setIsPrintModalOpen(false)}
+      documentType="surat_tugas"
+      suratData={suratData}
+      selectedEmployees={selectedEmployees}
+      logoUrl={logoUrl || ""}
+      onSuccess={(blob, filename) => {
+        if (isAutoSyncEnabled() && getSavedAccessToken()) {
+          syncToGoogleDrive({
+            suratData,
+            selectedEmployees,
+            biayaMap: biayaMap || {},
+            title: `Surat Tugas: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
+            pdfBlob: blob,
+            pdfFileName: filename
+          }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
+        }
+      }}
+    />
   </div>
 );
 }

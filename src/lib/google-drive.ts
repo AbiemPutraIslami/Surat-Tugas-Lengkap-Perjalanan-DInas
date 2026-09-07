@@ -179,10 +179,10 @@ export async function connectGoogleDrive(): Promise<string> {
       const activeClientId = getActiveGoogleClientId();
       const client = window.google.accounts.oauth2.initTokenClient({
         client_id: activeClientId,
-        scope: "https://www.googleapis.com/auth/drive.file",
+        scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file",
         callback: async (response) => {
           if (response.error || !response.access_token) {
-            return reject(new Error(response.error || "Gagal mendapatkan izin akses Google Drive"));
+            return reject(new Error(response.error || "Gagal mendapatkan izin akses Google Drive & Sheets"));
           }
 
           const token = response.access_token;

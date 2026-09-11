@@ -244,6 +244,21 @@ export function CalculatorModal({
               <Clock className="w-3 h-3" /> × {travelDuration} Hari (Dinas)
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              if (travelDuration > 0) {
+                setExpression(`410000*${travelDuration}`);
+              } else {
+                setExpression("410000");
+              }
+            }}
+            className="px-2 py-1 rounded bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-600/20 transition-colors border border-emerald-200 dark:border-emerald-800/50 flex items-center gap-1"
+            title="Tarif Uang Harian Standar Jawa Timur / Surabaya: Rp 410.000/hari"
+          >
+            <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+            Jatim 410rb{travelDuration > 0 ? ` × ${travelDuration}h` : "/hari"}
+          </button>
           {[
             { label: "+10rb", val: "+10000" },
             { label: "+50rb", val: "+50000" },

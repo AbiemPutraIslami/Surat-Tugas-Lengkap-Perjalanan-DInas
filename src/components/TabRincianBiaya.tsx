@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration, formatTanggal, formatNIP, getPenggunaAnggaran } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sliders, FileSpreadsheet } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sliders, FileSpreadsheet, Sparkles, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
@@ -14,6 +14,7 @@ import { CalculatorModal } from "./CalculatorModal";
 import { PrintCustomizationModal } from "./PrintCustomizationModal";
 import { GoogleSheetsExportModal } from "./GoogleSheetsExportModal";
 import { isAutoSyncEnabled, getSavedAccessToken, syncToGoogleDrive } from "@/lib/google-drive";
+import { isJawaTimurDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR } from "@/lib/rate-standards";
 
 interface Props {
   suratData: SuratData;
@@ -102,7 +103,120 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     initialValue: number;
   } | null>(null);
 
+  // Ref untuk melacak destinasi Jatim yang terakhir diproses otomatis
+  const lastAutoAppliedJatimRef = useRef<string>("");
+
+  // Otomatis merekam Uang Harian SBM Rp 410.000/hari apabila tempatTujuan mengandung kota di Jawa Timur (Surabaya, Malang, Jember, dll.)
+  useEffect(() => {
+    if (selectedEmployees.length === 0) return;
+    const isJatim = isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat);
+    if (!isJatim) {
+      lastAutoAppliedJatimRef.current = "";
+      return;
+    }
+
+    const currentDestinationKey = `${(suratData.tempatTujuan || "").trim().toLowerCase()}_${suratData.tglBerangkat}_${suratData.tglKembali}`;
+    const isNewDestination = lastAutoAppliedJatimRef.current !== currentDestinationKey;
+
+    const std = calculateStandardUangHarian(
+      suratData.tempatTujuan,
+      suratData.tglBerangkat,
+      suratData.tglKembali,
+      suratData.tempat
+    );
+
+    let hasChanges = false;
+    const map = { ...biayaMap };
+
+    selectedEmployees.forEach((emp) => {
+      const list = map[emp.id] ? [...map[emp.id]] : [];
+      const uhIndex = list.findIndex((item) => item.keterangan === "Uang Harian");
+
+      if (uhIndex === -1) {
+        // Belum ada item Uang Harian -> tambahkan field input biaya harian otomatis sebesar 410.000
+        list.unshift({
+          id: generateId(),
+          keterangan: "Uang Harian",
+          detail: std.detailText,
+          jumlah: std.totalJumlah,
+          dailyRate: STANDARD_RATE_JAWA_TIMUR,
+        });
+        map[emp.id] = list;
+        hasChanges = true;
+      } else if (isNewDestination || list[uhIndex].dailyRate === undefined || list[uhIndex].jumlah === 0) {
+        // Jika kota tujuan Jatim baru terdeteksi atau field input rate harian belum terisi
+        const item = list[uhIndex];
+        list[uhIndex] = {
+          ...item,
+          detail: item.detail || std.detailText,
+          jumlah: std.totalJumlah > 0 ? std.totalJumlah : STANDARD_RATE_JAWA_TIMUR,
+          dailyRate: STANDARD_RATE_JAWA_TIMUR,
+        };
+        map[emp.id] = list;
+        hasChanges = true;
+      }
+    });
+
+    if (isNewDestination) {
+      lastAutoAppliedJatimRef.current = currentDestinationKey;
+    }
+
+    if (hasChanges) {
+      setBiayaMap(map);
+    }
+  }, [
+    selectedEmployees,
+    suratData.tempatTujuan,
+    suratData.tglBerangkat,
+    suratData.tglKembali,
+    suratData.tempat,
+  ]);
+
+  const handleApplyStandardJatimToAll = () => {
+    const std = calculateStandardUangHarian(
+      suratData.tempatTujuan,
+      suratData.tglBerangkat,
+      suratData.tglKembali,
+      suratData.tempat
+    );
+    const map = { ...biayaMap };
+    selectedEmployees.forEach((emp) => {
+      const list = map[emp.id] ? [...map[emp.id]] : [];
+      const idx = list.findIndex((b) => b.keterangan === "Uang Harian");
+      if (idx > -1) {
+        list[idx] = {
+          ...list[idx],
+          detail: std.detailText,
+          dailyRate: std.dailyRate,
+          jumlah: std.totalJumlah,
+        };
+      } else {
+        list.unshift({
+          id: generateId(),
+          keterangan: "Uang Harian",
+          detail: std.detailText,
+          dailyRate: std.dailyRate,
+          jumlah: std.totalJumlah,
+        });
+      }
+      map[emp.id] = list;
+    });
+    setBiayaMap(map);
+    toast.success("Standar SBM Jatim Diterapkan", {
+      description: `Uang Harian Rp 410.000/hari (${std.effectiveDays} hari = Rp ${std.totalJumlah.toLocaleString("id-ID")}) berhasil terekam untuk ${selectedEmployees.length} pegawai.`,
+    });
+  };
+
   const getUangHarianDetail = () => {
+    const std = calculateStandardUangHarian(
+      suratData.tempatTujuan,
+      suratData.tglBerangkat,
+      suratData.tglKembali,
+      suratData.tempat
+    );
+    if (std.isJatim) {
+      return std.detailText;
+    }
     const kota = suratData.tempatTujuan || "Kota Tujuan";
     const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
     const hari = durasi > 0 ? durasi : "...";
@@ -123,16 +237,31 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
     if (newVal === "Uang Harian") {
       const isKetua = selectedEmployees.length > 0 && empId === selectedEmployees[0].id;
+      const std = calculateStandardUangHarian(
+        suratData.tempatTujuan,
+        suratData.tglBerangkat,
+        suratData.tglKembali,
+        suratData.tempat
+      );
+
       if (!isKetua && selectedEmployees.length > 0) {
         const ketuaId = selectedEmployees[0].id;
         const ketuaUh = (map[ketuaId] || []).find(b => b.keterangan === 'Uang Harian');
-        if (ketuaUh) {
+        if (ketuaUh && ketuaUh.jumlah > 0) {
           detail = ketuaUh.detail || "";
           jumlah = ketuaUh.jumlah || 0;
           dailyRate = ketuaUh.dailyRate;
+        } else if (std.isJatim) {
+          detail = std.detailText;
+          jumlah = std.totalJumlah;
+          dailyRate = std.dailyRate;
         } else {
           detail = getUangHarianDetail();
         }
+      } else if (std.isJatim) {
+        detail = std.detailText;
+        jumlah = std.totalJumlah;
+        dailyRate = std.dailyRate;
       } else {
         detail = getUangHarianDetail();
       }
@@ -160,15 +289,30 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       let newDailyRate = item.dailyRate;
 
       if (field === 'keterangan' && value === 'Uang Harian') {
+        const std = calculateStandardUangHarian(
+          suratData.tempatTujuan,
+          suratData.tglBerangkat,
+          suratData.tglKembali,
+          suratData.tempat
+        );
+
         if (!isKetua && selectedEmployees.length > 0) {
            const ketuaUh = (map[selectedEmployees[0].id] || []).find(b => b.keterangan === 'Uang Harian');
-           if (ketuaUh) {
+           if (ketuaUh && ketuaUh.jumlah > 0) {
                newDetail = ketuaUh.detail;
                newJumlah = ketuaUh.jumlah;
                newDailyRate = ketuaUh.dailyRate;
+           } else if (std.isJatim) {
+               newDetail = std.detailText;
+               newJumlah = std.totalJumlah;
+               newDailyRate = std.dailyRate;
            } else {
                newDetail = newDetail || getUangHarianDetail();
            }
+        } else if (std.isJatim) {
+           newDetail = std.detailText;
+           newJumlah = std.totalJumlah;
+           newDailyRate = std.dailyRate;
         } else {
            if (!newDetail) newDetail = getUangHarianDetail();
         }
@@ -179,12 +323,17 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
       // Sync Uang Harian to all other employees if the changed item is from Ketua, and is Uang Harian
       const updatedItem = map[empId][idx];
-      if (isKetua && updatedItem.keterangan === 'Uang Harian' && (field === 'jumlah' || field === 'detail' || field === 'keterangan')) {
+      if (isKetua && updatedItem.keterangan === 'Uang Harian' && (field === 'jumlah' || field === 'detail' || field === 'keterangan' || field === 'dailyRate')) {
          selectedEmployees.slice(1).forEach(emp => {
             if (map[emp.id]) {
                 const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');
                 if (uhIdx > -1) {
-                    map[emp.id][uhIdx] = { ...map[emp.id][uhIdx], detail: updatedItem.detail, jumlah: updatedItem.jumlah };
+                    map[emp.id][uhIdx] = { 
+                      ...map[emp.id][uhIdx], 
+                      detail: updatedItem.detail, 
+                      jumlah: updatedItem.jumlah,
+                      dailyRate: updatedItem.dailyRate
+                    };
                 }
             }
          });
@@ -449,6 +598,38 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           </div>
         </div>
       )}
+
+      {isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) && (
+        <div className="p-3.5 bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-blue-900 dark:text-blue-100 flex items-center gap-1.5 flex-wrap">
+                <span>Tujuan Wilayah Jawa Timur Terdeteksi ({suratData.tempatTujuan || "Surabaya/Jatim"})</span>
+                <span className="px-1.5 py-0.5 rounded bg-blue-200/80 dark:bg-blue-800/80 text-blue-800 dark:text-blue-200 text-[10px] font-mono font-semibold">
+                  SBM Rp 410.000 / hari
+                </span>
+              </div>
+              <div className="text-[11px] text-blue-700 dark:text-blue-300 mt-0.5">
+                Uang Harian otomatis terekam Rp 410.000 per hari ({calculateDuration(suratData.tglBerangkat, suratData.tglKembali) > 0 ? calculateDuration(suratData.tglBerangkat, suratData.tglKembali) : 1} hari = Rp {(410000 * (calculateDuration(suratData.tglBerangkat, suratData.tglKembali) > 0 ? calculateDuration(suratData.tglBerangkat, suratData.tglKembali) : 1)).toLocaleString("id-ID")} per personil).
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 font-semibold shadow-2xs"
+              onClick={handleApplyStandardJatimToAll}
+            >
+              Terapkan SBM ke Semua ({selectedEmployees.length})
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 relative">
       {/* Quick horizontal employee selector on mobile */}
       <div className="lg:hidden col-span-1">
@@ -673,13 +854,24 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                                     value={item.detail || ""} 
                                     onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
                                   />
-                                  <div className="flex items-center gap-1 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-900/50 px-1.5 h-8 w-[130px] shrink-0">
-                                    <Label className="text-[9px] text-slate-500 font-medium whitespace-nowrap">Rate:</Label>
+                                  <div 
+                                    className={`flex items-center gap-1.5 border rounded-md px-2 h-8 w-[160px] shrink-0 shadow-2xs transition-colors ${
+                                      isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                        ? "border-blue-300 dark:border-blue-700 bg-blue-50/80 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100"
+                                        : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50"
+                                    }`}
+                                    title="Field Input Biaya Harian (Otomatis Rp 410.000 untuk tujuan Jawa Timur)"
+                                  >
+                                    <Label className="text-[9px] font-bold whitespace-nowrap opacity-85">Biaya Harian:</Label>
                                     <Input
                                       type="text"
                                       inputMode="numeric"
-                                      className="h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono font-medium px-1.5 border-slate-300 dark:border-slate-600 w-full"
-                                      placeholder="0"
+                                      className={`h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono font-bold px-1.5 border w-full ${
+                                        isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                          ? "border-blue-300 dark:border-blue-600 text-blue-900 dark:text-blue-100"
+                                          : "border-slate-300 dark:border-slate-600"
+                                      }`}
+                                      placeholder="410.000"
                                       value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
                                       onChange={e => {
                                         const val = e.target.value.replace(/\D/g, "");
@@ -688,8 +880,36 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                                         const idx = map[activeEmp.id].findIndex(i => i.id === item.id);
                                         if (idx > -1) {
                                           const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
-                                          const jumlah = numVal * (durasi > 0 ? durasi : 0);
-                                          map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah };
+                                          const effectiveDays = durasi > 0 ? durasi : 1;
+                                          const jumlah = numVal * effectiveDays;
+                                          const isKetua = selectedEmployees.length > 0 && activeEmp.id === selectedEmployees[0].id;
+                                          
+                                          let updatedDetail = item.detail || "";
+                                          if (updatedDetail.includes("(@Rp")) {
+                                            updatedDetail = `${updatedDetail.split("(@Rp")[0].trim()} (@Rp ${numVal.toLocaleString("id-ID")})`;
+                                          } else if (updatedDetail && numVal > 0) {
+                                            updatedDetail = `${updatedDetail} (@Rp ${numVal.toLocaleString("id-ID")})`;
+                                          }
+
+                                          map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah, detail: updatedDetail };
+
+                                          // Sinkronisasi otomatis ke seluruh anggota jika diubah pada Ketua
+                                          if (isKetua) {
+                                            selectedEmployees.slice(1).forEach(emp => {
+                                              if (map[emp.id]) {
+                                                const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');
+                                                if (uhIdx > -1) {
+                                                  map[emp.id][uhIdx] = {
+                                                    ...map[emp.id][uhIdx],
+                                                    dailyRate: numVal,
+                                                    jumlah,
+                                                    detail: updatedDetail
+                                                  };
+                                                }
+                                              }
+                                            });
+                                          }
+
                                           setBiayaMap(map);
                                         }
                                       }}

@@ -5,6 +5,7 @@ import { generateWord } from "@/lib/doc-generator";
 import { generateSuratTugasPDF } from "@/lib/pdf-generator";
 import { syncToGoogleDrive, isAutoSyncEnabled, getSavedAccessToken } from "@/lib/google-drive";
 import { getPenggunaAnggaran } from "@/lib/utils";
+import { isJawaTimurDestination } from "@/lib/rate-standards";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { PrintCustomizationModal } from "./PrintCustomizationModal";
@@ -583,10 +584,35 @@ export function TabSuratTugas({
                   <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
-                  <Tooltip content="Nama kota tempat instansi/hotel berada" className="w-full">
-                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Jakarta" />
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
+                    {isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60 animate-in fade-in">
+                        <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        Jatim • SBM Rp 410.000/hari
+                      </span>
+                    )}
+                  </div>
+                  <Tooltip content="Nama kota tempat instansi/hotel berada (Otomatis merekam SBM Rp 410.000 untuk Surabaya & Jawa Timur)" className="w-full">
+                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Surabaya / Jakarta" />
                   </Tooltip>
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium mr-0.5">Pilihan Jatim:</span>
+                    {["Surabaya", "Sidoarjo", "Malang", "Banyuwangi", "Jember", "Gresik"].map((city) => (
+                      <button
+                        key={city}
+                        type="button"
+                        onClick={() => setSuratData({ ...suratData, tempatTujuan: city })}
+                        className={`text-[10px] px-1.5 py-0.5 rounded transition-all border ${
+                          suratData.tempatTujuan?.toLowerCase() === city.toLowerCase()
+                            ? "bg-blue-600 text-white border-blue-600 font-semibold shadow-2xs"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200/80 dark:border-slate-700"
+                        }`}
+                      >
+                        {city}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

@@ -5,8 +5,8 @@
 import React, { useState, useEffect } from "react";
 import { 
   Users, FileText, Banknote, Navigation, History, RefreshCw, AlertTriangle, 
-  ShieldCheck, LogOut, Sun, Moon, Calculator, ChevronRight, ArrowRight, 
-  PanelLeftClose, PanelLeftOpen, MapPin, Sparkles, FolderOpen, FolderSync, Cloud, Loader2,
+  ShieldCheck, LogOut, Calculator, ChevronRight, ArrowRight, 
+  PanelLeftClose, PanelLeftOpen, MapPin, Sparkles, FolderOpen, Cloud, Loader2,
   Lock, Unlock, Eye, EyeOff, Search
 } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
@@ -15,9 +15,7 @@ import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
-import { GoogleDriveSyncModal } from "./components/GoogleDriveSyncModal";
 import { GlobalSearchBar } from "./components/GlobalSearchBar";
-import { getCurrentSyncState, subscribeGoogleDriveState, syncToGoogleDrive } from "./lib/google-drive";
 import { cn, getPenggunaAnggaran, calculateDuration } from "./lib/utils";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
@@ -52,24 +50,13 @@ const emptySuratData: SuratData = {
   export default function App() {
   const { user, role, logout } = useAuth();
 
-  // Theme state
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    const saved = localStorage.getItem("sppd_theme");
-    return (saved as "light" | "dark") || "light";
-  });
-
+  // Enforce clean light mode
   useEffect(() => {
-    localStorage.setItem("sppd_theme", theme);
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
+    try {
+      localStorage.removeItem("sppd_theme");
       document.documentElement.classList.remove("dark");
-    }
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === "light" ? "dark" : "light");
-  };
+    } catch (e) {}
+  }, []);
 
   // Validasi & verifikasi integritas database pegawai terhadap localStorage saat aplikasi dimuat/reload
   useEffect(() => {
@@ -174,15 +161,6 @@ const emptySuratData: SuratData = {
   });
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [driveSyncOpen, setDriveSyncOpen] = useState(false);
-  const [driveSyncState, setDriveSyncState] = useState(getCurrentSyncState());
-
-  useEffect(() => {
-    const unsub = subscribeGoogleDriveState((state) => {
-      setDriveSyncState(state);
-    });
-    return unsub;
-  }, []);
 
   // Auto-Save feature to HistoryDB
   const handleLoadHistory = (surat: SuratData, emps: Employee[], biaya: BiayaPegawaiMap, id?: string) => {
@@ -228,16 +206,6 @@ const emptySuratData: SuratData = {
       toast.success("Draf berhasil disimpan", {
         description: title
       });
-
-      // Background auto-sync to Google Drive if active
-      if (driveSyncState.isConnected && driveSyncState.autoSync) {
-        syncToGoogleDrive({
-          suratData,
-          selectedEmployees,
-          biayaMap,
-          title
-        }).catch(console.warn);
-      }
     } catch (e) {
       console.error(e);
       toast.error("Gagal menyimpan draf");
@@ -410,52 +378,7 @@ const emptySuratData: SuratData = {
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Tooltip content="Pencarian Cepat Pegawai & Riwayat (Ctrl+K)">
-            <Button 
-              onClick={() => setIsMobileSearchOpen(true)} 
-              variant="outline" 
-              size="sm" 
-              className="w-8 h-8 p-0 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:text-blue-600 hover:border-blue-300"
-            >
-              <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            </Button>
-          </Tooltip>
-          <Tooltip content="Sinkronisasi Cloud Google Drive">
-            <Button 
-              onClick={() => setDriveSyncOpen(true)} 
-              variant="outline" 
-              size="sm" 
-              className={cn(
-                "w-8 h-8 p-0 border relative",
-                driveSyncState.isConnected 
-                  ? "border-blue-300 dark:border-blue-800 text-blue-600 bg-blue-50/60 dark:bg-blue-950/30" 
-                  : "border-slate-200 dark:border-slate-800 text-slate-500"
-              )}
-            >
-              {driveSyncState.isSyncing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-              ) : (
-                <FolderSync className="w-3.5 h-3.5" />
-              )}
-              {driveSyncState.isConnected && (
-                <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
-              )}
-            </Button>
-          </Tooltip>
-          <Tooltip content="Kalkulator Cepat SPPD (Alt+C)">
-            <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800">
-              <Calculator className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            </Button>
-          </Tooltip>
-          <Tooltip content="Mulai Surat Baru (Bersihkan Form)">
-            <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-dashed border-slate-300 dark:border-slate-700">
-              <RefreshCw className="w-3.5 h-3.5"/>
-            </Button>
-          </Tooltip>
-          <Button onClick={toggleTheme} variant="ghost" size="sm" className="w-8 h-8 p-0 text-slate-500">
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </Button>
-          <Button onClick={logout} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-slate-200 dark:border-slate-800 hover:text-red-600">
+          <Button onClick={logout} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-slate-200 hover:text-red-600" title="Keluar Akun">
             <LogOut className="w-3.5 h-3.5" />
           </Button>
         </div>
@@ -645,21 +568,6 @@ const emptySuratData: SuratData = {
                 </div>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-slate-500">Alt+C</span>
               </button>
-
-              <button
-                onClick={() => setDriveSyncOpen(true)}
-                className="w-full px-2.5 py-2 text-xs font-medium flex items-center justify-between rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <FolderSync className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Cloud Sync (Drive)</span>
-                </div>
-                {driveSyncState.isConnected ? (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" title="Terhubung" />
-                ) : (
-                  <span className="text-[10px] text-slate-400">Offline</span>
-                )}
-              </button>
             </div>
 
             {/* Live Draft Summary Widget in Sidebar */}
@@ -718,16 +626,11 @@ const emptySuratData: SuratData = {
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 capitalize">{role || 'User'}</div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button onClick={toggleTheme} variant="outline" size="sm" className="flex-1 justify-center h-8 text-xs border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                {theme === 'dark' ? <Sun className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> : <Moon className="w-3.5 h-3.5 mr-1.5 text-slate-500" />}
-                <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
+            <div className="flex items-center">
+              <Button onClick={logout} variant="outline" size="sm" className="w-full justify-center h-8 text-xs border-slate-200 bg-white text-slate-600 hover:text-red-600 hover:bg-red-50">
+                <LogOut className="w-3.5 h-3.5 mr-1.5" />
+                <span>Keluar Akun</span>
               </Button>
-              <Tooltip content="Keluar Akun">
-                <Button onClick={logout} variant="outline" size="sm" className="w-8 h-8 p-0 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
-                  <LogOut className="w-3.5 h-3.5" />
-                </Button>
-              </Tooltip>
             </div>
           </div>
         </aside>
@@ -783,9 +686,9 @@ const emptySuratData: SuratData = {
 
       {/* MAIN CONTENT AREA */}
       <main className="w-full flex-1 min-h-0 flex flex-col bg-slate-50 dark:bg-slate-950 overflow-hidden">
-        {/* DESKTOP TOP BAR WITH WORKFLOW STEPPER */}
+        {/* DESKTOP TOP BAR */}
         <header className="hidden md:flex h-14 px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 items-center justify-between shrink-0 z-30 shadow-2xs">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
               className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -794,150 +697,23 @@ const emptySuratData: SuratData = {
               {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
             </button>
 
-            {/* Interactive 3-Step Workflow Stepper */}
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setActiveTab("surat")}
-                className={cn(
-                  "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
-                  activeTab === "surat"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                )}
-              >
-                <span className={cn(
-                  "w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold",
-                  activeTab === "surat" ? "bg-white text-blue-600" : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                )}>1</span>
-                <span>Surat Tugas</span>
-                {selectedEmployees.length > 0 && (
-                  <span className={cn(
-                    "text-[10px] px-1.5 py-0.2 rounded-full font-semibold",
-                    activeTab === "surat" ? "bg-blue-500 text-white" : "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300"
-                  )}>
-                    {selectedEmployees.length} Pegawai
-                  </span>
-                )}
-              </button>
-
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-700" />
-
-              <button
-                onClick={() => setActiveTab("biaya")}
-                className={cn(
-                  "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
-                  activeTab === "biaya"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                )}
-              >
-                <span className={cn(
-                  "w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold",
-                  activeTab === "biaya" ? "bg-white text-blue-600" : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                )}>2</span>
-                <span>Rincian Biaya</span>
-                {grandTotalBiaya > 0 && (
-                  <span className={cn(
-                    "text-[10px] px-1.5 py-0.2 rounded-full font-semibold",
-                    activeTab === "biaya" ? "bg-blue-500 text-white" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"
-                  )}>
-                    {grandTotalBiaya >= 1000000 ? `Rp ${(grandTotalBiaya / 1000000).toFixed(1)}jt` : `Rp ${(grandTotalBiaya / 1000).toFixed(0)}rb`}
-                  </span>
-                )}
-              </button>
-
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-700" />
-
-              <button
-                onClick={() => setActiveTab("riwayat")}
-                className={cn(
-                  "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
-                  activeTab === "riwayat"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                )}
-              >
-                <span className={cn(
-                  "w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold",
-                  activeTab === "riwayat" ? "bg-white text-blue-600" : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                )}>3</span>
-                <span>Riwayat & Arsip</span>
-              </button>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                {activeTab === "surat" && "Surat Perintah Tugas"}
+                {activeTab === "biaya" && "Rincian Biaya & Kuitansi SPPD"}
+                {activeTab === "riwayat" && "Riwayat & Arsip Dokumen"}
+                {activeTab === "master" && "Data Master Pegawai"}
+                {activeTab === "users" && "Manajemen Pengguna"}
+              </h2>
+              {suratData.tempatTujuan && activeTab === "surat" && (
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                  {suratData.tempatTujuan}
+                </span>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Global Search Bar (Simultaneous Selected Employees & History Search) */}
-            <GlobalSearchBar
-              selectedEmployees={selectedEmployees}
-              biayaMap={biayaMap}
-              onNavigateToTab={(tab) => setActiveTab(tab)}
-              onLoadHistory={handleLoadHistory}
-              isMobileModalOpen={isMobileSearchOpen}
-              onCloseMobileModal={() => setIsMobileSearchOpen(false)}
-            />
-
-            {/* Destination & Duration Quick Tag */}
-            {suratData.tempatTujuan && (
-              <div className="hidden 2xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60">
-                <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
-                <span className="max-w-[130px] truncate">{suratData.tempatTujuan}</span>
-                {travelDays > 0 && <span className="text-slate-400">• {travelDays} Hari</span>}
-              </div>
-            )}
-
-            <Tooltip content="Pencarian Cepat Pegawai & Riwayat (Ctrl+K)">
-              <Button 
-                onClick={() => setIsMobileSearchOpen(true)} 
-                variant="outline" 
-                size="sm" 
-                className="md:hidden h-8 w-8 p-0 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
-              >
-                <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              </Button>
-            </Tooltip>
-
-            <Tooltip content="Kalkulator Cepat SPPD (Alt+C)">
-              <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="h-8 px-2.5 gap-1.5 text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800">
-                <Calculator className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span className="hidden xl:inline font-medium">Kalkulator</span>
-              </Button>
-            </Tooltip>
-
-            <Tooltip content="Sinkronisasi Cloud Google Drive (Multi-Device)">
-              <Button 
-                onClick={() => setDriveSyncOpen(true)} 
-                variant="outline" 
-                size="sm" 
-                className={cn(
-                  "h-8 px-2.5 gap-1.5 text-xs font-medium transition-colors border",
-                  driveSyncState.isConnected 
-                    ? "bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/60 hover:bg-blue-100" 
-                    : "text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-blue-300"
-                )}
-              >
-                {driveSyncState.isSyncing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                ) : (
-                  <FolderSync className={cn("w-3.5 h-3.5", driveSyncState.isConnected ? "text-blue-600 dark:text-blue-400" : "text-slate-500")} />
-                )}
-                <span className="hidden xl:inline font-medium">Google Drive</span>
-                {driveSyncState.isConnected && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-950" />
-                )}
-              </Button>
-            </Tooltip>
-
-            <Tooltip content="Mulai Surat Baru (Bersihkan Form)">
-              <Button onClick={() => setResetConfirmOpen(true)} variant="outline" size="sm" className="h-8 px-2.5 gap-1.5 text-xs text-slate-700 dark:text-slate-300 border-dashed border-slate-300 dark:border-slate-700">
-                <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden xl:inline font-medium">Surat Baru</span>
-              </Button>
-            </Tooltip>
-
-            <Button onClick={toggleTheme} variant="ghost" size="sm" className="w-8 h-8 p-0 text-slate-500">
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </Button>
           </div>
         </header>
 
@@ -966,7 +742,6 @@ const emptySuratData: SuratData = {
                     role={role}
                     email={user?.email || ""}
                     onNavigateToBiaya={() => setActiveTab("biaya")}
-                    onOpenCloudSync={() => setDriveSyncOpen(true)}
                   />
                 )}
                 
@@ -1027,22 +802,6 @@ const emptySuratData: SuratData = {
         title="Kalkulator Cepat SPPD"
         subtitle="Alat bantu hitung biaya riil, uang harian, dan tiket dinas"
         travelDuration={0}
-      />
-
-      <GoogleDriveSyncModal
-        open={driveSyncOpen}
-        onOpenChange={setDriveSyncOpen}
-        suratData={suratData}
-        selectedEmployees={selectedEmployees}
-        biayaMap={biayaMap}
-        logoUrl={logoUrl}
-        onLoadFromDrive={(data) => {
-          setSuratData(data.suratData);
-          setSelectedEmployees(data.selectedEmployees);
-          setBiayaMap(data.biayaMap);
-          setActiveHistoryId(null);
-          setActiveTab("surat");
-        }}
       />
     </div>
   );

@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
-import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem } from "@/lib/database";
+import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
-import { generateSuratTugasPDF } from "@/lib/pdf-generator";
-import { syncToGoogleDrive, isAutoSyncEnabled, getSavedAccessToken } from "@/lib/google-drive";
 import { getPenggunaAnggaran } from "@/lib/utils";
 import { isJawaTimurDestination } from "@/lib/rate-standards";
-import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip } from "./ui";
+import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
-import { PrintCustomizationModal } from "./PrintCustomizationModal";
 import { 
   FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
-  Zap, Save, BookOpen, ArrowRight, CloudUpload, Sparkles, 
-  MapPin, Calendar, Users, CheckCircle2, FolderSync, ChevronRight, Check,
-  AlertCircle, Printer, Sliders
+  Save, BookOpen, ArrowRight, Sparkles, 
+  MapPin, Calendar, Users, CheckCircle2, ChevronRight, Check,
+  AlertCircle, Printer, Sliders, UserPlus, X
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,7 +24,6 @@ interface Props {
   role?: string;
   email?: string;
   onNavigateToBiaya?: () => void;
-  onOpenCloudSync?: () => void;
 }
 
 export function TabSuratTugas({ 
@@ -39,8 +35,7 @@ export function TabSuratTugas({
   logoUrl,
   role, 
   email, 
-  onNavigateToBiaya,
-  onOpenCloudSync
+  onNavigateToBiaya
 }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
   const [savedTemplates, setSavedTemplates] = useState<TemplateItem[]>([]);
@@ -50,9 +45,15 @@ export function TabSuratTugas({
   const [templateFile, setTemplateFile] = useState<{name: string, content: string | ArrayBuffer, id?: string} | null>(null);
   const [searchPegawai, setSearchPegawai] = useState("");
   const [isGeneratingWord, setIsGeneratingWord] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [isGeneratingDeskripsi, setIsGeneratingDeskripsi] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddForm, setQuickAddForm] = useState({
+    nama: "",
+    nip: "",
+    pangkat: "",
+    golongan: "",
+    jabatan: "",
+    bidang: "Sekretariat"
+  });
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -68,41 +69,30 @@ export function TabSuratTugas({
     new Date(suratData.tglKembali) < new Date(suratData.tglBerangkat)
   );
 
-  const handleGenerateDeskripsi = async () => {
-    if (!suratData.maksudPerjalanan) {
-      toast.error("Data Kurang", { description: "Isi terlebih dahulu judul singkat perjalanan dinas untuk dikembangkan." });
+  const handleQuickAddEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickAddForm.nama.trim()) {
+      toast.error("Nama Pegawai Wajib Diisi");
       return;
     }
 
-    setIsGeneratingDeskripsi(true);
-    const toastId = toast.loading("Mengembangkan deskripsi dengan AI...");
-    try {
-      const response = await fetch("/api/generate-description", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ text: suratData.maksudPerjalanan }),
-      });
+    const newEmp: Employee = {
+      id: `emp-${Date.now()}`,
+      nama: quickAddForm.nama.trim(),
+      nip: quickAddForm.nip.trim() || "-",
+      pangkat: quickAddForm.pangkat.trim() || "-",
+      golongan: quickAddForm.golongan.trim() || "-",
+      jabatan: quickAddForm.jabatan.trim() || "Staff",
+      bidang: quickAddForm.bidang || "Sekretariat"
+    };
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Gagal menghubungi server untuk AI");
-      }
-
-      const data = await response.json();
-      if (data.result) {
-        setSuratData({ ...suratData, maksudPerjalanan: data.result });
-        toast.success("Deskripsi berhasil dikembangkan.", { id: toastId });
-      } else {
-        throw new Error("Respon kosong dari server");
-      }
-    } catch (err: any) {
-      console.error(err);
-      toast.error("Gagal Mengembangkan Deskripsi", { id: toastId, description: err.message });
-    } finally {
-      setIsGeneratingDeskripsi(false);
-    }
+    await EmployeeDB.add(newEmp);
+    setSelectedEmployees([...selectedEmployees, newEmp]);
+    setIsQuickAddOpen(false);
+    setQuickAddForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "Sekretariat" });
+    toast.success("Pegawai Berhasil Ditambahkan", {
+      description: `${newEmp.nama} langsung dipilih untuk surat tugas ini.`
+    });
   };
 
 
@@ -112,12 +102,17 @@ export function TabSuratTugas({
     });
     const unsubTpl = TemplateDB.subscribe((templates) => {
       setSavedTemplates(templates);
-      if (templates.length > 0 && !templateFile) {
-        setTemplateFile({ 
-          id: templates[0].id, 
-          name: templates[0].name, 
-          content: templates[0].content 
+      if (templates.length > 0) {
+        const activeId = localStorage.getItem("sppd_active_template_id");
+        const found = activeId ? templates.find(t => t.id === activeId) : null;
+        const toSelect = found || templates[0];
+        setTemplateFile(prev => {
+          if (!prev) return toSelect;
+          const stillExists = templates.find(t => t.id === prev.id);
+          return stillExists || toSelect;
         });
+      } else {
+        setTemplateFile(null);
       }
     });
     const unsubConfig = ConfigDB.subscribe((data) => {
@@ -130,29 +125,6 @@ export function TabSuratTugas({
       unsubConfig();
     };
   }, []);
-
-  // Pintasan Keyboard Ctrl+P / Cmd+P
-  useEffect(() => {
-    const handlePrintEvent = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail?.activeTab === "surat") {
-        if (selectedEmployees.length === 0) {
-          toast.error("Pilih Pegawai Terlebih Dahulu", {
-            description: "Tandai minimal 1 pegawai di daftar penugasan sebelum mencetak Surat Tugas."
-          });
-          return;
-        }
-        setIsPrintModalOpen(true);
-        toast.info("Pintasan Ctrl+P", {
-          description: "Membuka dialog Tata Letak & Cetak A4 Surat Tugas.",
-          duration: 2500
-        });
-      }
-    };
-
-    window.addEventListener("sppd-trigger-print", handlePrintEvent);
-    return () => window.removeEventListener("sppd-trigger-print", handlePrintEvent);
-  }, [selectedEmployees.length]);
 
   const handleSaveConfig = async () => {
     if (!newConfigName.trim()) {
@@ -217,35 +189,73 @@ export function TabSuratTugas({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
-      const buffer = await file.arrayBuffer();
-      const base64 = arrayBufferToBase64(buffer);
-      
+      if (!file.name.toLowerCase().endsWith(".docx")) {
+        toast.error("Format Berkas Tidak Sesuai", {
+          description: "Harap unggah berkas template Word dengan ekstensi .docx"
+        });
+        return;
+      }
+
+      const toastId = toast.loading(`Menyimpan template "${file.name}"...`);
       try {
-        const newId = crypto.randomUUID?.() || Date.now().toString();
-        const newTemplate = { id: newId, name: file.name, content: base64 };
+        const buffer = await file.arrayBuffer();
+        const base64 = arrayBufferToBase64(buffer);
+
+        // Auto-disambiguate name if identical name already exists in catalog
+        let templateName = file.name;
+        const baseName = file.name.replace(/\.docx$/i, "");
+        const existingSameName = savedTemplates.some(t => t.name.toLowerCase() === file.name.toLowerCase());
+        if (existingSameName) {
+          let count = 2;
+          while (savedTemplates.some(t => t.name.toLowerCase() === `${baseName} (${count}).docx`.toLowerCase())) {
+            count++;
+          }
+          templateName = `${baseName} (${count}).docx`;
+        }
+
+        // Generate guaranteed unique key for storage isolation
+        const newId = `tpl_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+        const newTemplate: TemplateItem = {
+          id: newId,
+          name: templateName,
+          content: base64,
+          createdAt: new Date().toISOString(),
+          sizeBytes: buffer.byteLength
+        };
+        
         await TemplateDB.add(newTemplate);
-        
         setTemplateFile(newTemplate);
+        localStorage.setItem("sppd_active_template_id", newId);
         
-        toast.success("Template berhasil disimpan!");
-      } catch (err) {
-        toast.error("Gagal menyimpan template.", { description: "Penyimpanan browser penuh atau file terlalu besar. Template tetap dapat digunakan pada sesi ini, namun akan hilang saat dimuat ulang." });
-        setTemplateFile({ name: file.name, content: buffer });
+        toast.success("Template Berhasil Disimpan!", {
+          id: toastId,
+          description: `Disimpan dengan kunci unik (${templateName}). Template sebelumnya tetap aman.`
+        });
+      } catch (err: any) {
+        toast.error("Gagal menyimpan template.", {
+          id: toastId,
+          description: err?.message || "Terjadi kesalahan saat menyimpan ke penyimpanan browser."
+        });
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
     }
   };
 
   const handleDeleteTemplate = async (id: string, name: string) => {
     await TemplateDB.delete(id);
-    if (templateFile?.id === id) {
-      setTemplateFile(null); // will be auto updated by subscribe if there's >1
+    const activeId = localStorage.getItem("sppd_active_template_id");
+    if (activeId === id) {
+      localStorage.removeItem("sppd_active_template_id");
     }
     if (fileInputRef.current) fileInputRef.current.value = '';
-    toast.success(`Template ${name} dihapus.`);
+    toast.success(`Template "${name}" dihapus.`);
   };
 
   const selectTemplate = (template: TemplateItem) => {
     setTemplateFile(template);
+    localStorage.setItem("sppd_active_template_id", template.id);
+    toast.success(`Template aktif: ${template.name}`);
   };
 
   const handleRenameTemplate = async (id: string, originalName: string) => {
@@ -304,20 +314,27 @@ export function TabSuratTugas({
         buffer = templateFile.content;
       }
       await generateWord(buffer, suratData, selectedEmployees);
+
+      // Auto-save generated document into HistoryDB so it is permanently archived
+      try {
+        const title = `${suratData.maksudPerjalanan || "Surat Tugas"} - ${suratData.tempatTujuan || "Dinas"}`;
+        const historyId = `sppd-${Date.now()}`;
+        await HistoryDB.add({
+          id: historyId,
+          createdAt: new Date().toISOString(),
+          title: title,
+          suratData: { ...suratData },
+          selectedEmployees: [...selectedEmployees],
+          biayaMap: biayaMap || {}
+        }, email);
+      } catch (saveErr) {
+        console.warn("Auto-save to history on generate:", saveErr);
+      }
+
       toast.success("Dokumen Berhasil Dibuat", {
         id: toastId,
-        description: "Surat tugas telah diproses dan diunduh secara otomatis."
+        description: "Surat tugas telah diproses, diunduh, dan dicatat di Riwayat."
       });
-
-      // Background auto-sync to Google Drive if active
-      if (isAutoSyncEnabled() && getSavedAccessToken()) {
-        syncToGoogleDrive({
-          suratData,
-          selectedEmployees,
-          biayaMap: biayaMap || {},
-          title: `Surat Tugas: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`
-        }).catch((e) => console.warn("Background auto-sync error:", e));
-      }
     } catch (err: any) {
       toast.error("Generasi Dokumen Gagal", {
         id: toastId,
@@ -328,156 +345,8 @@ export function TabSuratTugas({
     }
   };
 
-  const handleGeneratePdf = async () => {
-    if (selectedEmployees.length === 0) {
-      toast.error("Daftar Penugasan Kosong", {
-        description: "Minimal 1 pegawai harus dipilih dari daftar pegawai sebelum mencetak PDF."
-      });
-      return;
-    }
-
-    if (suratData.tglSurat && suratData.tglBerangkat && new Date(suratData.tglSurat) > new Date(suratData.tglBerangkat)) {
-      toast.error("Tanggal Tidak Valid", {
-        description: "Tanggal Surat tidak boleh lebih dari Tanggal Berangkat."
-      });
-      return;
-    }
-
-    if (suratData.tglBerangkat && suratData.tglKembali && new Date(suratData.tglBerangkat) > new Date(suratData.tglKembali)) {
-      toast.error("Tanggal Tidak Valid", {
-        description: "Tanggal Berangkat tidak boleh lebih dari Tanggal Kembali."
-      });
-      return;
-    }
-
-    const toastId = toast.loading("Sedang menyusun dokumen resmi PDF...");
-    setIsGeneratingPdf(true);
-
-    try {
-      const { blob, filename } = generateSuratTugasPDF(suratData, selectedEmployees, logoUrl, { save: true });
-      
-      toast.success("Dokumen PDF Berhasil Dibuat", {
-        id: toastId,
-        description: `${filename} berhasil diunduh tanpa memerlukan Microsoft Word.`
-      });
-
-      // Background auto-sync to Google Drive (including generated PDF blob)
-      if (isAutoSyncEnabled() && getSavedAccessToken()) {
-        syncToGoogleDrive({
-          suratData,
-          selectedEmployees,
-          biayaMap: biayaMap || {},
-          title: `Surat Tugas: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
-          pdfBlob: blob,
-          pdfFileName: filename
-        }).then(() => {
-          toast.info("Tersinkronisasi ke Google Drive", {
-            description: "Data dan salinan PDF tersimpan aman di Google Drive Anda."
-          });
-        }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
-      }
-    } catch (err: any) {
-      toast.error("Gagal Membuat PDF", {
-        id: toastId,
-        description: err.message || "Terjadi kesalahan saat menyusun dokumen PDF Surat Tugas."
-      });
-    } finally {
-      setIsGeneratingPdf(false);
-    }
-  };
-
-  const travelDurationDays = suratData.tglBerangkat && suratData.tglKembali 
-    ? Math.max(1, Math.ceil((new Date(suratData.tglKembali).getTime() - new Date(suratData.tglBerangkat).getTime()) / (1000 * 3600 * 24)) + 1)
-    : 0;
-
-  const isReadyToExport = Boolean(
-    suratData.noSurat &&
-    suratData.maksudPerjalanan &&
-    suratData.tempatTujuan &&
-    suratData.tglBerangkat &&
-    suratData.tglKembali &&
-    selectedEmployees.length > 0
-  );
-
   return (
     <div className="space-y-4 pb-6">
-      {/* QUICK STATUS & ACTION DASHBOARD HEADER */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-3.5 sm:p-4 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/50">
-                <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                <span>SPPD Dashboard</span>
-              </span>
-              {isReadyToExport ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>Siap Dicetak</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
-                  <span>Isi Kelengkapan Surat</span>
-                </span>
-              )}
-            </div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-              Penyusunan Surat Tugas & Perjalanan Dinas
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Lengkapi rincian surat tugas, tentukan jadwal, dan pilih personel pelaksana dinas.
-            </p>
-          </div>
-
-          {/* Quick Metrics Group */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs">
-              <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <div className="text-left">
-                <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Tujuan</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 max-w-[120px] truncate">
-                  {suratData.tempatTujuan || "Belum diisi"}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs">
-              <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <div className="text-left">
-                <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Durasi</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200">
-                  {travelDurationDays > 0 ? `${travelDurationDays} Hari` : "-"}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs">
-              <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="text-left">
-                <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Personel</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200">
-                  {selectedEmployees.length} Orang
-                </div>
-              </div>
-            </div>
-
-            {onOpenCloudSync && (
-              <Tooltip content="Kelola pencadangan dan sinkronisasi berkas Google Drive">
-                <Button
-                  onClick={onOpenCloudSync}
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs gap-1.5 border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <FolderSync className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="font-medium">Cloud Drive</span>
-                </Button>
-              </Tooltip>
-            )}
-          </div>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div className="space-y-4">
         <Card>
@@ -556,27 +425,12 @@ export function TabSuratTugas({
                 </div>
               </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
-                  <div className="flex gap-2">
-                    <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
-                      <Input className="h-8 text-[13px] flex-1" readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
-                    </Tooltip>
-                    {!isViewer && (
-                      <Tooltip content="Kembangkan dengan AI (Gemini)">
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          onClick={handleGenerateDeskripsi} 
-                          disabled={isGeneratingDeskripsi || !suratData.maksudPerjalanan}
-                          className="h-8 w-8 p-0 border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-900/30 shrink-0"
-                        >
-                          {isGeneratingDeskripsi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </div>
-                </div>
+              <div className="space-y-1">
+                <Label className="text-xs" requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
+                <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
+                  <Input className="h-8 text-[13px] w-full" readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+                </Tooltip>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -692,7 +546,6 @@ export function TabSuratTugas({
           editingTemplateId={editingTemplateId}
           editingTemplateName={editingTemplateName}
           isGeneratingWord={isGeneratingWord}
-          isGeneratingPdf={isGeneratingPdf}
           isAdmin={isAdmin}
           fileInputRef={fileInputRef}
           selectTemplate={selectTemplate}
@@ -702,8 +555,6 @@ export function TabSuratTugas({
           setEditingTemplateId={setEditingTemplateId}
           setEditingTemplateName={setEditingTemplateName}
           handleGenerate={handleGenerate}
-          handleGeneratePdf={handleGeneratePdf}
-          onOpenPrintModal={() => setIsPrintModalOpen(true)}
           onNavigateToBiaya={onNavigateToBiaya}
         />
       </div>
@@ -723,24 +574,46 @@ export function TabSuratTugas({
                   </span>
                 )}
               </div>
-              <div className="relative w-full sm:w-56">
-                <Input 
-                  placeholder="Cari pegawai..." 
-                  className="pl-7 h-8 text-xs" 
-                  value={searchPegawai} 
-                  onChange={e => setSearchPegawai(e.target.value)} 
-                />
-                <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  size="sm" 
+                  className="h-8 text-xs gap-1.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-300 dark:bg-blue-950/40 shrink-0"
+                  onClick={() => setIsQuickAddOpen(true)}
+                >
+                  <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Tambah Pegawai</span>
+                </Button>
+                <div className="relative w-full sm:w-48">
+                  <Input 
+                    placeholder="Cari pegawai..." 
+                    className="pl-7 h-8 text-xs" 
+                    value={searchPegawai} 
+                    onChange={e => setSearchPegawai(e.target.value)} 
+                  />
+                  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
               </div>
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-3">
             <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white dark:bg-slate-900">
               {filteredDbEmployees.length === 0 ? (
-                <div className="text-sm p-4 text-center text-slate-500 dark:text-slate-400">
-                  {searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai. Tambahkan di tab Data Pegawai."}
+                <div className="text-sm p-6 text-center text-slate-500 dark:text-slate-400 space-y-2">
+                  <p>{searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai yang terdaftar."}</p>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 text-xs gap-1.5 border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400"
+                    onClick={() => setIsQuickAddOpen(true)}
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    + Tambah Pegawai Baru Sekarang
+                  </Button>
                 </div>
               ) : filteredDbEmployees.map(emp => {
                 const isSelected = selectedEmployees.some(e => e.id === emp.id || e.nama === emp.nama);
@@ -837,26 +710,88 @@ export function TabSuratTugas({
       </div>
     </div>
 
-    <PrintCustomizationModal
-      isOpen={isPrintModalOpen}
-      onClose={() => setIsPrintModalOpen(false)}
-      documentType="surat_tugas"
-      suratData={suratData}
-      selectedEmployees={selectedEmployees}
-      logoUrl={logoUrl || ""}
-      onSuccess={(blob, filename) => {
-        if (isAutoSyncEnabled() && getSavedAccessToken()) {
-          syncToGoogleDrive({
-            suratData,
-            selectedEmployees,
-            biayaMap: biayaMap || {},
-            title: `Surat Tugas: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
-            pdfBlob: blob,
-            pdfFileName: filename
-          }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
-        }
-      }}
-    />
+    {/* Quick Add Employee Modal */}
+    <Dialog open={isQuickAddOpen} onOpenChange={setIsQuickAddOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <UserPlus className="w-5 h-5 text-blue-600" />
+            Tambah Pegawai Baru Langsung
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleQuickAddEmployee} className="space-y-3 py-2">
+          <div className="space-y-1">
+            <Label className="text-xs" requiredIndicator>Nama Lengkap & Gelar</Label>
+            <Input 
+              required
+              placeholder="Contoh: Budi Santoso, S.Kom" 
+              className="h-9 text-sm"
+              value={quickAddForm.nama}
+              onChange={e => setQuickAddForm({...quickAddForm, nama: e.target.value})}
+              autoFocus
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">NIP / NIK</Label>
+              <Input 
+                placeholder="Contoh: 19850101... atau -" 
+                className="h-9 text-sm"
+                value={quickAddForm.nip}
+                onChange={e => setQuickAddForm({...quickAddForm, nip: e.target.value})}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Golongan / Ruang</Label>
+              <Input 
+                placeholder="Contoh: III/a atau -" 
+                className="h-9 text-sm"
+                value={quickAddForm.golongan}
+                onChange={e => setQuickAddForm({...quickAddForm, golongan: e.target.value})}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Pangkat</Label>
+              <Input 
+                placeholder="Contoh: Penata Muda" 
+                className="h-9 text-sm"
+                value={quickAddForm.pangkat}
+                onChange={e => setQuickAddForm({...quickAddForm, pangkat: e.target.value})}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Jabatan</Label>
+              <Input 
+                placeholder="Contoh: Staf Teknis" 
+                className="h-9 text-sm"
+                value={quickAddForm.jabatan}
+                onChange={e => setQuickAddForm({...quickAddForm, jabatan: e.target.value})}
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Bidang / Unit Kerja</Label>
+            <Input 
+              placeholder="Contoh: Sekretariat / Bidang Informatika" 
+              className="h-9 text-sm"
+              value={quickAddForm.bidang}
+              onChange={e => setQuickAddForm({...quickAddForm, bidang: e.target.value})}
+            />
+          </div>
+          <DialogFooter className="pt-2 gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsQuickAddOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5">
+              <UserPlus className="w-3.5 h-3.5" />
+              Simpan & Pilih Pegawai
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>
 );
 }

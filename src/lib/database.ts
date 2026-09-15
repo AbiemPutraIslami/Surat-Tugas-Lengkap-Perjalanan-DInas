@@ -2,7 +2,7 @@ import { collection, doc, setDoc, deleteDoc, getDocs, onSnapshot, query, getDoc,
 import { db, auth } from './firebase';
 import { Employee, HistoryItem, ActivityLog, UserStamp } from '@/types';
 import { DEFAULT_EMPLOYEES } from './initial-employees';
-import { consolidateAllEmployees, markEmployeeAsDeleted, clearDeletedEmployeeKeys } from './employee-sync';
+import { consolidateAllEmployees, markEmployeeAsDeleted, clearDeletedEmployeeKeys, unmarkEmployeeAsDeleted } from './employee-sync';
 import { validateEmployeeDatabaseIntegrity, verifyAndLogEmployeeDatabaseIntegrity } from './employee-integrity';
 
 export { DEFAULT_EMPLOYEES, validateEmployeeDatabaseIntegrity, verifyAndLogEmployeeDatabaseIntegrity };
@@ -87,26 +87,155 @@ function getLocalEmployees(): Employee[] {
 function saveLocalEmployees(data: Employee[]) {
   try {
     localStorage.setItem("sppd_employees", JSON.stringify(data));
+    localStorage.setItem("sppd_employees_backup", JSON.stringify(data));
     window.dispatchEvent(new CustomEvent("sppd_employees_updated", { detail: data }));
   } catch (e) {}
 }
 
+// IndexedDB durable storage for History
+const HIST_DB_NAME = "sppd_history_db";
+const HIST_DB_VERSION = 1;
+const HIST_STORE_NAME = "history_records";
+
+function openHistoryIndexedDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !window.indexedDB) {
+      return reject(new Error("IndexedDB not supported"));
+    }
+    const req = indexedDB.open(HIST_DB_NAME, HIST_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains(HIST_STORE_NAME)) {
+        idb.createObjectStore(HIST_STORE_NAME, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveHistoryToIndexedDB(items: HistoryItem[]) {
+  try {
+    const idb = await openHistoryIndexedDB();
+    const tx = idb.transaction(HIST_STORE_NAME, "readwrite");
+    const store = tx.objectStore(HIST_STORE_NAME);
+    for (const item of items) {
+      if (item && item.id) {
+        store.put(item);
+      }
+    }
+  } catch (e) {
+    // Graceful fallback
+  }
+}
+
+async function deleteHistoryFromIndexedDB(id: string) {
+  try {
+    const idb = await openHistoryIndexedDB();
+    const tx = idb.transaction(HIST_STORE_NAME, "readwrite");
+    const store = tx.objectStore(HIST_STORE_NAME);
+    store.delete(id);
+  } catch (e) {}
+}
+
+async function loadHistoryFromIndexedDB(): Promise<HistoryItem[]> {
+  try {
+    const idb = await openHistoryIndexedDB();
+    return new Promise((resolve) => {
+      const tx = idb.transaction(HIST_STORE_NAME, "readonly");
+      const store = tx.objectStore(HIST_STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        resolve(Array.isArray(req.result) ? req.result : []);
+      };
+      req.onerror = () => resolve([]);
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
 function getLocalHistory(): HistoryItem[] {
+  const itemMap = new Map<string, HistoryItem>();
+
+  // 1. Read primary sppd_history
   try {
     const saved = localStorage.getItem("sppd_history");
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        parsed.forEach((it) => {
+          if (it && it.id) itemMap.set(it.id, it);
+        });
+      }
     }
   } catch (e) {}
-  return [];
+
+  // 2. Read mirror backup sppd_history_backup
+  try {
+    const backup = localStorage.getItem("sppd_history_backup");
+    if (backup) {
+      const parsed = JSON.parse(backup);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((it) => {
+          if (it && it.id && !itemMap.has(it.id)) {
+            itemMap.set(it.id, it);
+          }
+        });
+      }
+    }
+  } catch (e) {}
+
+  // 3. Read isolated item-level keys (sppd_hist_item_*)
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("sppd_hist_item_")) {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            const it = JSON.parse(raw);
+            if (it && it.id && !itemMap.has(it.id)) {
+              itemMap.set(it.id, it);
+            }
+          } catch (e) {}
+        }
+      }
+    }
+  } catch (e) {}
+
+  const list = Array.from(itemMap.values());
+  list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  return list;
 }
 
 function saveLocalHistory(data: HistoryItem[]) {
+  // 1. Primary list
   try {
     localStorage.setItem("sppd_history", JSON.stringify(data));
-    window.dispatchEvent(new CustomEvent("sppd_history_updated", { detail: data }));
+  } catch (e) {
+    console.warn("Storage quota limit reached on sppd_history, relying on backup and IDB");
+  }
+
+  // 2. Mirror backup
+  try {
+    localStorage.setItem("sppd_history_backup", JSON.stringify(data));
   } catch (e) {}
+
+  // 3. Isolated keys per item (quota-resistant item isolation)
+  data.forEach((item) => {
+    if (item && item.id) {
+      try {
+        localStorage.setItem(`sppd_hist_item_${item.id}`, JSON.stringify(item));
+      } catch (e) {}
+    }
+  });
+
+  // 4. Save to IndexedDB asynchronously
+  saveHistoryToIndexedDB(data).catch(() => {});
+
+  // 5. Dispatch update notification
+  window.dispatchEvent(new CustomEvent("sppd_history_updated", { detail: data }));
 }
 
 function getLocalRoles(): any[] {
@@ -282,6 +411,7 @@ export const EmployeeDB = {
   },
 
   add: async (emp: Employee) => {
+    unmarkEmployeeAsDeleted(emp);
     const current = getLocalEmployees();
     const existingIdx = current.findIndex(e => e.id === emp.id);
     let updated: Employee[];
@@ -301,6 +431,7 @@ export const EmployeeDB = {
   },
 
   update: async (id: string, newEmpData: Partial<Employee>) => {
+    unmarkEmployeeAsDeleted({ id, ...newEmpData });
     const current = getLocalEmployees();
     const updated = current.map(e => e.id === id ? { ...e, ...newEmpData } : e);
     saveLocalEmployees(updated);
@@ -381,7 +512,31 @@ export const EmployeeDB = {
 // History DB with Dual-Store Resiliency
 export const HistoryDB = {
   subscribe: (callback: (data: HistoryItem[]) => void) => {
-    callback(getLocalHistory());
+    // 1. Immediate retrieval from multi-source local storage
+    const initial = getLocalHistory();
+    callback(initial);
+
+    // 2. Hydrate from IndexedDB in case browser localStorage was ever cleared
+    loadHistoryFromIndexedDB().then((idbItems) => {
+      if (idbItems && idbItems.length > 0) {
+        const currentLocal = getLocalHistory();
+        const mergedMap = new Map<string, HistoryItem>();
+        currentLocal.forEach(it => { if (it?.id) mergedMap.set(it.id, it); });
+        let hasNewFromIDB = false;
+        idbItems.forEach(it => {
+          if (it?.id && !mergedMap.has(it.id)) {
+            mergedMap.set(it.id, it);
+            hasNewFromIDB = true;
+          }
+        });
+        if (hasNewFromIDB) {
+          const merged = Array.from(mergedMap.values());
+          merged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+          saveLocalHistory(merged);
+          callback(merged);
+        }
+      }
+    }).catch(() => {});
 
     const onUpdate = (e: any) => {
       if (e.detail) callback(e.detail);
@@ -392,13 +547,13 @@ export const HistoryDB = {
     try {
       const q = query(collection(db, `history`));
       unsub = onSnapshot(q, (snapshot) => {
-        const history: HistoryItem[] = [];
+        const remoteHistory: HistoryItem[] = [];
         snapshot.forEach(doc => {
           if (doc.id.startsWith("draft_") || doc.id.startsWith("auto-save-draft")) {
             return;
           }
           const docData = doc.data();
-          history.push({
+          remoteHistory.push({
             id: docData.id || doc.id,
             createdAt: docData.date || new Date().toISOString(),
             title: docData.data?.title || "Draf Tanpa Judul",
@@ -410,13 +565,52 @@ export const HistoryDB = {
             activityLogs: Array.isArray(docData.data?.activityLogs) ? docData.data.activityLogs : []
           } as HistoryItem);
         });
-        history.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        if (history.length > 0) {
-          saveLocalHistory(history);
-          callback(history);
-        } else {
-          callback(getLocalHistory());
-        }
+
+        // CRITICAL FIX: Merge remote and local! Never wipe local items!
+        const localNow = getLocalHistory();
+        const mergedMap = new Map<string, HistoryItem>();
+
+        // 1. Retain all local items
+        localNow.forEach(item => {
+          if (item && item.id) mergedMap.set(item.id, item);
+        });
+
+        // 2. Merge with remote items
+        remoteHistory.forEach(item => {
+          if (item && item.id) {
+            const existing = mergedMap.get(item.id);
+            if (!existing || new Date(item.createdAt || 0).getTime() >= new Date(existing.createdAt || 0).getTime()) {
+              mergedMap.set(item.id, item);
+            }
+          }
+        });
+
+        const finalMerged = Array.from(mergedMap.values());
+        finalMerged.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+        // Save resiliently across all storage tiers
+        saveLocalHistory(finalMerged);
+        callback(finalMerged);
+
+        // Background push any local items missing from Firestore so they are safely backed up in the cloud as well
+        localNow.forEach(localItem => {
+          if (localItem && localItem.id && !remoteHistory.some(r => r.id === localItem.id)) {
+            setDoc(doc(db, `history/${localItem.id}`), {
+              id: localItem.id,
+              date: localItem.createdAt || new Date().toISOString(),
+              data: {
+                title: localItem.title,
+                suratData: localItem.suratData,
+                selectedEmployees: localItem.selectedEmployees,
+                biayaMap: localItem.biayaMap,
+                createdBy: localItem.createdBy,
+                updatedBy: localItem.updatedBy,
+                activityLogs: localItem.activityLogs
+              },
+              type: "history"
+            }).catch(() => {});
+          }
+        });
       }, (error) => {
         handleFirestoreError(error, OperationType.LIST, `history`);
         callback(getLocalHistory());
@@ -579,6 +773,15 @@ export const HistoryDB = {
   delete: async (id: string, userEmail?: string, title?: string) => {
     const current = getLocalHistory();
     const updated = current.filter(h => h.id !== id);
+
+    // Remove from isolated per-item key
+    try {
+      localStorage.removeItem(`sppd_hist_item_${id}`);
+    } catch (e) {}
+
+    // Remove from IndexedDB
+    deleteHistoryFromIndexedDB(id).catch(() => {});
+
     saveLocalHistory(updated);
 
     try {
@@ -777,46 +980,21 @@ export const ConfigDB = {
   }
 };
 
-export interface TemplateItem {
-  id: string;
-  name: string;
-  content: string;
-}
+import { TemplateStorage, TemplateItem } from './template-storage';
+
+export type { TemplateItem };
 
 export const TemplateDB = {
   subscribe: (callback: (data: TemplateItem[]) => void) => {
-    try {
-      const saved = localStorage.getItem("sppd_templates");
-      if (saved) callback(JSON.parse(saved));
-    } catch (e) {}
-
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `templates`));
-      unsub = onSnapshot(q, (snapshot) => {
-        const templates: TemplateItem[] = [];
-        snapshot.forEach(doc => templates.push({ ...doc.data() } as TemplateItem));
-        if (templates.length > 0) {
-          localStorage.setItem("sppd_templates", JSON.stringify(templates));
-          callback(templates);
-        }
-      }, () => {});
-    } catch (e) {}
-    return () => unsub();
+    return TemplateStorage.subscribe(callback);
   },
   add: async (template: TemplateItem) => {
-    try {
-      await setDoc(doc(db, `templates/${template.id}`), { ...template });
-    } catch(e) {}
+    await TemplateStorage.save(template);
   },
   update: async (id: string, name: string) => {
-    try {
-      await setDoc(doc(db, `templates/${id}`), { name }, { merge: true });
-    } catch(e) {}
+    await TemplateStorage.updateName(id, name);
   },
   delete: async (id: string) => {
-    try {
-      await deleteDoc(doc(db, `templates/${id}`));
-    } catch(e) {}
+    await TemplateStorage.delete(id);
   }
 };

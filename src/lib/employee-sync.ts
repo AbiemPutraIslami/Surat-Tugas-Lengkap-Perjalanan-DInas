@@ -52,12 +52,29 @@ export function markEmployeeAsDeleted(id: string, emp?: Employee) {
   if (typeof window === "undefined" || !window.localStorage) return;
   try {
     const set = getDeletedEmployeeKeys();
-    set.add(id);
+    if (id) set.add(id);
     if (emp) {
       const nipDigits = cleanNipDigits(emp.nip);
-      if (nipDigits.length === 18) set.add(`nip:${nipDigits}`);
+      if (nipDigits.length === 18 && !isPlaceholderZeroNip(emp.nip)) {
+        set.add(`nip:${nipDigits}`);
+      }
+    }
+    localStorage.setItem(DELETED_KEYS_STORAGE, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
+
+export function unmarkEmployeeAsDeleted(emp: Partial<Employee> | string) {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  try {
+    const set = getDeletedEmployeeKeys();
+    if (typeof emp === "string") {
+      set.delete(emp);
+    } else {
+      if (emp.id) set.delete(emp.id);
+      const nipDigits = cleanNipDigits(emp.nip);
+      if (nipDigits) set.delete(`nip:${nipDigits}`);
       const baseName = cleanBaseName(emp.nama);
-      if (baseName) set.add(`name:${baseName}`);
+      if (baseName) set.delete(`name:${baseName}`);
     }
     localStorage.setItem(DELETED_KEYS_STORAGE, JSON.stringify(Array.from(set)));
   } catch (e) {}
@@ -178,7 +195,7 @@ export function smartMergeEmployees(
 
   const deletedKeys = ignoreDeleted ? new Set<string>() : getDeletedEmployeeKeys();
 
-  const registerEmployee = (e: Employee) => {
+  const registerEmployee = (e: Employee, isCurrentActive: boolean = false) => {
     if (!e || !e.nama || typeof e.nama !== "string" || !e.nama.trim()) return;
 
     const rawNip = (e.nip || "").trim();
@@ -186,11 +203,11 @@ export function smartMergeEmployees(
     const hasValidNip = cleanNip.length === 18 && !isPlaceholderZeroNip(rawNip);
     const baseName = cleanBaseName(e.nama);
 
-    // If ignoreDeleted is false, check if user explicitly deleted this employee
-    if (!ignoreDeleted) {
+    // If ignoreDeleted is false and NOT part of the currently active database list,
+    // check if user explicitly deleted this employee
+    if (!ignoreDeleted && !isCurrentActive) {
       if (e.id && deletedKeys.has(e.id)) return;
       if (hasValidNip && deletedKeys.has(`nip:${cleanNip}`)) return;
-      if (baseName && deletedKeys.has(`name:${baseName}`)) return;
     }
 
     // Match priority:
@@ -257,11 +274,13 @@ export function smartMergeEmployees(
     }
   };
 
-  // Process all provided sources in order
-  for (const list of sources) {
+  // Process all provided sources in order (source 0 is current active local database)
+  for (let sIdx = 0; sIdx < sources.length; sIdx++) {
+    const list = sources[sIdx];
+    const isCurrentActive = sIdx === 0;
     if (Array.isArray(list)) {
       for (const emp of list) {
-        registerEmployee(emp);
+        registerEmployee(emp, isCurrentActive);
       }
     }
   }

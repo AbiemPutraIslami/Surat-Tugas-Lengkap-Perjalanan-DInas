@@ -13,7 +13,6 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveCont
 import { CalculatorModal } from "./CalculatorModal";
 import { PrintCustomizationModal } from "./PrintCustomizationModal";
 import { GoogleSheetsExportModal } from "./GoogleSheetsExportModal";
-import { isAutoSyncEnabled, getSavedAccessToken, syncToGoogleDrive } from "@/lib/google-drive";
 import { isJawaTimurDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR } from "@/lib/rate-standards";
 
 interface Props {
@@ -412,22 +411,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         description: `${filename} (Rincian Biaya, Kuitansi, dan Rekap SPPD) siap digunakan.`
       });
       handleSaveToHistory(true);
-
-      // Background auto-sync to Google Drive if active
-      if (isAutoSyncEnabled() && getSavedAccessToken()) {
-        syncToGoogleDrive({
-          suratData,
-          selectedEmployees,
-          biayaMap: biayaMap || {},
-          title: `Rincian Biaya SPPD: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
-          pdfBlob: blob,
-          pdfFileName: filename
-        }).then(() => {
-          toast.info("Tersinkronisasi ke Google Drive", {
-            description: "Dokumen PDF rincian biaya tersimpan aman di Google Drive Anda."
-          });
-        }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
-      }
     } catch(err: any) {
       console.error("PDF GENERATION ERROR:", err);
       toast.error("Gagal Menyusun PDF", {
@@ -1519,18 +1502,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         selectedEmployees={selectedEmployees}
         biayaMap={biayaMap}
         logoUrl={logoUrl || ""}
-        onSuccess={(blob, filename) => {
+        onSuccess={() => {
           handleSaveToHistory(true);
-          if (isAutoSyncEnabled() && getSavedAccessToken()) {
-            syncToGoogleDrive({
-              suratData,
-              selectedEmployees,
-              biayaMap: biayaMap || {},
-              title: `Rincian Biaya SPPD: ${suratData.maksudPerjalanan || "Dinas"} (${selectedEmployees[0]?.nama || "Pegawai"})`,
-              pdfBlob: blob,
-              pdfFileName: filename
-            }).catch((e) => console.warn("Drive auto-sync PDF error:", e));
-          }
         }}
       />
 

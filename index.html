@@ -11,12 +11,8 @@
     <script>
       (function() {
         try {
-          var theme = localStorage.getItem('sppd_theme');
-          if (theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
+          localStorage.removeItem('sppd_theme');
+          document.documentElement.classList.remove('dark');
         } catch (e) {}
       })();
     </script>

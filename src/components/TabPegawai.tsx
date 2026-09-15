@@ -143,7 +143,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.nama) {
+    if (!form.nama || !form.nama.trim()) {
       toast.error(editingId ? "Gagal memperbarui pegawai" : "Gagal menambah pegawai", {
         description: "Nama pegawai wajib diisi."
       });
@@ -151,27 +151,35 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
     }
 
     const nipClean = form.nip.trim();
-    const isPnsFormat = /^\d{8}\s\d{6}\s\d{1}\s\d{3}$/.test(nipClean);
-    const isNonPns = nipClean === "-" || nipClean === "" || /^[a-zA-Z0-9\s\.\-]+$/.test(nipClean);
-
-    if (nipClean && !isPnsFormat && !isNonPns) {
-      toast.error("Format NIP Tidak Valid", {
-        description: "NIP PNS harus 18 digit (XXXXXXXX XXXXXX X XXX) atau isi '-' untuk non-PNS."
-      });
-      return;
-    }
+    const finalNip = nipClean || "-";
     
     if (editingId) {
-      await EmployeeDB.update(editingId, form);
+      await EmployeeDB.update(editingId, {
+        nama: form.nama.trim(),
+        nip: finalNip,
+        pangkat: form.pangkat.trim() || "-",
+        golongan: form.golongan.trim() || "-",
+        jabatan: form.jabatan.trim() || "Staff",
+        bidang: form.bidang || "Sekretariat"
+      });
       toast.success("Pegawai berhasil diperbarui", {
-        description: `Profil ${form.nama} telah diubah.`
+        description: `Profil ${form.nama.trim()} telah diubah.`
       });
       setEditingId(null);
     } else {
-      const newEmp: Employee = { id: generateId(), ...form };
+      const newEmp: Employee = {
+        id: generateId(),
+        nama: form.nama.trim(),
+        nip: finalNip,
+        pangkat: form.pangkat.trim() || "-",
+        golongan: form.golongan.trim() || "-",
+        jabatan: form.jabatan.trim() || "Staff",
+        bidang: form.bidang || "Sekretariat"
+      };
       await EmployeeDB.add(newEmp);
+      setSearchName(""); // Reset search so newly added employee is visible
       toast.success("Pegawai berhasil ditambahkan", {
-        description: `${form.nama} telah tersimpan di database.`
+        description: `${newEmp.nama} telah tersimpan di database.`
       });
     }
     
@@ -273,77 +281,74 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0">
-        {isAdmin && (
-      <div className="lg:col-span-4 flex flex-col min-h-0">
-        <Card className="shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
-          <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-blue-600" />
-              {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
-            </CardTitle>
-            {editingId && (
-              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300 h-8 px-2 -mr-2">
-                <X className="w-4 h-4 mr-1" /> Batal
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent className="pt-4">
-            <form onSubmit={handleAdd} className="space-y-3">
-              <div className="space-y-1.5">
-                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Nama Lengkap & Gelar</Label>
-                <Tooltip content="Masukkan nama lengkap beserta gelar" className="w-full">
-                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
-                </Tooltip>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>NIP / NIK</Label>
-                <Tooltip content="Masukkan 18 digit NIP pegawai" className="w-full">
-                  <Input className="h-9 border-slate-300 dark:border-slate-700 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001" required />
-                </Tooltip>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Pangkat</Label>
-                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Golongan</Label>
-                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Jabatan Struktural</Label>
-                <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Kepala Bidang IT" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Bidang</Label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={form.bidang}
-                  onChange={(e) => setForm({...form, bidang: e.target.value})}
-                  required
-                >
-                  <option value="" disabled>Pilih Bidang</option>
-                  <option value="Sekretariat">Sekretariat</option>
-                  <option value="Aspirasi dan Layanan Informasi Publik">Aspirasi dan Layanan Informasi Publik</option>
-                  <option value="Infrastruktur Teknologi Informasi Komunikasi">Infrastruktur Teknologi Informasi Komunikasi</option>
-                  <option value="Layanan Media Komunikasi Publik">Layanan Media Komunikasi Publik</option>
-                  <option value="Pengembangan Smart City dan Statistik">Pengembangan Smart City dan Statistik</option>
-                  <option value="Eksternal Kominfo">Eksternal Kominfo</option>
-                </select>
-              </div>
-              <div className="pt-2">
-                <Button type="submit" className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
-                  {editingId ? "Simpan Perubahan" : "Simpan Pegawai Baru"}
+        <div className="lg:col-span-4 flex flex-col min-h-0">
+          <Card className="shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
+            <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-blue-600" />
+                {editingId ? "Edit Profil Pegawai" : "Pendaftaran Pegawai"}
+              </CardTitle>
+              {editingId && (
+                <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300 h-8 px-2 -mr-2">
+                  <X className="w-4 h-4 mr-1" /> Batal
                 </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-      )}
-      
-      <div className={`${!isAdmin ? "lg:col-span-12" : "lg:col-span-8"} flex flex-col min-h-0`}>
+              )}
+            </CardHeader>
+            <CardContent className="pt-4">
+              <form onSubmit={handleAdd} className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs" requiredIndicator>Nama Lengkap & Gelar</Label>
+                  <Tooltip content="Masukkan nama lengkap beserta gelar" className="w-full">
+                    <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.nama} onChange={(e) => setForm({...form, nama: e.target.value})} placeholder="Cth: Budi Santoso, S.Kom" required />
+                  </Tooltip>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs">NIP / NIK (Opsional)</Label>
+                  <Tooltip content="Masukkan 18 digit NIP pegawai, atau '-' untuk non-PNS/honorer" className="w-full">
+                    <Input className="h-9 border-slate-300 dark:border-slate-700 font-mono text-sm" value={form.nip} onChange={handleNipChange} placeholder="19800101 200501 1 001 atau '-'" />
+                  </Tooltip>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-slate-600 dark:text-slate-400 text-xs">Pangkat</Label>
+                    <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.pangkat} onChange={(e) => setForm({...form, pangkat: e.target.value})} placeholder="Cth: Penata Tk. I" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-slate-600 dark:text-slate-400 text-xs">Golongan</Label>
+                    <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.golongan} onChange={(e) => setForm({...form, golongan: e.target.value})} placeholder="Cth: III/d" />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs">Jabatan Struktural / Fungsional</Label>
+                  <Input className="h-9 text-sm border-slate-300 dark:border-slate-700" value={form.jabatan} onChange={(e) => setForm({...form, jabatan: e.target.value})} placeholder="Cth: Pranata Komputer Ahli Muda" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-slate-600 dark:text-slate-400 text-xs">Bidang / Unit Kerja</Label>
+                  <select
+                    className="flex h-9 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+                    value={form.bidang}
+                    onChange={(e) => setForm({...form, bidang: e.target.value})}
+                  >
+                    <option value="">Sekretariat (Default)</option>
+                    <option value="Sekretariat">Sekretariat</option>
+                    <option value="Aspirasi dan Layanan Informasi Publik">Aspirasi dan Layanan Informasi Publik</option>
+                    <option value="Infrastruktur Teknologi Informasi Komunikasi">Infrastruktur Teknologi Informasi Komunikasi</option>
+                    <option value="Layanan Media Komunikasi Publik">Layanan Media Komunikasi Publik</option>
+                    <option value="Pengembangan Smart City dan Statistik">Pengembangan Smart City dan Statistik</option>
+                    <option value="Eksternal Kominfo">Eksternal Kominfo</option>
+                  </select>
+                </div>
+                <div className="pt-2">
+                  <Button type="submit" className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-medium">
+                    {editingId ? "Simpan Perubahan Pegawai" : "Simpan Pegawai Baru"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="lg:col-span-8 flex flex-col min-h-0">
         <Card className="shadow-sm flex flex-col flex-1 min-h-0">
           <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 shrink-0">
             <div className="flex flex-col md:flex-row md:items-start lg:items-center justify-between gap-4">

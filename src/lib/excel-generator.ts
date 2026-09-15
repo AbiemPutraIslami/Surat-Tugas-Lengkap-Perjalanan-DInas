@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -145,10 +145,11 @@ export const generateExcel = async (
         grandTotal += total;
         
         ws.getCell(`A${rowIdx}`).value = idx + 1;
-        // Gabungkan pilihan dropdown kategori dengan detail untuk Excel
-        ws.getCell(`B${rowIdx}`).value = [item.keterangan, item.detail].filter(Boolean).join(" ");
+        const { perincian, keterangan } = formatRincianBiayaItem(item);
+        ws.getCell(`B${rowIdx}`).value = perincian;
         ws.getCell(`C${rowIdx}`).value = total;
         ws.getCell(`C${rowIdx}`).numFmt = '#,##0';
+        ws.getCell(`D${rowIdx}`).value = keterangan !== "-" ? keterangan : "";
         
         ['A', 'B', 'C', 'D'].forEach(col => {
           ws.getCell(`${col}${rowIdx}`).border = { top: {style:'thin'}, bottom: {style:'thin'}, left: {style:'thin'}, right: {style:'thin'} };

@@ -114,3 +114,52 @@ export function isValidNip(nip: string): boolean {
   const digitsOnly = nip.replace(/\D/g, "");
   return digitsOnly !== "000000000000000000" && digitsOnly !== "0" && digitsOnly.length > 0;
 }
+
+/**
+ * Format teks perincian biaya dan keterangan untuk nota / rincian biaya / kwitansi:
+ * 1. Menghilangkan imbuhan (@Rp ...) pada uang harian / detail
+ * 2. Jika kategori adalah "Lainnya", jangan cantumkan kata "Lainnya" jika ada detail (misal: "Representatif" langsung dicetak "Representatif")
+ */
+export function formatRincianBiayaItem(item: { keterangan?: string; detail?: string }): { perincian: string; keterangan: string } {
+  const cleanDetail = (item.detail || "").replace(/\s*\(@\s*Rp[^\)]*\)/gi, "").trim();
+  const rawKet = (item.keterangan || "").trim();
+
+  // Jika kategori Lainnya / Lain-lain
+  if (/^lainnya$/i.test(rawKet) || /^lain-lain$/i.test(rawKet)) {
+    if (cleanDetail) {
+      return {
+        perincian: cleanDetail,
+        keterangan: "-"
+      };
+    }
+    return {
+      perincian: "Biaya Lainnya",
+      keterangan: "-"
+    };
+  }
+
+  // Jika kategori diawali "Lainnya:" atau "Lainnya "
+  if (/^lainnya[:\s]+/i.test(rawKet)) {
+    const stripped = rawKet.replace(/^lainnya[:\s]+/i, "").trim();
+    const perincian = [stripped, cleanDetail].filter(Boolean).join(" ") || "Biaya Lainnya";
+    return {
+      perincian,
+      keterangan: cleanDetail || "-"
+    };
+  }
+
+  // Kategori Uang Harian
+  if (/^uang harian$/i.test(rawKet)) {
+    return {
+      perincian: [rawKet, cleanDetail].filter(Boolean).join(" "),
+      keterangan: cleanDetail || "-"
+    };
+  }
+
+  // Kategori umum lainnya
+  return {
+    perincian: [rawKet, cleanDetail].filter(Boolean).join(" ") || "Biaya",
+    keterangan: cleanDetail || "-"
+  };
+}
+

@@ -5,7 +5,7 @@ import {
   getOrCreateAppFolder,
   DRIVE_FOLDER_NAME
 } from "./google-drive";
-import { formatTanggal, formatNIP, getPenggunaAnggaran, calculateDuration } from "./utils";
+import { formatTanggal, formatNIP, getPenggunaAnggaran, calculateDuration, formatRincianBiayaItem } from "./utils";
 import { terbilang } from "./terbilang";
 
 export interface GoogleSheetsExportResult {
@@ -312,13 +312,14 @@ export async function exportRincianBiayaToGoogleSheets(
         rows.push([1, "Uang Harian", durasiStr, 0, 0, "-"]);
       } else {
         items.forEach((item, idx) => {
+          const { perincian, keterangan } = formatRincianBiayaItem(item);
           rows.push([
             idx + 1,
-            item.keterangan || "Biaya",
+            perincian,
             item.detail || "-",
             item.dailyRate || item.jumlah,
             item.jumlah,
-            "-"
+            keterangan
           ]);
         });
       }
@@ -375,20 +376,22 @@ export async function exportRincianBiayaToGoogleSheets(
       kRows.push(["Untuk Pembayaran", `: Biaya Perjalanan Dinas dalam rangka ${suratData.maksudPerjalanan || "-"} ke ${suratData.tempatTujuan || "-"} sesuai Surat Tugas No. ${suratData.noSurat || "-"}`]);
       kRows.push(["Tanggal Perjalanan", `: ${formatTanggal(suratData.tglBerangkat)} s.d. ${formatTanggal(suratData.tglKembali)}`]);
       kRows.push([]);
-      kRows.push(["", "Mengetahui / Setuju Dibayar:", "", "Purwokerto, " + formatTanggal(suratData.tglSurat || new Date().toISOString().split("T")[0])]);
-      kRows.push(["", "Pejabat Pembuat Komitmen / PA", "Bendahara Pengeluaran", "Penerima Uang"]);
+      kRows.push(["", "Mengetahui / Menyetujui :", "Setuju Dibayar,", "Lunas Dibayar,", "Jember, " + formatTanggal(suratData.tglSurat || new Date().toISOString().split("T")[0])]);
+      kRows.push(["", "Pengguna Anggaran", "Pejabat Pelaksana Teknis Kegiatan", "Bendahara Pengeluaran", "Penerima Uang"]);
       kRows.push([]);
       kRows.push([]);
       kRows.push([
         "",
         pa.nama || suratData.pejabatPenandatangan?.nama || "-",
-        suratData.bendahara?.nama || "-",
+        "Nurul Aini Dwi Kusuma Wati, S.E., M.M.",
+        suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.",
         emp.nama
       ]);
       kRows.push([
         "",
         pa.nip ? `NIP. ${formatNIP(pa.nip)}` : "-",
-        suratData.bendahara?.nip ? `NIP. ${formatNIP(suratData.bendahara.nip)}` : "-",
+        "NIP. 19780518 200212 2 004",
+        suratData.bendahara?.nip ? `NIP. ${formatNIP(suratData.bendahara.nip)}` : "NIP. 19840421 201903 1 005",
         emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"
       ]);
       kRows.push([]);

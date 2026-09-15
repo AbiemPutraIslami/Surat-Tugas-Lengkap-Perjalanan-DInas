@@ -136,9 +136,7 @@ export function calculateStandardUangHarian(
   const totalJumlah = dailyRate > 0 ? dailyRate * effectiveDays : 0;
 
   const kotaLabel = destination.trim() || (isJatim ? "Surabaya / Jawa Timur" : "Kota Tujuan");
-  const detailText = isJatim
-    ? `${kotaLabel} ${effectiveDays} hari (@Rp ${dailyRate.toLocaleString("id-ID")})`
-    : `${kotaLabel} ${effectiveDays} hari`;
+  const detailText = `${kotaLabel} ${effectiveDays} hari`;
 
   return {
     isJatim,

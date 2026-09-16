@@ -163,3 +163,18 @@ export function formatRincianBiayaItem(item: { keterangan?: string; detail?: str
   };
 }
 
+/**
+ * Format teks untuk isian 'Guna membayar' pada kwitansi.
+ * Mengambil data maksud perjalanan dinas / tentang dari tab surat tugas
+ * dan menambahkan awalan 'Menghadiri'.
+ */
+export function formatGunaMembayar(maksud?: string): string {
+  const clean = (maksud || "").trim();
+  if (!clean) return "Menghadiri -";
+  if (clean.toLowerCase().startsWith("menghadiri")) {
+    return clean;
+  }
+  return `Menghadiri ${clean}`;
+}
+
+

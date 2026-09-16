@@ -1,6 +1,6 @@
 {
-  "name": "Sistem Administrasi Perjalanan Dinas",
-  "description": "Sistem Otomasi Administrasi Perjalanan Dinas Terpadu. Menghasilkan Surat Tugas (Word & PDF), Rincian Biaya (Excel, PDF & Google Sheets), serta sinkronisasi cloud Google Drive terintegrasi.",
+  "name": "SPPD Kominfo",
+  "description": "Sistem Administrasi Perjalanan Dinas (SPPD) Dinas Komunikasi dan Informatika. Otomasi pembuatan Surat Tugas dan Rincian Biaya resmi A4 dengan format standar pemerintah.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

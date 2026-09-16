@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -261,14 +261,14 @@ export const generateExcel = async (
       const sheetNameKwitansi = rawName.trim() ? `Kwitansi_${rawName.trim()}`.substring(0, 31) : `Kwitansi_${i + 1}`;
       const wsKwitansi = wb.addWorksheet(sheetNameKwitansi);
 
-      // Columns Configuration
+      // Columns Configuration - Lebarkan border dan kolom agar leluasa
       wsKwitansi.columns = [
         { key: "a", width: 2 },   // margin
         { key: "b", width: 4 },   // inner left spacer
-        { key: "c", width: 33 },  // Sign 1
-        { key: "d", width: 31 },  // Sign 2
-        { key: "e", width: 31 },  // Sign 3
-        { key: "f", width: Math.max(33, emp.nama ? Math.floor(emp.nama.length * 1.2) : 33) },  // Sign 4
+        { key: "c", width: 36 },  // Sign 1 (Pengguna Anggaran)
+        { key: "d", width: 34 },  // Sign 2 (PPTK)
+        { key: "e", width: 34 },  // Sign 3 (Bendahara)
+        { key: "f", width: Math.max(38, emp.nama ? Math.floor(emp.nama.length * 1.25) : 38) },  // Sign 4 (Penerima)
         { key: "g", width: 4 },   // inner right spacer
       ];
 
@@ -326,7 +326,7 @@ export const generateExcel = async (
       // Maksud Perjalanan
       setKVal('C15', "Guna membayar");
       wsKwitansi.mergeCells("D15:F16");
-      setKVal('D15', `: ${surat.maksudPerjalanan || "-"}`);
+      setKVal('D15', `: ${formatGunaMembayar(surat.maksudPerjalanan)}`);
       setKAlign('D15', 'left', 'top');
 
       // Signatures Header
@@ -369,7 +369,7 @@ export const generateExcel = async (
       }
 
       // Draw Outer Thick Border
-      const sc='B', ec='G', sr=1, er=31; 
+      const sc='B', ec='G', sr=1, er=32; 
       for(let r=sr; r<=er; r++) {
         for(let charCode=sc.charCodeAt(0); charCode<=ec.charCodeAt(0); charCode++) {
             const c = String.fromCharCode(charCode);
@@ -390,7 +390,7 @@ export const generateExcel = async (
       wsKwitansi.pageSetup = {
         paperSize: 9, // A4
         orientation: 'portrait',
-        printArea: `B1:G31`,
+        printArea: `B1:G32`,
         fitToPage: true,
         fitToWidth: 1,
         fitToHeight: 0,

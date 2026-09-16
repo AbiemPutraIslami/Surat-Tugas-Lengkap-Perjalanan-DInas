@@ -5,6 +5,7 @@ import { LogIn, Loader2, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui";
 import { toast } from "sonner";
 import { RoleDB } from "./database";
+import { KOMINFO_LOGO_BASE64 } from "./logo-kominfo";
 
 export interface AppUser {
   uid: string;
@@ -247,11 +248,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-800/50 p-4">
         <div className="max-w-md w-full bg-white dark:bg-slate-900 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 text-center relative z-10">
-          <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
-            <LogIn className="w-8 h-8" />
+          <div className="w-16 h-16 rounded-2xl bg-white shadow-xs border border-slate-200 p-2 flex items-center justify-center mx-auto mb-4 ring-4 ring-blue-50 dark:ring-blue-900/20">
+            <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">Selamat Datang</h2>
-          <p className="text-slate-500 dark:text-slate-400 mb-6">Sistem Manajemen SPPD & Surat Tugas Pemkab Jember.</p>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-1">SPPD Kominfo</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">Sistem Informasi SPPD & Surat Tugas Diskominfo Jember</p>
           
           <div className="flex border-b border-slate-200 dark:border-slate-800 mb-6">
             <button 

@@ -17,6 +17,7 @@ import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
 import { GlobalSearchBar } from "./components/GlobalSearchBar";
 import { cn, getPenggunaAnggaran, calculateDuration } from "./lib/utils";
+import { KOMINFO_LOGO_BASE64 } from "./lib/logo-kominfo";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
@@ -157,9 +158,9 @@ const emptySuratData: SuratData = {
 
   const [logoUrl, setLogoUrl] = useState<string>(() => {
     const saved = localStorage.getItem("sppd_logoUrl");
-    if (!saved || saved.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") || saved.length < 500) {
-      localStorage.setItem("sppd_logoUrl", JEMBER_LOGO_BASE64);
-      return JEMBER_LOGO_BASE64;
+    if (!saved || saved.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") || saved.length < 500 || saved === JEMBER_LOGO_BASE64) {
+      localStorage.setItem("sppd_logoUrl", KOMINFO_LOGO_BASE64);
+      return KOMINFO_LOGO_BASE64;
     }
     return saved;
   });
@@ -373,12 +374,12 @@ const emptySuratData: SuratData = {
       {/* MOBILE TOP HEADER */}
       <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-40 px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2 rounded-xl shadow-xs shrink-0">
-            <Navigation className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shadow-xs shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
+            <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Satria</h1>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Pemerintah Kab. Jember</p>
+            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Dinas Komunikasi & Informatika</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -395,12 +396,12 @@ const emptySuratData: SuratData = {
           <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 relative">
             <div className="flex items-center justify-between mb-3.5">
               <div className="flex items-center gap-2.5">
-                <div className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2.5 rounded-xl shadow-xs ring-4 ring-blue-50 dark:ring-blue-900/20">
-                  <Navigation className="w-4 h-4" />
+                <div className="w-10 h-10 rounded-xl overflow-hidden bg-white shadow-xs shrink-0 flex items-center justify-center p-1 border border-slate-200 ring-4 ring-blue-50 dark:ring-blue-900/20">
+                  <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
                 </div>
                 <div>
-                  <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">SPPD Satria</h1>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Kabupaten Jember</p>
+                  <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">SPPD Kominfo</h1>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Diskominfo Kab. Jember</p>
                 </div>
               </div>
               <Button onClick={() => setIsSidebarOpen(false)} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">

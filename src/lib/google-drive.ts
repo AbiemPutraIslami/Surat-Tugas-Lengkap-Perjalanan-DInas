@@ -25,7 +25,7 @@ export function getCustomGoogleClientId(): string | null {
   return localStorage.getItem(STORAGE_KEY_CUSTOM_CLIENT_ID);
 }
 
-export const DRIVE_FOLDER_NAME = "SPPD Satria - Dokumen Perjalanan Dinas";
+export const DRIVE_FOLDER_NAME = "SPPD Kominfo - Dokumen Perjalanan Dinas";
 const STORAGE_KEY_TOKEN = "gdrive_oauth_token";
 const STORAGE_KEY_EXPIRY = "gdrive_token_expires_at";
 const STORAGE_KEY_USER = "gdrive_user_email";
@@ -179,10 +179,10 @@ export async function connectGoogleDrive(): Promise<string> {
       const activeClientId = getActiveGoogleClientId();
       const client = window.google.accounts.oauth2.initTokenClient({
         client_id: activeClientId,
-        scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file",
+        scope: "https://www.googleapis.com/auth/drive.file",
         callback: async (response) => {
           if (response.error || !response.access_token) {
-            return reject(new Error(response.error || "Gagal mendapatkan izin akses Google Drive & Sheets"));
+            return reject(new Error(response.error || "Gagal mendapatkan izin akses Google Drive"));
           }
 
           const token = response.access_token;
@@ -344,7 +344,7 @@ export async function uploadFileToDrive(
     folderId = await getOrCreateAppFolder(token);
   } catch (err: any) {
     if (err?.message?.includes("Sesi Google Drive")) throw err;
-    console.warn("Folder SPPD Satria tidak dapat dibuat, menyimpan ke root Drive:", err);
+    console.warn("Folder SPPD Kominfo tidak dapat dibuat, menyimpan ke root Drive:", err);
   }
 
   // Check if file with exact same name already exists in folder/root to update it or create new
@@ -375,14 +375,14 @@ export async function uploadFileToDrive(
   const metadata: Record<string, any> = {
     name: params.name,
     mimeType: params.mimeType,
-    description: params.description || "Dokumen SPPD Satria",
+    description: params.description || "Dokumen SPPD Kominfo",
   };
 
   if (!existingFileId && folderId) {
     metadata.parents = [folderId];
   }
 
-  const boundary = "-------sppdsatriaboundary" + Date.now();
+  const boundary = "-------sppdkominfoboundary" + Date.now();
   const delimiter = `\r\n--${boundary}\r\n`;
   const closeDelim = `\r\n--${boundary}--`;
 
@@ -584,7 +584,7 @@ export async function syncToGoogleDrive(
     // 1. Sync Structured Data (JSON) for multi-device cross-access and restoring
     const jsonData = {
       version: "2.0",
-      app: "SPPD Satria",
+      app: "SPPD Kominfo",
       syncedAt: new Date().toISOString(),
       title: payload.title || `Surat Tugas - ${ketuaName}`,
       suratData: payload.suratData,
@@ -597,7 +597,7 @@ export async function syncToGoogleDrive(
       name: jsonFileName,
       mimeType: "application/json",
       content: JSON.stringify(jsonData, null, 2),
-      description: `Data Surat Tugas dan Biaya SPPD Satria untuk ${ketuaName}`,
+      description: `Data Surat Tugas dan Biaya SPPD Kominfo untuk ${ketuaName}`,
     });
 
     // 2. Optionally upload PDF

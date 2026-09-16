@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -504,94 +504,102 @@ export const generateBiayaPDF = (
       pageCount++;
 
       const kwitansiPageWidth = doc.internal.pageSize.getWidth();
-      const marginKwitansi = marginX;
+      // Lebarkan border kuitansi agar leluasa dan tidak sempit
+      const marginKwitansi = 20 * scale;
+      const frameX = marginKwitansi;
+      const frameW = kwitansiPageWidth - (marginKwitansi * 2);
+      const frameY = 22 * scale;
 
-      const rightBlockX = kwitansiPageWidth - marginKwitansi - 150;
-      const rightBlockColon = kwitansiPageWidth - marginKwitansi - 75;
+      const rightBlockX = frameX + frameW - (155 * scale);
+      const rightBlockColon = frameX + frameW - (80 * scale);
       doc.setFontSize(8.5 * scale);
       doc.setFont("helvetica", "normal");
-      doc.text("No. Rekening", rightBlockX, 42 * scale);
-      doc.text(`: ${kodeRekening}`, rightBlockColon, 42 * scale);
-      doc.text("Tahun Anggaran", rightBlockX, 54 * scale);
-      doc.text(`: ${surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : 2026}`, rightBlockColon, 54 * scale);
+      doc.text("No. Rekening", rightBlockX, frameY + 16 * scale);
+      doc.text(`: ${kodeRekening}`, rightBlockColon, frameY + 16 * scale);
+      doc.text("Tahun Anggaran", rightBlockX, frameY + 28 * scale);
+      doc.text(`: ${surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : 2026}`, rightBlockColon, frameY + 28 * scale);
+      doc.text("Nomor Bukti", rightBlockX, frameY + 40 * scale);
+      doc.text(": ", rightBlockColon, frameY + 40 * scale);
 
-      const kwTitleY = 88 * scale;
-      doc.setFontSize(12.5 * scale);
+      const kwTitleY = frameY + 66 * scale;
+      doc.setFontSize(12 * scale);
       doc.setFont("helvetica", "bold");
       doc.text("KWITANSI / BUKTI PEMBAYARAN", kwitansiPageWidth / 2, kwTitleY, { align: "center" });
       const kwTitleW = doc.getTextWidth("KWITANSI / BUKTI PEMBAYARAN");
       doc.setLineWidth(1);
       doc.line(kwitansiPageWidth / 2 - kwTitleW / 2, kwTitleY + 2.5 * scale, kwitansiPageWidth / 2 + kwTitleW / 2, kwTitleY + 2.5 * scale);
 
-      const boxWidth = kwitansiPageWidth - marginKwitansi - 152;
+      const labelX = frameX + 18 * scale;
+      const colonX = frameX + 112 * scale;
+      const valueX = frameX + 122 * scale;
+      const valBoxW = frameX + frameW - valueX - (18 * scale);
       let curY = kwTitleY + 28 * scale;
 
-      // Row 1: Sudah terima dari
+      // Row 1: Telah terima dari
       doc.setFontSize(9 * scale);
       doc.setFont("helvetica", "normal");
-      doc.text("Sudah terima dari", 50, curY);
-      doc.text(":", 142, curY);
-      doc.text("Kuasa Pengguna Anggaran / Bendahara Pengeluaran Diskominfo", 152, curY);
+      doc.text("Telah terima dari", labelX, curY);
+      doc.text(":", colonX, curY);
+      doc.text("Pengguna Anggaran Dinas Komunikasi dan Informatika", valueX, curY);
 
-      // Row 2: Uang sebesar
-      curY += 22 * scale;
+      // Row 2: Uang sebanyak.
+      curY += 24 * scale;
       const terbilangText = `${terbilang(empTotal)} Rupiah`;
       doc.setFont("helvetica", "bolditalic");
-      const terbilangLines = doc.splitTextToSize(terbilangText, boxWidth - 16);
-      const boxHeight = Math.max(26 * scale, 12 * scale + (terbilangLines.length * 12 * scale));
+      const terbilangLines = doc.splitTextToSize(terbilangText, valBoxW - 20);
+      const boxHeight = Math.max(30 * scale, 14 * scale + (terbilangLines.length * 13 * scale));
 
       doc.setFont("helvetica", "normal");
-      doc.text("Uang sebesar", 50, curY + (boxHeight / 2) + 3 * scale);
-      doc.text(":", 142, curY + (boxHeight / 2) + 3 * scale);
+      doc.text("Uang sebanyak.", labelX, curY + (boxHeight / 2) + 3 * scale);
+      doc.text(":", colonX, curY + (boxHeight / 2) + 3 * scale);
 
-      doc.setLineWidth(0.8);
-      doc.rect(152, curY, boxWidth, boxHeight);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(1.1);
+      doc.rect(valueX, curY, valBoxW, boxHeight);
       doc.setFont("helvetica", "bolditalic");
-      const textBaseY = curY + (boxHeight / 2) - ((terbilangLines.length - 1) * 6 * scale);
+      const textBaseY = curY + (boxHeight / 2) - ((terbilangLines.length - 1) * 6.5 * scale);
       for (let t = 0; t < terbilangLines.length; t++) {
-        doc.text(terbilangLines[t], 152 + boxWidth / 2, textBaseY + 3.5 * scale + (t * 12 * scale), { align: "center" });
+        doc.text(terbilangLines[t], valueX + valBoxW / 2, textBaseY + 3.5 * scale + (t * 13 * scale), { align: "center" });
       }
 
-      curY += boxHeight + 10 * scale;
+      curY += boxHeight + 14 * scale;
 
       // Row 3: Terbilang (Nominal Rp)
       doc.setFont("helvetica", "italic");
       doc.setFontSize(9 * scale);
-      doc.text("Terbilang", 50, curY + 12 * scale);
-      doc.text(":", 142, curY + 12 * scale);
+      doc.text("Terbilang", labelX, curY + 13 * scale);
+      doc.text(":", colonX, curY + 13 * scale);
 
-      const rpBoxWidth = Math.min(220 * scale, boxWidth);
-      doc.setFillColor(238, 238, 238);
+      const rpBoxWidth = Math.min(240 * scale, valBoxW);
+      doc.setFillColor(225, 225, 225);
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.8);
-      doc.rect(152, curY, rpBoxWidth, 19 * scale, "FD");
+      doc.rect(valueX, curY, rpBoxWidth, 22 * scale, "FD");
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9.5 * scale);
-      doc.text(`Rp ${formatRp(empTotal)},-`, 162, curY + 12.5 * scale);
+      doc.text(`Rp. ${formatRp(empTotal)},-`, valueX + 10 * scale, curY + 14.5 * scale);
 
-      curY += 19 * scale + 14 * scale;
+      curY += 22 * scale + 18 * scale;
 
-      // Row 4: Untuk Keperluan
+      // Row 4: Guna membayar
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9 * scale);
-      doc.text("Untuk Keperluan", 50, curY);
-      doc.text(":", 142, curY);
+      doc.text("Guna membayar", labelX, curY);
+      doc.text(":", colonX, curY);
 
-      const maksudLines = doc.splitTextToSize(
-        `Biaya Perjalanan Dinas Dalam Rangka ${surat.maksudPerjalanan || "-"} ke ${surat.tempatTujuan || "-"} Sesuai SPT No: ${surat.noSurat || "-"}`,
-        boxWidth
-      );
-      doc.text(maksudLines, 152, curY);
+      const gunaMembayarContent = formatGunaMembayar(surat.maksudPerjalanan);
+      const maksudLines = doc.splitTextToSize(gunaMembayarContent, valBoxW);
+      doc.text(maksudLines, valueX, curY);
 
-      curY += (maksudLines.length * 13 * scale) + 40 * scale;
+      curY += Math.max(maksudLines.length * 14 * scale, 18 * scale) + 42 * scale;
 
       // Signatures - 4 Penandatangan: PA, PPTK, Bendahara, Penerima
       const sigY = curY;
-      const colWidth = (kwitansiPageWidth - (marginKwitansi * 2)) / 4;
-      const x1 = marginKwitansi + colWidth * 0.5;
-      const x2 = marginKwitansi + colWidth * 1.5;
-      const x3 = marginKwitansi + colWidth * 2.5;
-      const x4 = marginKwitansi + colWidth * 3.5;
+      const colWidth = frameW / 4;
+      const x1 = frameX + colWidth * 0.5;
+      const x2 = frameX + colWidth * 1.5;
+      const x3 = frameX + colWidth * 2.5;
+      const x4 = frameX + colWidth * 3.5;
 
       const pptkName = "Nurul Aini Dwi Kusuma Wati, S.E., M.M.";
       const pptkNip = "19780518 200212 2 004";
@@ -610,15 +618,15 @@ export const generateBiayaPDF = (
       doc.text("Pejabat Pelaksana Teknis Kegiatan,", x2, sigY + 10 * scale, { align: "center" });
 
       // Kolom 3: Bendahara Pengeluaran
-      doc.text("Lunas dibayar,", x3, sigY, { align: "center" });
+      doc.text("Lunas dibayar, Tanggal :", x3, sigY, { align: "center" });
       doc.text("Bendahara Pengeluaran,", x3, sigY + 10 * scale, { align: "center" });
 
-      // Kolom 4: Penerima Uang
+      // Kolom 4: Yang Menerima
       const tglKwitansi = formatTanggal(surat.tglSurat || surat.tglKembali || surat.tglBerangkat || "") || "..........";
       doc.text(`Jember, ${tglKwitansi}`, x4, sigY, { align: "center" });
-      doc.text("Penerima Uang,", x4, sigY + 10 * scale, { align: "center" });
+      doc.text("Yang Menerima,", x4, sigY + 10 * scale, { align: "center" });
 
-      const nameY = sigY + (52 * scale);
+      const nameY = sigY + (54 * scale);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.2 * scale);
 
@@ -639,12 +647,28 @@ export const generateBiayaPDF = (
       const eW = doc.getTextWidth(empName);
       doc.line(x4 - eW / 2, nameY + 2, x4 + eW / 2, nameY + 2);
 
+      // Pangkat
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7 * scale);
-      doc.text(`NIP. ${paNip}`, x1, nameY + 10 * scale, { align: "center" });
-      doc.text(`NIP. ${pptkNip}`, x2, nameY + 10 * scale, { align: "center" });
-      doc.text(`NIP. ${bendaharaNip}`, x3, nameY + 10 * scale, { align: "center" });
-      doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : (emp.nip ? `NIP. ${emp.nip}` : "-"), x4, nameY + 10 * scale, { align: "center" });
+      doc.text(paPangkat, x1, nameY + 10 * scale, { align: "center" });
+      doc.text("Pembina", x2, nameY + 10 * scale, { align: "center" });
+      doc.text("Penata Muda Tk. I", x3, nameY + 10 * scale, { align: "center" });
+      doc.text(emp.pangkat || "-", x4, nameY + 10 * scale, { align: "center" });
+
+      // NIP
+      doc.text(`NIP. ${paNip}`, x1, nameY + 20 * scale, { align: "center" });
+      doc.text(`NIP. ${pptkNip}`, x2, nameY + 20 * scale, { align: "center" });
+      doc.text(`NIP. ${bendaharaNip}`, x3, nameY + 20 * scale, { align: "center" });
+      doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : (emp.nip ? `NIP. ${emp.nip}` : "-"), x4, nameY + 20 * scale, { align: "center" });
+
+      // BINGKAI LUAR KWITANSI SESUAI CONTOH RESMI (Dilebarkan & Nyaman)
+      const frameBottom = nameY + 34 * scale;
+      const frameH = frameBottom - frameY;
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(1.4);
+      doc.rect(frameX, frameY, frameW, frameH);
+      doc.setLineWidth(0.5);
+      doc.rect(frameX + 2.5, frameY + 2.5, frameW - 5, frameH - 5);
     }
   }
 

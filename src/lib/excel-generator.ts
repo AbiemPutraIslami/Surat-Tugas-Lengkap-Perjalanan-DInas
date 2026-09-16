@@ -154,7 +154,7 @@ export const generateExcel = async (
         ws.getCell(`B${rowIdx}`).value = perincian;
         ws.getCell(`C${rowIdx}`).value = total;
         ws.getCell(`C${rowIdx}`).numFmt = '#,##0';
-        ws.getCell(`D${rowIdx}`).value = keterangan !== "-" ? keterangan : "";
+        ws.getCell(`D${rowIdx}`).value = "";
         
         ['A', 'B', 'C', 'D'].forEach(col => {
           ws.getCell(`${col}${rowIdx}`).border = { top: {style:'thin'}, bottom: {style:'thin'}, left: {style:'thin'}, right: {style:'thin'} };

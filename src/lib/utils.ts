@@ -135,12 +135,12 @@ export function formatRincianBiayaItem(item: { keterangan?: string; detail?: str
     if (cleanDetail) {
       return {
         perincian: cleanDetail,
-        keterangan: "-"
+        keterangan: ""
       };
     }
     return {
       perincian: "Biaya Lainnya",
-      keterangan: "-"
+      keterangan: ""
     };
   }
 
@@ -150,7 +150,7 @@ export function formatRincianBiayaItem(item: { keterangan?: string; detail?: str
     const perincian = [stripped, cleanDetail].filter(Boolean).join(" ") || "Biaya Lainnya";
     return {
       perincian,
-      keterangan: cleanDetail || "-"
+      keterangan: ""
     };
   }
 
@@ -158,14 +158,14 @@ export function formatRincianBiayaItem(item: { keterangan?: string; detail?: str
   if (/^uang harian$/i.test(rawKet)) {
     return {
       perincian: [rawKet, cleanDetail].filter(Boolean).join(" "),
-      keterangan: cleanDetail || "-"
+      keterangan: ""
     };
   }
 
   // Kategori umum lainnya
   return {
     perincian: [rawKet, cleanDetail].filter(Boolean).join(" ") || "Biaya",
-    keterangan: cleanDetail || "-"
+    keterangan: ""
   };
 }
 

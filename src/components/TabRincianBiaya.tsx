@@ -1162,7 +1162,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                   </thead>
                   <tbody>
                     {items.map((item, idx) => {
-                      const { perincian, keterangan } = formatRincianBiayaItem(item);
+                      const { perincian } = formatRincianBiayaItem(item);
                       return (
                         <tr key={`print-item-${item.id || idx}`}>
                           <td className="border border-black p-1.5 text-center align-top">{idx + 1}.</td>
@@ -1172,9 +1172,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                           <td className="border border-black p-1.5 text-right font-mono align-top">
                             Rp {(item.jumlah || 0).toLocaleString("id-ID")}
                           </td>
-                          <td className="border border-black p-1.5 align-top text-[11px]">
-                            {keterangan}
-                          </td>
+                          <td className="border border-black p-1.5 align-top text-[11px]"></td>
                         </tr>
                       );
                     })}

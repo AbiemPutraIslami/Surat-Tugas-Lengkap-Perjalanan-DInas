@@ -415,12 +415,12 @@ export const generateBiayaPDF = (
 
       const rincianBody = biayaList.map((item, idx) => {
         empTotal += item.jumlah;
-        const { perincian, keterangan } = formatRincianBiayaItem(item);
+        const { perincian } = formatRincianBiayaItem(item);
         return [
           idx + 1,
           perincian,
           formatRp(item.jumlah),
-          keterangan
+          ""
         ];
       });
 

@@ -25,21 +25,40 @@ const STORE_NAME = "templates";
 const LOCAL_STORAGE_PREFIX = "sppd_tpl_doc_";
 const LOCAL_STORAGE_REGISTRY = "sppd_tpl_registry";
 
-// Open Native IndexedDB
+// Open Native IndexedDB with timeout protection
 function openIndexedDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === "undefined" || !window.indexedDB) {
       return reject(new Error("IndexedDB not supported in this environment"));
     }
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "id" });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    const timer = setTimeout(() => {
+      reject(new Error("IndexedDB open timeout"));
+    }, 2000);
+
+    try {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: "id" });
+        }
+      };
+      request.onsuccess = () => {
+        clearTimeout(timer);
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        clearTimeout(timer);
+        reject(request.error);
+      };
+      request.onblocked = () => {
+        clearTimeout(timer);
+        reject(new Error("IndexedDB blocked"));
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      reject(err);
+    }
   });
 }
 
@@ -230,31 +249,53 @@ async function loadAllFromIndexedDB(): Promise<TemplateItem[]> {
 }
 
 function putToIndexedDB(item: TemplateItem): Promise<void> {
-  return new Promise(async (resolve, reject) => {
+  return new Promise(async (resolve) => {
+    const timer = setTimeout(() => {
+      resolve(); // Do not block if IndexedDB hangs
+    }, 2000);
+
     try {
       const idb = await openIndexedDB();
       const tx = idb.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       const req = store.put(item);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        resolve(); // Continue even on error
+      };
     } catch (e) {
-      reject(e);
+      clearTimeout(timer);
+      resolve();
     }
   });
 }
 
 function deleteFromIndexedDB(id: string): Promise<void> {
-  return new Promise(async (resolve, reject) => {
+  return new Promise(async (resolve) => {
+    const timer = setTimeout(() => {
+      resolve();
+    }, 2000);
+
     try {
       const idb = await openIndexedDB();
       const tx = idb.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       const req = store.delete(id);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        resolve();
+      };
     } catch (e) {
-      reject(e);
+      clearTimeout(timer);
+      resolve();
     }
   });
 }
@@ -289,7 +330,11 @@ export const TemplateStorage = {
     };
 
     // 1. Save to native IndexedDB under its unique key `id`
-    await putToIndexedDB(item);
+    try {
+      await putToIndexedDB(item);
+    } catch (e) {
+      console.warn("IndexedDB put failed, continuing to localStorage:", e);
+    }
 
     // 2. Update memory cache: append or update by unique ID
     const existingIndex = cachedTemplates.findIndex((t) => t.id === item.id);
@@ -303,22 +348,24 @@ export const TemplateStorage = {
     // 3. Save to localStorage under its own dedicated unique key: sppd_tpl_doc_${id}
     saveToUniqueLocalStorageKey(item);
 
-    // 4. Notify all UI subscribers immediately
+    // 4. Notify all UI subscribers immediately (UI updates in real-time)
     notifySubscribers();
 
-    // 5. Background sync to Firestore under unique document `templates/${uniqueId}`
-    try {
-      if (item.content && item.content.length < 850000) {
-        await setDoc(doc(db, `templates/${item.id}`), {
+    // 5. Background sync to Firestore (NON-BLOCKING: must never delay or hang local save)
+    if (item.content && item.content.length < 850000) {
+      try {
+        setDoc(doc(db, `templates/${item.id}`), {
           id: item.id,
           name: item.name,
           content: item.content,
           createdAt: item.createdAt,
           sizeBytes: item.sizeBytes
-        }, { merge: true });
+        }, { merge: true }).catch((e) => {
+          console.warn("Firestore background template sync skipped:", e);
+        });
+      } catch (e) {
+        console.warn("Firestore sync init skipped:", e);
       }
-    } catch (e) {
-      console.warn("Firestore template sync skipped (local IndexedDB & localStorage unique key holds source of truth):", e);
     }
 
     return uniqueId;
@@ -330,7 +377,9 @@ export const TemplateStorage = {
     if (!existing) return;
 
     const updated = { ...existing, name: newName };
-    await putToIndexedDB(updated);
+    try {
+      await putToIndexedDB(updated);
+    } catch (e) {}
 
     const index = cachedTemplates.findIndex((t) => t.id === id);
     if (index >= 0) {
@@ -341,14 +390,16 @@ export const TemplateStorage = {
     notifySubscribers();
 
     try {
-      await setDoc(doc(db, `templates/${id}`), { name: newName }, { merge: true });
+      setDoc(doc(db, `templates/${id}`), { name: newName }, { merge: true }).catch(() => {});
     } catch (e) {}
   },
 
   // Delete template by unique key
   delete: async (id: string): Promise<void> => {
     // 1. Remove from IndexedDB
-    await deleteFromIndexedDB(id);
+    try {
+      await deleteFromIndexedDB(id);
+    } catch (e) {}
 
     // 2. Remove from unique localStorage key
     deleteFromUniqueLocalStorageKey(id);
@@ -358,9 +409,9 @@ export const TemplateStorage = {
     updateLocalStorageRegistry();
     notifySubscribers();
 
-    // 4. Remove from Firestore
+    // 4. Remove from Firestore in background (non-blocking)
     try {
-      await deleteDoc(doc(db, `templates/${id}`));
+      deleteDoc(doc(db, `templates/${id}`)).catch(() => {});
     } catch (e) {}
   },
 

@@ -197,6 +197,10 @@ export function TabSuratTugas({
       }
 
       const toastId = toast.loading(`Menyimpan template "${file.name}"...`);
+      const autoDismissTimer = setTimeout(() => {
+        toast.dismiss(toastId);
+      }, 4000);
+
       try {
         const buffer = await file.arrayBuffer();
         const base64 = arrayBufferToBase64(buffer);
@@ -227,16 +231,19 @@ export function TabSuratTugas({
         setTemplateFile(newTemplate);
         localStorage.setItem("sppd_active_template_id", newId);
         
+        clearTimeout(autoDismissTimer);
+        toast.dismiss(toastId);
         toast.success("Template Berhasil Disimpan!", {
-          id: toastId,
-          description: `Disimpan dengan kunci unik (${templateName}). Template sebelumnya tetap aman.`
+          description: `Template "${templateName}" siap digunakan.`
         });
       } catch (err: any) {
+        clearTimeout(autoDismissTimer);
+        toast.dismiss(toastId);
         toast.error("Gagal menyimpan template.", {
-          id: toastId,
           description: err?.message || "Terjadi kesalahan saat menyimpan ke penyimpanan browser."
         });
       } finally {
+        clearTimeout(autoDismissTimer);
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     }

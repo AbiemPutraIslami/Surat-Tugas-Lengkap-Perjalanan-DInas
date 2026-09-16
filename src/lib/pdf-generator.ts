@@ -492,7 +492,9 @@ export const generateBiayaPDF = (
       currentY += 11 * scale;
       doc.setFont("helvetica", "normal");
       doc.text("NIP. 19840421 201903 1 005", 170, currentY, { align: "center" });
-      doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : (emp.nip ? `NIP. ${emp.nip}` : "-"), pageWidth - 160, currentY, { align: "center" });
+      if (isValidNip(emp.nip)) {
+        doc.text(`NIP. ${formatNIP(emp.nip)}`, pageWidth - 160, currentY, { align: "center" });
+      }
     }
 
     // --- PAGE: KWITANSI ---
@@ -653,13 +655,18 @@ export const generateBiayaPDF = (
       doc.text(paPangkat, x1, nameY + 10 * scale, { align: "center" });
       doc.text("Pembina", x2, nameY + 10 * scale, { align: "center" });
       doc.text("Penata Muda Tk. I", x3, nameY + 10 * scale, { align: "center" });
-      doc.text(emp.pangkat || "-", x4, nameY + 10 * scale, { align: "center" });
+      const empPangkatClean = (emp.pangkat || "").trim();
+      if (empPangkatClean && empPangkatClean !== "-") {
+        doc.text(empPangkatClean, x4, nameY + 10 * scale, { align: "center" });
+      }
 
       // NIP
       doc.text(`NIP. ${paNip}`, x1, nameY + 20 * scale, { align: "center" });
       doc.text(`NIP. ${pptkNip}`, x2, nameY + 20 * scale, { align: "center" });
       doc.text(`NIP. ${bendaharaNip}`, x3, nameY + 20 * scale, { align: "center" });
-      doc.text(isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : (emp.nip ? `NIP. ${emp.nip}` : "-"), x4, nameY + 20 * scale, { align: "center" });
+      if (isValidNip(emp.nip)) {
+        doc.text(`NIP. ${formatNIP(emp.nip)}`, x4, nameY + 20 * scale, { align: "center" });
+      }
 
       // BINGKAI LUAR KWITANSI SESUAI CONTOH RESMI (Dilebarkan & Nyaman)
       const frameBottom = nameY + 34 * scale;

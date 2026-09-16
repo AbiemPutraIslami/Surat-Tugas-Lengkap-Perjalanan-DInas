@@ -354,7 +354,7 @@ export const generateExcel = async (
       setKVal(`C${rSigX+1}`, paPangkat);
       setKVal(`D${rSigX+1}`, "Pembina");
       setKVal(`E${rSigX+1}`, "Penata Muda Tk. I");
-      setKVal(`F${rSigX+1}`, emp.pangkat || "-");
+      setKVal(`F${rSigX+1}`, (emp.pangkat && emp.pangkat.trim() !== "-") ? emp.pangkat : "");
 
       setKVal(`C${rSigX+2}`, `NIP. ${paNip}`);
       setKVal(`D${rSigX+2}`, "NIP. 19780518 200212 2 004");

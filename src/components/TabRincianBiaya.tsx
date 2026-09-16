@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration, formatTanggal, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sparkles, MapPin } from "lucide-react";
@@ -1218,7 +1218,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     <div className="mt-2">Yang Menerima,</div>
                     <div className="h-16"></div>
                     <div className="font-bold underline">{emp.nama}</div>
-                    <div>{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                    {isValidNip(emp.nip) && <div>NIP. {formatNIP(emp.nip)}</div>}
                   </div>
                 </div>
 
@@ -1326,8 +1326,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div className="font-semibold">Yang Menerima</div>
                       <div className="h-20"></div>
                       <div className="font-bold underline text-[11px] whitespace-nowrap">{emp.nama}</div>
-                      <div className="text-[10px] text-slate-600">{emp.pangkat || "-"}</div>
-                      <div className="text-[10px]">{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                      {emp.pangkat && emp.pangkat.trim() !== "-" && (
+                        <div className="text-[10px] text-slate-600">{emp.pangkat}</div>
+                      )}
+                      {isValidNip(emp.nip) && (
+                        <div className="text-[10px]">NIP. {formatNIP(emp.nip)}</div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1376,7 +1380,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <td className="border border-black p-1.5 text-center align-middle">{idx + 1}.</td>
                       <td className="border border-black p-1.5 font-semibold align-middle">{emp.nama}</td>
                       <td className="border border-black p-1.5 align-middle text-[11px]">
-                        <div>{emp.nip ? `NIP. ${formatNIP(emp.nip)}` : "-"}</div>
+                        {isValidNip(emp.nip) && <div>NIP. {formatNIP(emp.nip)}</div>}
                         <div className="text-slate-600">{emp.jabatan}</div>
                       </td>
                       <td className="border border-black p-1.5 text-right font-mono font-bold align-middle">

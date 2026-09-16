@@ -99,20 +99,26 @@ export function getHari(dateString: string): string {
   return hari[date.getDay()];
 }
 
-export function formatNIP(nip: string): string {
-  if (!nip) return "";
-  const digitsOnly = nip.replace(/\D/g, "");
-  if (digitsOnly === "000000000000000000" || digitsOnly === "0") return "";
+export function formatNIP(nip?: string | null): string {
+  if (!isValidNip(nip)) return "";
+  const digitsOnly = (nip || "").replace(/\D/g, "");
   if (digitsOnly.length === 18) {
     return digitsOnly.replace(/(\d{8})(\d{6})(\d{1})(\d{3})/, "$1 $2 $3 $4");
   }
-  return nip;
+  return (nip || "").trim();
 }
 
-export function isValidNip(nip: string): boolean {
+export function isValidNip(nip?: string | null): boolean {
   if (!nip) return false;
-  const digitsOnly = nip.replace(/\D/g, "");
-  return digitsOnly !== "000000000000000000" && digitsOnly !== "0" && digitsOnly.length > 0;
+  const cleanStr = nip.trim();
+  if (!cleanStr || cleanStr === "-" || cleanStr === "NIP. -" || cleanStr === "- -") {
+    return false;
+  }
+  const digitsOnly = cleanStr.replace(/\D/g, "");
+  if (!digitsOnly || /^0+$/.test(digitsOnly)) {
+    return false;
+  }
+  return digitsOnly.length >= 8;
 }
 
 /**

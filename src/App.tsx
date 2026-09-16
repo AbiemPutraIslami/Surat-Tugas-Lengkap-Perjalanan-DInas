@@ -157,7 +157,11 @@ const emptySuratData: SuratData = {
 
   const [logoUrl, setLogoUrl] = useState<string>(() => {
     const saved = localStorage.getItem("sppd_logoUrl");
-    return saved || JEMBER_LOGO_BASE64;
+    if (!saved || saved.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") || saved.length < 500) {
+      localStorage.setItem("sppd_logoUrl", JEMBER_LOGO_BASE64);
+      return JEMBER_LOGO_BASE64;
+    }
+    return saved;
   });
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);

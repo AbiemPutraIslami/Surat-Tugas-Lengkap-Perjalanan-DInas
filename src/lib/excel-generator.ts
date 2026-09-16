@@ -58,18 +58,23 @@ export const generateExcel = async (
       });
 
       // Add Logo
-      if (logoUrlData) {
-        // exceljs expects raw base64 without data URL prefix (e.g., "data:image/png;base64,")
-        const base64Clean = logoUrlData.includes(",") ? logoUrlData.split(",")[1] : logoUrlData;
-        const logoId = wb.addImage({
-          base64: base64Clean,
-          extension: 'png',
-        });
-        // Place logo spanning over rows 1 to 4 roughly
-        ws.addImage(logoId, {
-          tl: { col: 0.1, row: 0.1 },
-          ext: { width: 75, height: 75 }
-        });
+      if (logoUrlData && !logoUrlData.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") && logoUrlData.length > 500) {
+        try {
+          // exceljs expects raw base64 without data URL prefix (e.g., "data:image/png;base64,")
+          const base64Clean = logoUrlData.includes(",") ? logoUrlData.split(",")[1] : logoUrlData;
+          const ext = logoUrlData.startsWith("data:image/jpeg") || logoUrlData.startsWith("data:image/jpg") ? "jpeg" : "png";
+          const logoId = wb.addImage({
+            base64: base64Clean,
+            extension: ext,
+          });
+          // Place logo spanning over rows 1 to 4 roughly
+          ws.addImage(logoId, {
+            tl: { col: 0.1, row: 0.1 },
+            ext: { width: 75, height: 75 }
+          });
+        } catch (e) {
+          console.warn("Gagal menambahkan logo ke Excel:", e);
+        }
       }
 
       // --- KOP SURAT ---

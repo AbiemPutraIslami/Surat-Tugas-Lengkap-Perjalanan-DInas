@@ -5,13 +5,12 @@ import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration, formatTanggal, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sliders, FileSpreadsheet, Sparkles, MapPin } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, FileSpreadsheet, Sparkles, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 import { CalculatorModal } from "./CalculatorModal";
-import { PrintCustomizationModal } from "./PrintCustomizationModal";
 import { GoogleSheetsExportModal } from "./GoogleSheetsExportModal";
 import { isJawaTimurDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR } from "@/lib/rate-standards";
 
@@ -47,7 +46,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isSheetsModalOpen, setIsSheetsModalOpen] = useState(false);
   const [showOverwriteDialog, setShowOverwriteDialog] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -80,17 +78,13 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           });
           return;
         }
-        setIsPrintModalOpen(true);
-        toast.info("Pintasan Ctrl+P", {
-          description: "Membuka dialog Tata Letak & Cetak A4 Rincian Biaya & Kwitansi.",
-          duration: 2500
-        });
+        handleDownloadPDF();
       }
     };
 
     window.addEventListener("sppd-trigger-print", handlePrintEvent);
     return () => window.removeEventListener("sppd-trigger-print", handlePrintEvent);
-  }, [selectedEmployees.length, hasInvalidBiaya]);
+  }, [selectedEmployees.length, hasInvalidBiaya, suratData, biayaMap, logoUrl]);
   
   // Custom smart calculator state tied to a row or quick calculation
   const [calcTarget, setCalcTarget] = useState<{
@@ -690,26 +684,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             Lihat Ringkasan Biaya
           </Button>
 
-          <Tooltip content="Kustomisasi orientasi, skala, margin, dan komponen agar selalu pas 1 halaman A4 (Pintasan: Ctrl+P)" className="w-full">
-            <Button 
-              type="button"
-              onClick={() => setIsPrintModalOpen(true)} 
-              variant="outline" 
-              className={`w-full text-xs h-10 shadow-xs transition-colors border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center justify-between px-3 ${hasInvalidBiaya ? 'opacity-60 cursor-not-allowed' : ''}`} 
-              disabled={hasInvalidBiaya}
-            >
-              <div className="flex items-center">
-                <Sliders className="w-3.5 h-3.5 mr-2 text-blue-600 dark:text-blue-400" />
-                <span>Tata Letak & Cetak A4</span>
-              </div>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100/70 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-mono font-medium">Ctrl+P</span>
-            </Button>
-          </Tooltip>
-
-          <Tooltip content="Mulai Proses Unduh File PDF" className="w-full">
+          <Tooltip content="Mulai Proses Unduh File PDF Resmi (Ukuran A4)" className="w-full">
             <Button onClick={handleDownloadPDF} className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
               {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-2" />}
-              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF"}
+              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF (A4)"}
             </Button>
           </Tooltip>
           <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
@@ -1521,19 +1499,6 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         title={calcTarget?.itemId ? `Kalkulator: ${calcTarget.itemKeterangan}` : "Kalkulator Biaya Perjalanan"}
         subtitle={`${calcTarget?.empNama || activeEmp.nama}${calcTarget?.itemDetail ? ` • ${calcTarget.itemDetail}` : ''}`}
         travelDuration={calculateDuration(suratData.tglBerangkat, suratData.tglKembali)}
-      />
-
-      <PrintCustomizationModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        documentType="rincian_biaya"
-        suratData={suratData}
-        selectedEmployees={selectedEmployees}
-        biayaMap={biayaMap}
-        logoUrl={logoUrl || ""}
-        onSuccess={() => {
-          handleSaveToHistory(true);
-        }}
       />
 
       <GoogleSheetsExportModal

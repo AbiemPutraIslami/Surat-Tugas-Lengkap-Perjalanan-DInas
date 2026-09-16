@@ -8,6 +8,38 @@ const formatRp = (num: number) => {
   return typeof num === "number" ? num.toLocaleString("id-ID") : "0";
 };
 
+const safeAddLogo = (
+  doc: jsPDF,
+  imgData: string | undefined,
+  x: number,
+  y: number,
+  maxWidth: number,
+  maxHeight: number
+) => {
+  if (!imgData || typeof imgData !== "string") return;
+  if (imgData.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") || imgData.length < 500) return;
+
+  try {
+    const isJpeg = imgData.startsWith("data:image/jpeg") || imgData.startsWith("data:image/jpg");
+    const format = isJpeg ? "JPEG" : "PNG";
+
+    const imgProps = doc.getImageProperties(imgData);
+    if (!imgProps || !imgProps.width || !imgProps.height || imgProps.fileType === "UNKNOWN") {
+      return;
+    }
+
+    const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
+    const w = imgProps.width * ratio;
+    const h = imgProps.height * ratio;
+    const xOffset = x + (maxWidth - w) / 2;
+    const yOffset = y + (maxHeight - h) / 2;
+
+    doc.addImage(imgData, format, xOffset, yOffset, w, h);
+  } catch (err) {
+    console.warn("Logo tidak dapat disematkan ke PDF:", err);
+  }
+};
+
 export interface PDFPrintOptions {
   orientation?: "portrait" | "landscape" | "auto";
   scale?: "compact" | "normal" | "spacious";
@@ -57,19 +89,7 @@ export const generateSuratTugasPDF = (
 
   if (includeKop) {
     if (logoUrl) {
-      try {
-        const imgProps = doc.getImageProperties(logoUrl);
-        const maxWidth = 42 * scale;
-        const maxHeight = 52 * scale;
-        const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
-        const w = imgProps.width * ratio;
-        const h = imgProps.height * ratio;
-        const xOffset = marginX + (maxWidth - w) / 2;
-        const yOffset = currentY + (maxHeight - h) / 2;
-        doc.addImage(logoUrl, "PNG", xOffset, yOffset, w, h);
-      } catch (e) {
-        console.error("Gagal memuat logo Jember:", e);
-      }
+      safeAddLogo(doc, logoUrl, marginX, currentY, 42 * scale, 52 * scale);
     }
 
     doc.setFont("helvetica", "normal");
@@ -358,19 +378,7 @@ export const generateBiayaPDF = (
       const pageHeight = doc.internal.pageSize.getHeight();
 
       if (options?.includeKop !== false && logoUrl) {
-        try {
-          const imgProps = doc.getImageProperties(logoUrl);
-          const maxWidth = 42 * scale;
-          const maxHeight = 52 * scale;
-          const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
-          const w = imgProps.width * ratio;
-          const h = imgProps.height * ratio;
-          const xOffset = marginX + (maxWidth - w) / 2;
-          const yOffset = 30 + (maxHeight - h) / 2;
-          doc.addImage(logoUrl, "PNG", xOffset, yOffset, w, h);
-        } catch (e) {
-          console.error(e);
-        }
+        safeAddLogo(doc, logoUrl, marginX, 30, 42 * scale, 52 * scale);
       }
 
       if (options?.includeKop !== false) {

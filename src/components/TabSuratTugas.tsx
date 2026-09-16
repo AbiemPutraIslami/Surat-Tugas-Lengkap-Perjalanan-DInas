@@ -450,23 +450,6 @@ export function TabSuratTugas({
                   <Tooltip content="Nama kota tempat instansi/hotel berada (Otomatis merekam SBM Rp 410.000 untuk Surabaya & Jawa Timur)" className="w-full">
                     <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Surabaya / Jakarta" />
                   </Tooltip>
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium mr-0.5">Pilihan Jatim:</span>
-                    {["Surabaya", "Sidoarjo", "Malang", "Banyuwangi", "Jember", "Gresik"].map((city) => (
-                      <button
-                        key={city}
-                        type="button"
-                        onClick={() => setSuratData({ ...suratData, tempatTujuan: city })}
-                        className={`text-[10px] px-1.5 py-0.5 rounded transition-all border ${
-                          suratData.tempatTujuan?.toLowerCase() === city.toLowerCase()
-                            ? "bg-blue-600 text-white border-blue-600 font-semibold shadow-2xs"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200/80 dark:border-slate-700"
-                        }`}
-                      >
-                        {city}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
 

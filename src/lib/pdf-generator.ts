@@ -506,8 +506,8 @@ export const generateBiayaPDF = (
       pageCount++;
 
       const kwitansiPageWidth = doc.internal.pageSize.getWidth();
-      // Lebarkan border kuitansi agar leluasa dan tidak sempit
-      const marginKwitansi = 20 * scale;
+      // Lebarkan border kuitansi agar leluasa, mepet ke tepi kertas kanan-kiri sesuai instruksi
+      const marginKwitansi = 8 * scale;
       const frameX = marginKwitansi;
       const frameW = kwitansiPageWidth - (marginKwitansi * 2);
       const frameY = 22 * scale;
@@ -597,11 +597,14 @@ export const generateBiayaPDF = (
 
       // Signatures - 4 Penandatangan: PA, PPTK, Bendahara, Penerima
       const sigY = curY;
-      const colWidth = frameW / 4;
-      const x1 = frameX + colWidth * 0.5;
-      const x2 = frameX + colWidth * 1.5;
-      const x3 = frameX + colWidth * 2.5;
-      const x4 = frameX + colWidth * 3.5;
+      
+      // Distribusikan 4 kolom penandatangan secara proporsional.
+      // Berikan ruang ekstra untuk Kolom 2 (PPTK) dan Kolom 4 (Penerima)
+      // agar nama panjang memiliki ruang leluasa di samping dan tidak pernah menabrak border.
+      const x1 = frameX + (frameW * 0.138);
+      const x2 = frameX + (frameW * 0.380);
+      const x3 = frameX + (frameW * 0.622);
+      const x4 = frameX + (frameW * 0.854);
 
       const pptkName = "Nurul Aini Dwi Kusuma Wati, S.E., M.M.";
       const pptkNip = "19780518 200212 2 004";
@@ -629,25 +632,34 @@ export const generateBiayaPDF = (
       doc.text("Yang Menerima,", x4, sigY + 10 * scale, { align: "center" });
 
       const nameY = sigY + (54 * scale);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.2 * scale);
 
-      doc.text(paName, x1, nameY, { align: "center" });
-      const paW = doc.getTextWidth(paName);
-      doc.line(x1 - paW / 2, nameY + 2, x1 + paW / 2, nameY + 2);
+      // Helper untuk menggambar nama dalam 1 baris tanpa wrap text dan berjarak aman dari border
+      const drawSingleLineName = (name: string, centerX: number, y: number, maxHalfW: number) => {
+        let fSize = 7.2 * scale;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(fSize);
+        let w = doc.getTextWidth(name);
 
-      doc.text(pptkName, x2, nameY, { align: "center" });
-      const pptkW = doc.getTextWidth(pptkName);
-      doc.line(x2 - pptkW / 2, nameY + 2, x2 + pptkW / 2, nameY + 2);
+        // Jika nama panjang, perkecil font secara bertahap agar tetap 1 baris tanpa wrap & tidak nabrak border
+        while (w / 2 > maxHalfW && fSize > 5.2 * scale) {
+          fSize -= 0.15;
+          doc.setFontSize(fSize);
+          w = doc.getTextWidth(name);
+        }
 
-      doc.text(bendaharaName, x3, nameY, { align: "center" });
-      const bW = doc.getTextWidth(bendaharaName);
-      doc.line(x3 - bW / 2, nameY + 2, x3 + bW / 2, nameY + 2);
+        doc.text(name, centerX, y, { align: "center" });
+        doc.line(centerX - w / 2, y + 2, centerX + w / 2, y + 2);
+      };
 
-      const empName = emp.nama;
-      doc.text(empName, x4, nameY, { align: "center" });
-      const eW = doc.getTextWidth(empName);
-      doc.line(x4 - eW / 2, nameY + 2, x4 + eW / 2, nameY + 2);
+      const maxHalfW1 = x1 - (frameX + 8 * scale);
+      const maxHalfW2 = ((x3 - x1) / 2) - 6 * scale;
+      const maxHalfW3 = ((x4 - x2) / 2) - 6 * scale;
+      const maxHalfW4 = (frameX + frameW - 8 * scale) - x4;
+
+      drawSingleLineName(paName, x1, nameY, maxHalfW1);
+      drawSingleLineName(pptkName, x2, nameY, maxHalfW2);
+      drawSingleLineName(bendaharaName, x3, nameY, maxHalfW3);
+      drawSingleLineName(emp.nama, x4, nameY, maxHalfW4);
 
       // Pangkat
       doc.setFont("helvetica", "normal");

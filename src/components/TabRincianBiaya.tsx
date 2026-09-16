@@ -1244,8 +1244,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
               </div>
 
               {/* PAGE 2: KUITANSI TANDA PEMBAYARAN */}
-              <div className="p-2 sm:p-4 page-break-before">
-                <div className="border-4 border-double border-black p-8 md:p-10 bg-white shadow-xs">
+              <div className="p-1 sm:p-3 page-break-before">
+                <div className="border-4 border-double border-black p-4 sm:p-6 md:p-7 bg-white shadow-xs">
                   <div className="flex justify-between items-start mb-6 text-xs">
                     <div></div>
                     <div className="text-right space-y-1">
@@ -1291,12 +1291,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-3 md:gap-4 text-xs text-center avoid-page-break mt-12 pt-6">
+                  <div className="grid grid-cols-4 gap-2 sm:gap-3 text-xs text-center avoid-page-break mt-12 pt-6">
                     <div>
                       <div>Mengetahui / Menyetujui :</div>
                       <div className="font-semibold">Pengguna Anggaran</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[11px] whitespace-nowrap">{defaultPA.nama}</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{defaultPA.nama}</div>
                       <div className="text-[10px] text-slate-600">{defaultPA.pangkat || "Pembina Utama Muda"}</div>
                       <div className="text-[10px]">NIP. {defaultPA.nip}</div>
                     </div>
@@ -1305,7 +1305,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div>Setuju Dibayar,</div>
                       <div className="font-semibold">Pejabat Pelaksana Teknis Kegiatan</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[11px] whitespace-nowrap">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
                       <div className="text-[10px] text-slate-600">Pembina</div>
                       <div className="text-[10px]">NIP. 19780518 200212 2 004</div>
                     </div>
@@ -1314,7 +1314,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div>Lunas Dibayar, Tanggal :</div>
                       <div className="font-semibold">Bendahara Pengeluaran</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[11px] whitespace-nowrap">Prasetyo Aji Siswoyo, S.Kom.</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">Prasetyo Aji Siswoyo, S.Kom.</div>
                       <div className="text-[10px] text-slate-600">Penata Muda Tk. I</div>
                       <div className="text-[10px]">NIP. 19840421 201903 1 005</div>
                     </div>
@@ -1323,7 +1323,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div>Jember, {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
                       <div className="font-semibold">Yang Menerima</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[11px] whitespace-nowrap">{emp.nama}</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{emp.nama}</div>
                       {emp.pangkat && emp.pangkat.trim() !== "-" && (
                         <div className="text-[10px] text-slate-600">{emp.pangkat}</div>
                       )}

@@ -417,7 +417,36 @@ export function TabSuratTugas({
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs" requiredIndicator>Tanggal</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} type="date" value={suratData.tglSurat} onChange={(e) => setSuratData({...suratData, tglSurat: e.target.value})} />
+                  <Input 
+                    className="h-8 text-[13px]" 
+                    readOnly={isViewer} 
+                    type="date" 
+                    value={suratData.tglSurat} 
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const currentPPTKNama = suratData.pptk?.nama;
+                      const isStandardPPTK = !currentPPTKNama ||
+                        currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
+                        currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
+
+                      const updated: SuratData = {
+                        ...suratData,
+                        tglSurat: val,
+                      };
+
+                      if (isStandardPPTK && !suratData.tglKembali && !suratData.tglBerangkat) {
+                        const defaultPPTK = getPPTK(val);
+                        updated.pptk = {
+                          nama: defaultPPTK.nama,
+                          nip: defaultPPTK.nip,
+                          pangkat: defaultPPTK.pangkat,
+                          jabatan: defaultPPTK.jabatan
+                        };
+                      }
+
+                      setSuratData(updated);
+                    }} 
+                  />
                 </div>
               </div>
 
@@ -498,8 +527,9 @@ export function TabSuratTugas({
                           };
                         }
 
-                        if (isStandardPPTK && val) {
-                          const defaultPPTK = getPPTK(val);
+                        if (isStandardPPTK) {
+                          const refDate = suratData.tglKembali || val || suratData.tglSurat;
+                          const defaultPPTK = getPPTK(refDate);
                           updated.pptk = {
                             nama: defaultPPTK.nama,
                             nip: defaultPPTK.nip,
@@ -528,7 +558,31 @@ export function TabSuratTugas({
                       type="date" 
                       min={suratData.tglBerangkat || undefined}
                       value={suratData.tglKembali} 
-                      onChange={(e) => setSuratData({...suratData, tglKembali: e.target.value})} 
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const currentPPTKNama = suratData.pptk?.nama;
+                        const isStandardPPTK = !currentPPTKNama ||
+                          currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
+                          currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
+
+                        const updated: SuratData = {
+                          ...suratData,
+                          tglKembali: val,
+                        };
+
+                        if (isStandardPPTK) {
+                          const refDate = val || suratData.tglBerangkat || suratData.tglSurat;
+                          const defaultPPTK = getPPTK(refDate);
+                          updated.pptk = {
+                            nama: defaultPPTK.nama,
+                            nip: defaultPPTK.nip,
+                            pangkat: defaultPPTK.pangkat,
+                            jabatan: defaultPPTK.jabatan
+                          };
+                        }
+
+                        setSuratData(updated);
+                      }} 
                     />
                   </div>
                 </div>

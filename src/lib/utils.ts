@@ -63,15 +63,28 @@ export interface PejabatPPTK {
   jabatan: string;
 }
 
-// Menentukan Pejabat Pelaksana Teknis Kegiatan (PPTK) berdasarkan kurun waktu tanggal tugas / surat
+// Helper untuk mendapatkan tanggal pembayaran/kwitansi (prioritas: tglKembali -> tglSurat -> tglBerangkat)
+export function getTanggalPembayaran(surat?: { tglKembali?: string; tglSurat?: string; tglBerangkat?: string } | null): string {
+  if (!surat) return "";
+  return surat.tglKembali || surat.tglSurat || surat.tglBerangkat || "";
+}
+
+// Menentukan Pejabat Pelaksana Teknis Kegiatan (PPTK) berdasarkan tanggal pembayaran (tglKembali / tglSurat / tglBerangkat)
 // Sejak 16 September 2026: Dwi Sunu Arinugroho, S.Sos (NIP: 19700103 199602 1 001)
 // Sebelum 16 September 2026: Nurul Aini Dwi Kusuma Wati, S.E., M.M. (NIP: 19780518 200212 2 004)
-export function getPPTK(dateString?: string): PejabatPPTK {
-  const tglTugas = dateString ? parseLocalDate(dateString) : new Date();
+export function getPPTK(dateInput?: string | { tglKembali?: string; tglSurat?: string; tglBerangkat?: string } | null): PejabatPPTK {
+  let dateString = "";
+  if (typeof dateInput === "object" && dateInput !== null) {
+    dateString = dateInput.tglKembali || dateInput.tglSurat || dateInput.tglBerangkat || "";
+  } else if (typeof dateInput === "string") {
+    dateString = dateInput;
+  }
+
+  const tglPembayaran = dateString ? parseLocalDate(dateString) : new Date();
 
   // Sejak 16 September 2026: Dwi Sunu Arinugroho, S.Sos
   const sept16_2026 = new Date(2026, 8, 16, 0, 0, 0); // 16 September 2026
-  if (tglTugas >= sept16_2026) {
+  if (tglPembayaran >= sept16_2026) {
     return {
       nama: "Dwi Sunu Arinugroho, S.Sos",
       nip: "19700103 199602 1 001",

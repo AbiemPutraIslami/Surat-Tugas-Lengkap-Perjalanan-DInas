@@ -129,17 +129,18 @@ const emptySuratData: SuratData = {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const tgl = parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
+        const tglPA = parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
         if (parsed?.pejabatPenandatangan?.nama === "Regar Jeane Dealen Nangka, S.STP., M.Si.") {
-          const defaultPA = getPenggunaAnggaran(tgl);
+          const defaultPA = getPenggunaAnggaran(tglPA);
           parsed.pejabatPenandatangan = {
             nama: defaultPA.nama,
             nip: defaultPA.nip,
             jabatan: "Pengguna Anggaran"
           };
         }
-        if (!parsed.pptk || parsed.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M.") {
-          const currentPPTK = getPPTK(tgl);
+        const tglPPTK = parsed.tglKembali || parsed.tglSurat || parsed.tglBerangkat || new Date().toISOString().split("T")[0];
+        if (!parsed.pptk || parsed.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." || parsed.pptk.nama === "Dwi Sunu Arinugroho, S.Sos") {
+          const currentPPTK = getPPTK(tglPPTK);
           parsed.pptk = {
             nama: currentPPTK.nama,
             nip: currentPPTK.nip,

@@ -1126,7 +1126,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           const items = biayaMap[emp.id] || [];
           const totalEmpBiaya = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
           const defaultPA = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
-          const defaultPPTK = getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali);
+          const defaultPPTK = getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat);
           const currentPPTK = suratData.pptk || defaultPPTK;
 
           return (
@@ -1419,8 +1419,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 <div>Pejabat Pelaksana Teknis Kegiatan,</div>
                 <div className="font-semibold">PPTK</div>
                 <div className="h-16"></div>
-                <div className="font-bold underline">{getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali).nama}</div>
-                <div>NIP. {formatNIP(getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali).nip)}</div>
+                <div className="font-bold underline">{getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat).nama}</div>
+                <div>NIP. {formatNIP(getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat).nip)}</div>
               </div>
 
               <div>

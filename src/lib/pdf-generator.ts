@@ -606,7 +606,7 @@ export const generateBiayaPDF = (
       const x3 = frameX + (frameW * 0.622);
       const x4 = frameX + (frameW * 0.854);
 
-      const defaultPPTK = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
       const pptkName = surat.pptk?.nama || defaultPPTK.nama;
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
       const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
@@ -782,7 +782,7 @@ export const generateBiayaPDF = (
     doc.text(paName, 130, signNameY, { align: "center" });
     doc.line(50, signNameY + 2, 210, signNameY + 2);
 
-    const defaultPPTK = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+    const defaultPPTK = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
     const pptkName = surat.pptk?.nama || defaultPPTK.nama;
     const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
 

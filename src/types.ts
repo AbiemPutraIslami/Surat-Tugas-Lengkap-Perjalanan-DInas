@@ -27,6 +27,12 @@ export interface SuratData {
     nama: string;
     nip: string;
   };
+  pptk?: {
+    nama: string;
+    nip: string;
+    pangkat?: string;
+    jabatan?: string;
+  };
 }
 
 export interface BiayaItem {

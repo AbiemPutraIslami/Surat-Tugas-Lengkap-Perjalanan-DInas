@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -340,9 +340,14 @@ export const generateExcel = async (
       }
 
       // Identitas
+      const defaultPPTK = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+      const pptkName = surat.pptk?.nama || defaultPPTK.nama;
+      const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
+      const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat;
+
       const rSigX = 27;
       setKVal(`C${rSigX}`, paName);
-      setKVal(`D${rSigX}`, "Nurul Aini Dwi Kusuma Wati, S.E., M.M.");
+      setKVal(`D${rSigX}`, pptkName);
       setKVal(`E${rSigX}`, "Prasetyo Aji Siswoyo, S.Kom.");
       setKVal(`F${rSigX}`, emp.nama);
       
@@ -352,12 +357,12 @@ export const generateExcel = async (
       });
 
       setKVal(`C${rSigX+1}`, paPangkat);
-      setKVal(`D${rSigX+1}`, "Pembina");
+      setKVal(`D${rSigX+1}`, pptkPangkat);
       setKVal(`E${rSigX+1}`, "Penata Muda Tk. I");
       setKVal(`F${rSigX+1}`, (emp.pangkat && emp.pangkat.trim() !== "-") ? emp.pangkat : "");
 
       setKVal(`C${rSigX+2}`, `NIP. ${paNip}`);
-      setKVal(`D${rSigX+2}`, "NIP. 19780518 200212 2 004");
+      setKVal(`D${rSigX+2}`, `NIP. ${pptkNip}`);
       setKVal(`E${rSigX+2}`, "NIP. 19840421 201903 1 005");
       setKVal(`F${rSigX+2}`, isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "");
 
@@ -589,12 +594,16 @@ export const generateExcel = async (
 
   currentRRow += 5; // gap for signature dots
 
+  const defaultPPTKRekap = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+  const pptkRekapName = surat.pptk?.nama || defaultPPTKRekap.nama;
+  const pptkRekapNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTKRekap.nip);
+
   wsRekap.mergeCells(`A${currentRRow}:C${currentRRow}`);
   wsRekap.getCell(`A${currentRRow}`).value = paName;
   wsRekap.getCell(`A${currentRRow}`).font = { name:'Arial', size:10, bold:true, underline:true };
   
   wsRekap.mergeCells(`D${currentRRow}:F${currentRRow}`);
-  wsRekap.getCell(`D${currentRRow}`).value = "Nurul Aini Dwi Kusuma Wati, S.E., M.M.";
+  wsRekap.getCell(`D${currentRRow}`).value = pptkRekapName;
   wsRekap.getCell(`D${currentRRow}`).font = { name:'Arial', size:10, bold:true, underline:true };
 
   wsRekap.mergeCells(`G${currentRRow}:I${currentRRow}`);
@@ -609,7 +618,7 @@ export const generateExcel = async (
   wsRekap.getCell(`A${currentRRow}`).value = `NIP. ${paNip}`;
 
   wsRekap.mergeCells(`D${currentRRow}:F${currentRRow}`);
-  wsRekap.getCell(`D${currentRRow}`).value = "NIP. 19780518 200212 2 004";
+  wsRekap.getCell(`D${currentRRow}`).value = `NIP. ${pptkRekapNip}`;
 
   wsRekap.mergeCells(`G${currentRRow}:I${currentRRow}`);
   wsRekap.getCell(`G${currentRRow}`).value = "NIP. 19840421 201903 1 005";

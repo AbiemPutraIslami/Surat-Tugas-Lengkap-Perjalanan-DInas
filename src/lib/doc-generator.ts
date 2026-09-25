@@ -1,7 +1,7 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { saveAs } from "file-saver";
-import { formatTanggal, calculateDuration, getHari, formatNIP } from "./utils";
+import { formatTanggal, calculateDuration, getHari, formatNIP, getPPTK } from "./utils";
 import { Employee, SuratData } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -136,6 +136,10 @@ export const generateWord = async (
       pejabat_nama: surat.pejabatPenandatangan?.nama || "........",
       pejabat_nip: formatNIP(surat.pejabatPenandatangan?.nip || "........"),
       pejabat_jabatan: surat.pejabatPenandatangan?.jabatan || "........",
+      pptk_nama: (surat.pptk?.nama || getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali).nama),
+      pptk_nip: formatNIP(surat.pptk?.nip || getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali).nip),
+      pptk_pangkat: (surat.pptk?.pangkat || getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali).pangkat),
+      pptk_jabatan: (surat.pptk?.jabatan || getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali).jabatan),
       pengikut: pengikut,
       semua_pegawai: semua_pegawai,
       is_satu_pegawai: pegawaiArr.length === 1,

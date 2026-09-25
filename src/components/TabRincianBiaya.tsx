@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sparkles, MapPin } from "lucide-react";
@@ -1126,6 +1126,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           const items = biayaMap[emp.id] || [];
           const totalEmpBiaya = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
           const defaultPA = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
+          const defaultPPTK = getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali);
+          const currentPPTK = suratData.pptk || defaultPPTK;
 
           return (
             <React.Fragment key={`print-page-${emp.id}`}>
@@ -1305,9 +1307,9 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                       <div>Setuju Dibayar,</div>
                       <div className="font-semibold">Pejabat Pelaksana Teknis Kegiatan</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
-                      <div className="text-[10px] text-slate-600">Pembina</div>
-                      <div className="text-[10px]">NIP. 19780518 200212 2 004</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{currentPPTK.nama}</div>
+                      <div className="text-[10px] text-slate-600">{currentPPTK.pangkat}</div>
+                      <div className="text-[10px]">NIP. {formatNIP(currentPPTK.nip)}</div>
                     </div>
 
                     <div>
@@ -1417,8 +1419,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 <div>Pejabat Pelaksana Teknis Kegiatan,</div>
                 <div className="font-semibold">PPTK</div>
                 <div className="h-16"></div>
-                <div className="font-bold underline">Nurul Aini Dwi Kusuma Wati, S.E., M.M.</div>
-                <div>NIP. 19780518 200212 2 004</div>
+                <div className="font-bold underline">{getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali).nama}</div>
+                <div>NIP. {formatNIP(getPPTK(suratData.tglBerangkat || suratData.tglSurat || suratData.tglKembali).nip)}</div>
               </div>
 
               <div>

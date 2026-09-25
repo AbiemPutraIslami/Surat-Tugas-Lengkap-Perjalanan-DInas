@@ -118,6 +118,15 @@ export const DEFAULT_EMPLOYEES: Employee[] = [
     bidang: "Sekretariat"
   },
   {
+    id: "dwisunu01",
+    nama: "Dwi Sunu Arinugroho, S.Sos",
+    nip: "19700103 199602 1 001",
+    pangkat: "Pembina",
+    golongan: "IV.a",
+    jabatan: "Pejabat Pelaksana Teknis Kegiatan",
+    bidang: "Sekretariat"
+  },
+  {
     id: "k8qr4wm",
     nama: "Regar Jeane Dealen Nangka, S.STP., M.Si.",
     nip: "19830111 200112 1 002",

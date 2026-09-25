@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
-import { getPenggunaAnggaran } from "@/lib/utils";
+import { getPenggunaAnggaran, getPPTK } from "@/lib/utils";
 import { isJawaTimurDestination } from "@/lib/rate-standards";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
@@ -479,20 +479,36 @@ export function TabSuratTugas({
                           currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
                           currentNama === "Akhmad Helmi Luqman, S.Sos";
 
+                        const currentPPTKNama = suratData.pptk?.nama;
+                        const isStandardPPTK = !currentPPTKNama ||
+                          currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
+                          currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
+
+                        const updated: SuratData = {
+                          ...suratData,
+                          tglBerangkat: val,
+                        };
+
                         if (isStandardPA && val) {
                           const defaultPA = getPenggunaAnggaran(val);
-                          setSuratData({
-                            ...suratData,
-                            tglBerangkat: val,
-                            pejabatPenandatangan: {
-                              nama: defaultPA.nama,
-                              nip: defaultPA.nip,
-                              jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
-                            }
-                          });
-                        } else {
-                          setSuratData({...suratData, tglBerangkat: val});
+                          updated.pejabatPenandatangan = {
+                            nama: defaultPA.nama,
+                            nip: defaultPA.nip,
+                            jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
+                          };
                         }
+
+                        if (isStandardPPTK && val) {
+                          const defaultPPTK = getPPTK(val);
+                          updated.pptk = {
+                            nama: defaultPPTK.nama,
+                            nip: defaultPPTK.nip,
+                            pangkat: defaultPPTK.pangkat,
+                            jabatan: defaultPPTK.jabatan
+                          };
+                        }
+
+                        setSuratData(updated);
                       }} 
                     />
                   </div>

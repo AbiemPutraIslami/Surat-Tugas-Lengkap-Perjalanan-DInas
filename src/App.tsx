@@ -16,7 +16,7 @@ import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
 import { GlobalSearchBar } from "./components/GlobalSearchBar";
-import { cn, getPenggunaAnggaran, calculateDuration } from "./lib/utils";
+import { cn, getPenggunaAnggaran, getPPTK, calculateDuration } from "./lib/utils";
 import { KOMINFO_LOGO_BASE64 } from "./lib/logo-kominfo";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { Toaster, toast } from "sonner";
@@ -26,6 +26,8 @@ import { verifyAndLogEmployeeDatabaseIntegrity } from "./lib/employee-integrity"
 import { useAuth } from "./lib/AuthContext";
 import { motion, AnimatePresence } from "motion/react";
 import { CalculatorModal } from "./components/CalculatorModal";
+
+const initialDefaultPPTK = getPPTK(new Date().toISOString().split("T")[0]);
 
 const emptySuratData: SuratData = {
   noSurat: "",
@@ -45,6 +47,12 @@ const emptySuratData: SuratData = {
   bendahara: { 
     nama: "Prasetyo Aji Siswoyo, S.Kom.", 
     nip: "19840421 201903 1 005" 
+  },
+  pptk: {
+    nama: initialDefaultPPTK.nama,
+    nip: initialDefaultPPTK.nip,
+    pangkat: initialDefaultPPTK.pangkat,
+    jabatan: initialDefaultPPTK.jabatan
   }
 };
 
@@ -121,13 +129,22 @@ const emptySuratData: SuratData = {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
+        const tgl = parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
         if (parsed?.pejabatPenandatangan?.nama === "Regar Jeane Dealen Nangka, S.STP., M.Si.") {
-          const tgl = parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
           const defaultPA = getPenggunaAnggaran(tgl);
           parsed.pejabatPenandatangan = {
             nama: defaultPA.nama,
             nip: defaultPA.nip,
             jabatan: "Pengguna Anggaran"
+          };
+        }
+        if (!parsed.pptk || parsed.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M.") {
+          const currentPPTK = getPPTK(tgl);
+          parsed.pptk = {
+            nama: currentPPTK.nama,
+            nip: currentPPTK.nip,
+            pangkat: currentPPTK.pangkat,
+            jabatan: currentPPTK.jabatan
           };
         }
         return parsed;

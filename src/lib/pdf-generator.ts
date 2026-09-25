@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 
@@ -606,8 +606,9 @@ export const generateBiayaPDF = (
       const x3 = frameX + (frameW * 0.622);
       const x4 = frameX + (frameW * 0.854);
 
-      const pptkName = "Nurul Aini Dwi Kusuma Wati, S.E., M.M.";
-      const pptkNip = "19780518 200212 2 004";
+      const defaultPPTK = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+      const pptkName = surat.pptk?.nama || defaultPPTK.nama;
+      const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
       const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
       const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
 
@@ -781,15 +782,20 @@ export const generateBiayaPDF = (
     doc.text(paName, 130, signNameY, { align: "center" });
     doc.line(50, signNameY + 2, 210, signNameY + 2);
 
-    doc.text("Nurul Aini Dwi Kusuma Wati, S.E., M.M.", pageWidthL / 2, signNameY, { align: "center" });
-    doc.line((pageWidthL / 2) - 90, signNameY + 2, (pageWidthL / 2) + 90, signNameY + 2);
+    const defaultPPTK = getPPTK(surat.tglBerangkat || surat.tglSurat || surat.tglKembali);
+    const pptkName = surat.pptk?.nama || defaultPPTK.nama;
+    const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
+
+    doc.text(pptkName, pageWidthL / 2, signNameY, { align: "center" });
+    const pptkLineWidth = Math.min(doc.getTextWidth(pptkName) / 2 + 10, 100);
+    doc.line((pageWidthL / 2) - pptkLineWidth, signNameY + 2, (pageWidthL / 2) + pptkLineWidth, signNameY + 2);
 
     doc.text("Prasetyo Aji Siswoyo, S.Kom.", pageWidthL - 130, signNameY, { align: "center" });
     doc.line(pageWidthL - 210, signNameY + 2, pageWidthL - 50, signNameY + 2);
 
     doc.setFont("helvetica", "normal");
     doc.text(`NIP. ${paNip}`, 130, signNameY + 10 * scale, { align: "center" });
-    doc.text("NIP. 19780518 200212 2 004", pageWidthL / 2, signNameY + 10 * scale, { align: "center" });
+    doc.text(`NIP. ${pptkNip}`, pageWidthL / 2, signNameY + 10 * scale, { align: "center" });
     doc.text("NIP. 19840421 201903 1 005", pageWidthL - 130, signNameY + 10 * scale, { align: "center" });
   }
 

@@ -56,6 +56,39 @@ export interface PejabatPA {
   jabatan: string;
 }
 
+export interface PejabatPPTK {
+  nama: string;
+  nip: string;
+  pangkat: string;
+  jabatan: string;
+}
+
+// Menentukan Pejabat Pelaksana Teknis Kegiatan (PPTK) berdasarkan kurun waktu tanggal tugas / surat
+// Sejak 16 September 2026: Dwi Sunu Arinugroho, S.Sos (NIP: 19700103 199602 1 001)
+// Sebelum 16 September 2026: Nurul Aini Dwi Kusuma Wati, S.E., M.M. (NIP: 19780518 200212 2 004)
+export function getPPTK(dateString?: string): PejabatPPTK {
+  const tglTugas = dateString ? parseLocalDate(dateString) : new Date();
+
+  // Sejak 16 September 2026: Dwi Sunu Arinugroho, S.Sos
+  const sept16_2026 = new Date(2026, 8, 16, 0, 0, 0); // 16 September 2026
+  if (tglTugas >= sept16_2026) {
+    return {
+      nama: "Dwi Sunu Arinugroho, S.Sos",
+      nip: "19700103 199602 1 001",
+      pangkat: "Pembina",
+      jabatan: "Pejabat Pelaksana Teknis Kegiatan"
+    };
+  }
+
+  // Sebelum 16 September 2026: Nurul Aini Dwi Kusuma Wati, S.E., M.M.
+  return {
+    nama: "Nurul Aini Dwi Kusuma Wati, S.E., M.M.",
+    nip: "19780518 200212 2 004",
+    pangkat: "Pembina",
+    jabatan: "Pejabat Pelaksana Teknis Kegiatan"
+  };
+}
+
 // Menentukan Pengguna Anggaran berdasarkan kurun waktu tanggal tugas / surat
 export function getPenggunaAnggaran(dateString?: string): PejabatPA {
   const tglTugas = dateString ? parseLocalDate(dateString) : new Date();

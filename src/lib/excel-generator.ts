@@ -33,6 +33,7 @@ export const generateExcel = async (
   const paName = defaultPA.nama;
   const paNip = defaultPA.nip;
   const paPangkat = defaultPA.pangkat;
+  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
 
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {
@@ -116,7 +117,7 @@ export const generateExcel = async (
       // --- METADATA ---
       ws.getCell("B9").value = "Lampiran SPPD Nomor";
       ws.mergeCells("C9:D9"); 
-      ws.getCell("C9").value = `: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/2026`;
+      ws.getCell("C9").value = `: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/${suratYear}`;
 
       ws.getCell("B10").value = "Lembar Ke";
       ws.mergeCells("C10:D10"); 
@@ -330,10 +331,11 @@ export const generateExcel = async (
       setKAlign('D15', 'left', 'top');
 
       // Signatures Header
+      const tglKwitansiExcel = surat.tglKembali ? formatTanggal(surat.tglKembali) : "................";
       setKVal('C19', "Mengetahui / Menyetujui :"); setKVal('C20', "Pengguna Anggaran");
       setKVal('D19', "Setuju dibayar,"); setKVal('D20', "Pejabat Pelaksana"); setKVal('D21', "Teknis Kegiatan");
-      setKVal('E19', "Lunas dibayar"); setKVal('E20', "Tanggal :"); setKVal('E21', "Bendahara Pengeluaran");
-      setKVal('F19', `Jember, ${surat.tglKembali ? formatTanggal(surat.tglKembali) : "................"}`); setKVal('F21', "Yang Menerima");
+      setKVal('E19', "Lunas dibayar"); setKVal('E20', `Tanggal : ${tglKwitansiExcel}`); setKVal('E21', "Bendahara Pengeluaran");
+      setKVal('F19', `Jember, ${tglKwitansiExcel}`); setKVal('F21', "Yang Menerima");
 
       for(let r=19; r<=21; r++) {
         ['C','D','E','F'].forEach(c => setKAlign(`${c}${r}`, 'center'));
@@ -529,7 +531,7 @@ export const generateExcel = async (
     wsRekap.getCell(`C${currentRRow}`).value = emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "");
     wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jakarta";
     wsRekap.getCell(`E${currentRRow}`).value = formatDateRange(surat.tglBerangkat, surat.tglKembali);
-    wsRekap.getCell(`F${currentRRow}`).value = `800.1.11.1/${surat.noSurat || "100.14"}/35.09.323/2026`;
+    wsRekap.getCell(`F${currentRRow}`).value = `800.1.11.1/${surat.noSurat || "100.14"}/35.09.323/${suratYear}`;
     wsRekap.getCell(`G${currentRRow}`).value = surat.maksudPerjalanan || "";
     
     // Value for Biaya
@@ -597,6 +599,8 @@ export const generateExcel = async (
   const defaultPPTKRekap = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
   const pptkRekapName = surat.pptk?.nama || defaultPPTKRekap.nama;
   const pptkRekapNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTKRekap.nip);
+  const bendaharaRekapName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
+  const bendaharaRekapNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
 
   wsRekap.mergeCells(`A${currentRRow}:C${currentRRow}`);
   wsRekap.getCell(`A${currentRRow}`).value = paName;
@@ -607,7 +611,7 @@ export const generateExcel = async (
   wsRekap.getCell(`D${currentRRow}`).font = { name:'Arial', size:10, bold:true, underline:true };
 
   wsRekap.mergeCells(`G${currentRRow}:I${currentRRow}`);
-  wsRekap.getCell(`G${currentRRow}`).value = "Prasetyo Aji Siswoyo, S.Kom.";
+  wsRekap.getCell(`G${currentRRow}`).value = bendaharaRekapName;
   wsRekap.getCell(`G${currentRRow}`).font = { name:'Arial', size:10, bold:true, underline:true };
 
   ['A','D','G'].forEach(c => wsRekap.getCell(`${c}${currentRRow}`).alignment = { horizontal: 'center' });
@@ -621,7 +625,7 @@ export const generateExcel = async (
   wsRekap.getCell(`D${currentRRow}`).value = `NIP. ${pptkRekapNip}`;
 
   wsRekap.mergeCells(`G${currentRRow}:I${currentRRow}`);
-  wsRekap.getCell(`G${currentRRow}`).value = "NIP. 19840421 201903 1 005";
+  wsRekap.getCell(`G${currentRRow}`).value = `NIP. ${bendaharaRekapNip}`;
 
   ['A','D','G'].forEach(c => wsRekap.getCell(`${c}${currentRRow}`).alignment = { horizontal: 'center' });
 

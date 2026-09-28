@@ -223,7 +223,8 @@ export function formatRincianBiayaItem(item: { keterangan?: string; detail?: str
 export function formatGunaMembayar(maksud?: string): string {
   const clean = (maksud || "").trim();
   if (!clean) return "Menghadiri -";
-  if (clean.toLowerCase().startsWith("menghadiri")) {
+  const lower = clean.toLowerCase();
+  if (lower.startsWith("menghadiri") || lower.startsWith("dalam rangka") || lower.startsWith("untuk")) {
     return clean;
   }
   return `Menghadiri ${clean}`;

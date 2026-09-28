@@ -248,6 +248,21 @@ export function CalculatorModal({
             type="button"
             onClick={() => {
               if (travelDuration > 0) {
+                setExpression(`160000*${travelDuration}`);
+              } else {
+                setExpression("160000");
+              }
+            }}
+            className="px-2 py-1 rounded bg-amber-600/10 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-600/20 transition-colors border border-amber-200 dark:border-amber-800/50 flex items-center gap-1"
+            title="Tarif Uang Harian Dalam Daerah Jember: Rp 160.000/hari"
+          >
+            <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+            Jember 160rb{travelDuration > 0 ? ` × ${travelDuration}h` : "/hari"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (travelDuration > 0) {
                 setExpression(`410000*${travelDuration}`);
               } else {
                 setExpression("410000");

@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
-import { getPenggunaAnggaran, getPPTK } from "@/lib/utils";
-import { isJawaTimurDestination } from "@/lib/rate-standards";
+import { getPenggunaAnggaran, getPPTK, parseLocalDate } from "@/lib/utils";
+import { isJawaTimurDestination, isJemberDestination } from "@/lib/rate-standards";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { 
@@ -66,7 +66,7 @@ export function TabSuratTugas({
   const isDateRangeInvalid = Boolean(
     suratData.tglBerangkat &&
     suratData.tglKembali &&
-    new Date(suratData.tglKembali) < new Date(suratData.tglBerangkat)
+    parseLocalDate(suratData.tglKembali).getTime() < parseLocalDate(suratData.tglBerangkat).getTime()
   );
 
   const handleQuickAddEmployee = async (e: React.FormEvent) => {
@@ -296,14 +296,14 @@ export function TabSuratTugas({
       return;
     }
 
-    if (suratData.tglSurat && suratData.tglBerangkat && new Date(suratData.tglSurat) > new Date(suratData.tglBerangkat)) {
+    if (suratData.tglSurat && suratData.tglBerangkat && parseLocalDate(suratData.tglSurat).getTime() > parseLocalDate(suratData.tglBerangkat).getTime()) {
       toast.error("Tanggal Tidak Valid", {
         description: "Tanggal Surat tidak boleh lebih dari Tanggal Berangkat."
       });
       return;
     }
 
-    if (suratData.tglBerangkat && suratData.tglKembali && new Date(suratData.tglBerangkat) > new Date(suratData.tglKembali)) {
+    if (suratData.tglBerangkat && suratData.tglKembali && parseLocalDate(suratData.tglBerangkat).getTime() > parseLocalDate(suratData.tglKembali).getTime()) {
       toast.error("Tanggal Tidak Valid", {
         description: "Tanggal Berangkat tidak boleh lebih dari Tanggal Kembali."
       });
@@ -476,14 +476,21 @@ export function TabSuratTugas({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
-                    {isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60 animate-in fade-in">
-                        <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                        Jatim • SBM Rp 410.000/hari
-                      </span>
-                    )}
+                    {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
+                      const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+                      return (
+                        <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border animate-in fade-in ${
+                          isJember 
+                            ? "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/60"
+                            : "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60"
+                        }`}>
+                          <Sparkles className={`w-3 h-3 ${isJember ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`} />
+                          {isJember ? "Jember • SBM Rp 160.000/hari" : "Jatim • SBM Rp 410.000/hari"}
+                        </span>
+                      );
+                    })()}
                   </div>
-                  <Tooltip content="Nama kota tempat instansi/hotel berada (Otomatis merekam SBM Rp 410.000 untuk Surabaya & Jawa Timur)" className="w-full">
+                  <Tooltip content="Nama kota tempat instansi/hotel berada (Otomatis merekam SBM Rp 160.000 untuk Jember & Rp 410.000 untuk Jawa Timur)" className="w-full">
                     <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Surabaya / Jakarta" />
                   </Tooltip>
                 </div>

@@ -187,7 +187,27 @@ const emptySuratData: SuratData = {
 
   // Auto-Save feature to HistoryDB
   const handleLoadHistory = (surat: SuratData, emps: Employee[], biaya: BiayaPegawaiMap, id?: string) => {
-    setSuratData(surat);
+    const updatedSurat = { ...surat };
+    const tglPA = updatedSurat.tglBerangkat || updatedSurat.tglSurat || new Date().toISOString().split("T")[0];
+    if (updatedSurat.pejabatPenandatangan?.nama === "Regar Jeane Dealen Nangka, S.STP., M.Si.") {
+      const defaultPA = getPenggunaAnggaran(tglPA);
+      updatedSurat.pejabatPenandatangan = {
+        nama: defaultPA.nama,
+        nip: defaultPA.nip,
+        jabatan: "Pengguna Anggaran"
+      };
+    }
+    const tglPPTK = updatedSurat.tglKembali || updatedSurat.tglBerangkat || updatedSurat.tglSurat || new Date().toISOString().split("T")[0];
+    if (!updatedSurat.pptk || updatedSurat.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." || updatedSurat.pptk.nama === "Dwi Sunu Arinugroho, S.Sos") {
+      const currentPPTK = getPPTK(tglPPTK);
+      updatedSurat.pptk = {
+        nama: currentPPTK.nama,
+        nip: currentPPTK.nip,
+        pangkat: currentPPTK.pangkat,
+        jabatan: currentPPTK.jabatan
+      };
+    }
+    setSuratData(updatedSurat);
     setSelectedEmployees(emps);
     setBiayaMap(biaya);
     setActiveHistoryId(id || null);

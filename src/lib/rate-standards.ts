@@ -1,7 +1,8 @@
 import { calculateDuration } from "./utils";
 
 // Standar Biaya Masukan (SBM) Uang Harian Perjalanan Dinas
-export const STANDARD_RATE_JAWA_TIMUR = 410000; // Rp 410.000 / hari
+export const STANDARD_RATE_JAWA_TIMUR = 410000; // Rp 410.000 / hari (Luar Daerah Jawa Timur)
+export const STANDARD_RATE_JEMBER = 160000; // Rp 160.000 / hari (Khusus Perjalanan Dalam Daerah Jember)
 
 // Daftar 38 Kabupaten & Kota di Provinsi Jawa Timur
 export const DAFTAR_KOTA_JAWA_TIMUR = [
@@ -79,6 +80,23 @@ const JATIM_KEYWORDS = [
 ];
 
 /**
+ * Memeriksa apakah lokasi atau kota tujuan adalah dalam daerah Kabupaten Jember
+ */
+export function isJemberDestination(destination?: string, fallbackPlace?: string): boolean {
+  const textToTest = `${destination || ""} ${fallbackPlace || ""}`.toLowerCase().trim();
+  if (!textToTest) return false;
+
+  const normalized = textToTest.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ");
+  const words = normalized.split(/\s+/).filter(Boolean);
+
+  if (normalized.includes("jember") || normalized.includes("dalam daerah") || normalized.includes("kabupaten jember")) {
+    return true;
+  }
+
+  return words.some((word) => word === "jember");
+}
+
+/**
  * Memeriksa apakah lokasi atau kota tujuan berada di wilayah Jawa Timur / Surabaya
  */
 export function isJawaTimurDestination(destination?: string, fallbackPlace?: string): boolean {
@@ -100,10 +118,14 @@ export function isJawaTimurDestination(destination?: string, fallbackPlace?: str
 }
 
 /**
- * Mendapatkan tarif uang harian standar berdasarkan kota tujuan
- * Untuk Surabaya dan seluruh Jawa Timur mengembalikan 410.000
+ * Mendapatkan tarif uang harian standar berdasarkan kota tujuan:
+ * - Khusus dalam daerah (Jember): Rp 160.000 / hari
+ * - Wilayah Jawa Timur lainnya (Surabaya, Malang, dll.): Rp 410.000 / hari
  */
 export function getStandardDailyRate(destination?: string, fallbackPlace?: string): number {
+  if (isJemberDestination(destination, fallbackPlace)) {
+    return STANDARD_RATE_JEMBER;
+  }
   if (isJawaTimurDestination(destination, fallbackPlace)) {
     return STANDARD_RATE_JAWA_TIMUR;
   }
@@ -112,6 +134,7 @@ export function getStandardDailyRate(destination?: string, fallbackPlace?: strin
 
 export interface StandardUangHarianResult {
   isJatim: boolean;
+  isJember: boolean;
   dailyRate: number;
   durasi: number;
   effectiveDays: number;
@@ -121,7 +144,9 @@ export interface StandardUangHarianResult {
 }
 
 /**
- * Menghitung rincian dan total Uang Harian resmi berdasarkan tanggal dan tujuan
+ * Menghitung rincian dan total Uang Harian resmi berdasarkan tanggal dan tujuan:
+ * - Jember (dalam daerah): Rp 160.000 / hari
+ * - Jawa Timur lainnya: Rp 410.000 / hari
  */
 export function calculateStandardUangHarian(
   destination: string = "",
@@ -129,17 +154,32 @@ export function calculateStandardUangHarian(
   tglKembali: string = "",
   fallbackPlace: string = ""
 ): StandardUangHarianResult {
+  const isJember = isJemberDestination(destination, fallbackPlace);
   const isJatim = isJawaTimurDestination(destination, fallbackPlace);
-  const dailyRate = isJatim ? STANDARD_RATE_JAWA_TIMUR : 0;
+
+  let dailyRate = 0;
+  if (isJember) {
+    dailyRate = STANDARD_RATE_JEMBER;
+  } else if (isJatim) {
+    dailyRate = STANDARD_RATE_JAWA_TIMUR;
+  }
+
   const durasi = calculateDuration(tglBerangkat, tglKembali);
   const effectiveDays = durasi > 0 ? durasi : 1;
   const totalJumlah = dailyRate > 0 ? dailyRate * effectiveDays : 0;
 
-  const kotaLabel = destination.trim() || (isJatim ? "Surabaya / Jawa Timur" : "Kota Tujuan");
+  const defaultLabel = isJember
+    ? "Jember (Dalam Daerah)"
+    : isJatim
+    ? "Surabaya / Jawa Timur"
+    : "Kota Tujuan";
+
+  const kotaLabel = destination.trim() || defaultLabel;
   const detailText = `${kotaLabel} ${effectiveDays} hari`;
 
   return {
-    isJatim,
+    isJatim: isJatim || isJember,
+    isJember,
     dailyRate,
     durasi,
     effectiveDays,

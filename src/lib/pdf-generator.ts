@@ -125,9 +125,10 @@ export const generateSuratTugasPDF = (
   currentY += 14 * scale;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10 * scale);
+  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
   const noSuratFormatted = surat.noSurat 
-    ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/2026`)
-    : "800.1.11.1/......../35.09.323/2026";
+    ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)
+    : `800.1.11.1/......../35.09.323/${suratYear}`;
   doc.text(`Nomor: ${noSuratFormatted}`, pageWidth / 2, currentY, { align: "center" });
 
   currentY += 18 * scale;
@@ -351,6 +352,7 @@ export const generateBiayaPDF = (
   const tujuanLower = (surat.tempatTujuan || "").toLowerCase();
   const isJember = tujuanLower.includes("jember");
   const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
 
   // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
   const defaultPA = getPenggunaAnggaran(surat.tglBerangkat || surat.tglSurat);
@@ -409,7 +411,7 @@ export const generateBiayaPDF = (
       doc.setFontSize(9.5 * scale);
       doc.setFont("helvetica", "normal");
       doc.text(`Lampiran SPPD Nomor`, marginX + 20, 134 * scale);
-      doc.text(`: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/2026`, marginX + 200, 134 * scale);
+      doc.text(`: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/${suratYear}`, marginX + 200, 134 * scale);
       doc.text("Tanggal", marginX + 20, 147 * scale);
       doc.text(`: ${formatTanggal(surat.tglSurat || "") || "-"}`, marginX + 200, 147 * scale);
 
@@ -462,7 +464,7 @@ export const generateBiayaPDF = (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5 * scale);
       doc.text("Telah dibayar sejumlah", 170, currentY, { align: "center" });
-      const tglRincian = formatTanggal(surat.tglKembali || surat.tglBerangkat || "") || "..........";
+      const tglRincian = surat.tglKembali ? formatTanggal(surat.tglKembali) : "........................";
       doc.text(`Jember, ${tglRincian}`, pageWidth - 160, currentY, { align: "center" });
       
       currentY += 11 * scale;
@@ -610,6 +612,7 @@ export const generateBiayaPDF = (
       const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
       const pptkName = surat.pptk?.nama || defaultPPTK.nama;
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
+      const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat || "Pembina";
       const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
       const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
 
@@ -625,11 +628,12 @@ export const generateBiayaPDF = (
       doc.text("Pejabat Pelaksana Teknis Kegiatan,", x2, sigY + 10 * scale, { align: "center" });
 
       // Kolom 3: Bendahara Pengeluaran
-      doc.text("Lunas dibayar, Tanggal :", x3, sigY, { align: "center" });
-      doc.text("Bendahara Pengeluaran,", x3, sigY + 10 * scale, { align: "center" });
+      const tglKwitansi = surat.tglKembali ? formatTanggal(surat.tglKembali) : "........................";
+      doc.text("Lunas dibayar,", x3, sigY - 1 * scale, { align: "center" });
+      doc.text(`Tanggal : ${tglKwitansi}`, x3, sigY + 6 * scale, { align: "center" });
+      doc.text("Bendahara Pengeluaran,", x3, sigY + 14 * scale, { align: "center" });
 
       // Kolom 4: Yang Menerima
-      const tglKwitansi = formatTanggal(surat.tglKembali || surat.tglBerangkat || "") || "..........";
       doc.text(`Jember, ${tglKwitansi}`, x4, sigY, { align: "center" });
       doc.text("Yang Menerima,", x4, sigY + 10 * scale, { align: "center" });
 
@@ -667,7 +671,7 @@ export const generateBiayaPDF = (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7 * scale);
       doc.text(paPangkat, x1, nameY + 10 * scale, { align: "center" });
-      doc.text("Pembina", x2, nameY + 10 * scale, { align: "center" });
+      doc.text(pptkPangkat, x2, nameY + 10 * scale, { align: "center" });
       doc.text("Penata Muda Tk. I", x3, nameY + 10 * scale, { align: "center" });
       const empPangkatClean = (emp.pangkat || "").trim();
       if (empPangkatClean && empPangkatClean !== "-") {
@@ -726,7 +730,7 @@ export const generateBiayaPDF = (
         emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "-"),
         surat.tempatTujuan || "-",
         `${formatTanggal(surat.tglBerangkat || "")} s/d ${formatTanggal(surat.tglKembali || "")}`,
-        `800.1.11.1/${surat.noSurat || "..."}/35.09.323/2026`,
+        `800.1.11.1/${surat.noSurat || "..."}/35.09.323/${suratYear}`,
         surat.maksudPerjalanan || "-",
         formatRp(sumBiaya),
         "Kendaraan Dinas"
@@ -791,13 +795,16 @@ export const generateBiayaPDF = (
     const pptkLineWidth = Math.min(doc.getTextWidth(pptkName) / 2 + 10, 100);
     doc.line((pageWidthL / 2) - pptkLineWidth, signNameY + 2, (pageWidthL / 2) + pptkLineWidth, signNameY + 2);
 
-    doc.text("Prasetyo Aji Siswoyo, S.Kom.", pageWidthL - 130, signNameY, { align: "center" });
+    const bendaharaRekapName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
+    const bendaharaRekapNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
+
+    doc.text(bendaharaRekapName, pageWidthL - 130, signNameY, { align: "center" });
     doc.line(pageWidthL - 210, signNameY + 2, pageWidthL - 50, signNameY + 2);
 
     doc.setFont("helvetica", "normal");
     doc.text(`NIP. ${paNip}`, 130, signNameY + 10 * scale, { align: "center" });
     doc.text(`NIP. ${pptkNip}`, pageWidthL / 2, signNameY + 10 * scale, { align: "center" });
-    doc.text("NIP. 19840421 201903 1 005", pageWidthL - 130, signNameY + 10 * scale, { align: "center" });
+    doc.text(`NIP. ${bendaharaRekapNip}`, pageWidthL - 130, signNameY + 10 * scale, { align: "center" });
   }
 
   const cleanKetuaName = (pegawaiArr[0]?.nama || "Pegawai").replace(/[^a-zA-Z0-9]/g, '_');

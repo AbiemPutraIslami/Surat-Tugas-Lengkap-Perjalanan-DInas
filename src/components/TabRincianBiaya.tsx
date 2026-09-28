@@ -11,7 +11,7 @@ import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 import { CalculatorModal } from "./CalculatorModal";
-import { isJawaTimurDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR } from "@/lib/rate-standards";
+import { isJawaTimurDestination, isJemberDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR, STANDARD_RATE_JEMBER } from "@/lib/rate-standards";
 
 interface Props {
   suratData: SuratData;
@@ -97,11 +97,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
   // Ref untuk melacak destinasi Jatim yang terakhir diproses otomatis
   const lastAutoAppliedJatimRef = useRef<string>("");
 
-  // Otomatis merekam Uang Harian SBM Rp 410.000/hari apabila tempatTujuan mengandung kota di Jawa Timur (Surabaya, Malang, Jember, dll.)
+  // Otomatis merekam Uang Harian SBM (Rp 160.000 untuk Jember / dalam daerah, Rp 410.000 untuk Jawa Timur lainnya)
   useEffect(() => {
     if (selectedEmployees.length === 0) return;
     const isJatim = isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat);
-    if (!isJatim) {
+    const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+    if (!isJatim && !isJember) {
       lastAutoAppliedJatimRef.current = "";
       return;
     }
@@ -124,24 +125,24 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       const uhIndex = list.findIndex((item) => item.keterangan === "Uang Harian");
 
       if (uhIndex === -1) {
-        // Belum ada item Uang Harian -> tambahkan field input biaya harian otomatis sebesar 410.000
+        // Belum ada item Uang Harian -> tambahkan field input biaya harian otomatis
         list.unshift({
           id: generateId(),
           keterangan: "Uang Harian",
           detail: std.detailText,
           jumlah: std.totalJumlah,
-          dailyRate: STANDARD_RATE_JAWA_TIMUR,
+          dailyRate: std.dailyRate,
         });
         map[emp.id] = list;
         hasChanges = true;
       } else if (isNewDestination || list[uhIndex].dailyRate === undefined || list[uhIndex].jumlah === 0) {
-        // Jika kota tujuan Jatim baru terdeteksi atau field input rate harian belum terisi
+        // Jika kota tujuan baru terdeteksi atau field input rate harian belum terisi
         const item = list[uhIndex];
         list[uhIndex] = {
           ...item,
           detail: item.detail || std.detailText,
-          jumlah: std.totalJumlah > 0 ? std.totalJumlah : STANDARD_RATE_JAWA_TIMUR,
-          dailyRate: STANDARD_RATE_JAWA_TIMUR,
+          jumlah: std.totalJumlah > 0 ? std.totalJumlah : std.dailyRate,
+          dailyRate: std.dailyRate,
         };
         map[emp.id] = list;
         hasChanges = true;
@@ -193,8 +194,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
       map[emp.id] = list;
     });
     setBiayaMap(map);
-    toast.success("Standar SBM Jatim Diterapkan", {
-      description: `Uang Harian Rp 410.000/hari (${std.effectiveDays} hari = Rp ${std.totalJumlah.toLocaleString("id-ID")}) berhasil terekam untuk ${selectedEmployees.length} pegawai.`,
+    toast.success(std.isJember ? "Standar SBM Jember Diterapkan" : "Standar SBM Jatim Diterapkan", {
+      description: `Uang Harian Rp ${std.dailyRate.toLocaleString("id-ID")}/hari (${std.effectiveDays} hari = Rp ${std.totalJumlah.toLocaleString("id-ID")}) berhasil terekam untuk ${selectedEmployees.length} pegawai.`,
     });
   };
 
@@ -465,7 +466,10 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
     
     // Check if duplicate history item
     const allHistory = historyItems;
-    const existingIndex = allHistory.findIndex(h => h.suratData.noSurat && h.suratData.tglSurat && h.suratData.noSurat === suratData.noSurat && h.suratData.tglSurat === suratData.tglSurat);
+    const cleanNoSurat = (suratData.noSurat || "").trim();
+    const existingIndex = cleanNoSurat
+      ? allHistory.findIndex(h => (h.suratData.noSurat || "").trim() === cleanNoSurat && h.suratData.tglSurat === suratData.tglSurat)
+      : -1;
     
     // Determine existing ID taking into account both activeHistoryId and duplicate checker
     const detectedExistingId = activeHistoryId || (existingIndex !== -1 ? allHistory[existingIndex].id : null);
@@ -574,36 +578,66 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
         </div>
       )}
 
-      {isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) && (
-        <div className="p-3.5 bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Sparkles className="w-4 h-4" />
+      {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
+        const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+        const ratePerHari = isJember ? STANDARD_RATE_JEMBER : STANDARD_RATE_JAWA_TIMUR;
+        const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+        const days = durasi > 0 ? durasi : 1;
+        const totalPerPerson = ratePerHari * days;
+
+        return (
+          <div className={`p-3.5 border rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs ${
+            isJember 
+              ? "bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60" 
+              : "bg-blue-50/90 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60"
+          }`}>
+            <div className="flex items-center gap-2.5">
+              <div className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 shadow-xs ${
+                isJember ? "bg-amber-600" : "bg-blue-600"
+              }`}>
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <div className={`text-xs font-bold flex items-center gap-1.5 flex-wrap ${
+                  isJember ? "text-amber-900 dark:text-amber-100" : "text-blue-900 dark:text-blue-100"
+                }`}>
+                  <span>
+                    {isJember 
+                      ? `Tujuan Dalam Daerah (Jember) Terdeteksi` 
+                      : `Tujuan Wilayah Jawa Timur Terdeteksi (${suratData.tempatTujuan || "Surabaya/Jatim"})`}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                    isJember 
+                      ? "bg-amber-200/80 dark:bg-amber-800/80 text-amber-800 dark:text-amber-200" 
+                      : "bg-blue-200/80 dark:bg-blue-800/80 text-blue-800 dark:text-blue-200"
+                  }`}>
+                    SBM Rp {ratePerHari.toLocaleString("id-ID")} / hari
+                  </span>
+                </div>
+                <div className={`text-[11px] mt-0.5 ${
+                  isJember ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"
+                }`}>
+                  Uang Harian otomatis terekam Rp {ratePerHari.toLocaleString("id-ID")} per hari ({days} hari = Rp {totalPerPerson.toLocaleString("id-ID")} per personil).
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs font-bold text-blue-900 dark:text-blue-100 flex items-center gap-1.5 flex-wrap">
-                <span>Tujuan Wilayah Jawa Timur Terdeteksi ({suratData.tempatTujuan || "Surabaya/Jatim"})</span>
-                <span className="px-1.5 py-0.5 rounded bg-blue-200/80 dark:bg-blue-800/80 text-blue-800 dark:text-blue-200 text-[10px] font-mono font-semibold">
-                  SBM Rp 410.000 / hari
-                </span>
-              </div>
-              <div className="text-[11px] text-blue-700 dark:text-blue-300 mt-0.5">
-                Uang Harian otomatis terekam Rp 410.000 per hari ({calculateDuration(suratData.tglBerangkat, suratData.tglKembali) > 0 ? calculateDuration(suratData.tglBerangkat, suratData.tglKembali) : 1} hari = Rp {(410000 * (calculateDuration(suratData.tglBerangkat, suratData.tglKembali) > 0 ? calculateDuration(suratData.tglBerangkat, suratData.tglKembali) : 1)).toLocaleString("id-ID")} per personil).
-              </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className={`h-7 px-3 text-xs bg-white dark:bg-slate-900 font-semibold shadow-2xs ${
+                  isJember 
+                    ? "border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800" 
+                    : "border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800"
+                }`}
+                onClick={handleApplyStandardJatimToAll}
+              >
+                Terapkan SBM ke Semua ({selectedEmployees.length})
+              </Button>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-3 text-xs bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 font-semibold shadow-2xs"
-              onClick={handleApplyStandardJatimToAll}
-            >
-              Terapkan SBM ke Semua ({selectedEmployees.length})
-            </Button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 relative">
       {/* Quick horizontal employee selector on mobile */}
@@ -803,22 +837,26 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                                   />
                                   <div 
                                     className={`flex items-center gap-1.5 border rounded-md px-2 h-8 w-[160px] shrink-0 shadow-2xs transition-colors ${
-                                      isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                      isJemberDestination(suratData.tempatTujuan, suratData.tempat)
+                                        ? "border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100"
+                                        : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
                                         ? "border-blue-300 dark:border-blue-700 bg-blue-50/80 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100"
                                         : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50"
                                     }`}
-                                    title="Field Input Biaya Harian (Otomatis Rp 410.000 untuk tujuan Jawa Timur)"
+                                    title={`Field Input Biaya Harian (Otomatis ${isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "Rp 160.000 untuk tujuan Jember" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "Rp 410.000 untuk tujuan Jawa Timur" : "manual"})`}
                                   >
                                     <Label className="text-[9px] font-bold whitespace-nowrap opacity-85">Biaya Harian:</Label>
                                     <Input
                                       type="text"
                                       inputMode="numeric"
                                       className={`h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono font-bold px-1.5 border w-full ${
-                                        isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                        isJemberDestination(suratData.tempatTujuan, suratData.tempat)
+                                          ? "border-amber-300 dark:border-amber-600 text-amber-900 dark:text-amber-100"
+                                          : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
                                           ? "border-blue-300 dark:border-blue-600 text-blue-900 dark:text-blue-100"
                                           : "border-slate-300 dark:border-slate-600"
                                       }`}
-                                      placeholder="410.000"
+                                      placeholder={isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "160.000" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "410.000" : "0"}
                                       value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
                                       onChange={e => {
                                         const val = e.target.value.replace(/\D/g, "");
@@ -1207,12 +1245,12 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     <div className="font-semibold font-mono">Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
                     <div className="mt-2">Bendahara Pengeluaran,</div>
                     <div className="h-16"></div>
-                    <div className="font-bold underline">Prasetyo Aji Siswoyo, S.Kom.</div>
-                    <div>NIP. 19840421 201903 1 005</div>
+                    <div className="font-bold underline">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
+                    <div>NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
                   </div>
 
                   <div className="text-center">
-                    <div>Jember, {formatTanggal(suratData.tglKembali || suratData.tglBerangkat || "") || "........................"}</div>
+                    <div>Jember, {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : "........................"}</div>
                     <div>Telah menerima jumlah uang sebesar</div>
                     <div className="font-semibold font-mono">Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
                     <div className="mt-2">Yang Menerima,</div>
@@ -1313,16 +1351,16 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     </div>
 
                     <div>
-                      <div>Lunas Dibayar, Tanggal :</div>
+                      <div>Lunas Dibayar, Tanggal : {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : "........................"}</div>
                       <div className="font-semibold">Bendahara Pengeluaran</div>
                       <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">Prasetyo Aji Siswoyo, S.Kom.</div>
+                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
                       <div className="text-[10px] text-slate-600">Penata Muda Tk. I</div>
-                      <div className="text-[10px]">NIP. 19840421 201903 1 005</div>
+                      <div className="text-[10px]">NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
                     </div>
 
                     <div>
-                      <div>Jember, {formatTanggal(suratData.tglKembali || suratData.tglBerangkat || "") || "........................"}</div>
+                      <div>Jember, {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : "........................"}</div>
                       <div className="font-semibold">Yang Menerima</div>
                       <div className="h-20"></div>
                       <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{emp.nama}</div>
@@ -1427,8 +1465,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 <div>Bendahara Pengeluaran,</div>
                 <div className="font-semibold">Bendahara</div>
                 <div className="h-16"></div>
-                <div className="font-bold underline">Prasetyo Aji Siswoyo, S.Kom.</div>
-                <div>NIP. 19840421 201903 1 005</div>
+                <div className="font-bold underline">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
+                <div>NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
               </div>
             </div>
           </div>

@@ -138,7 +138,7 @@ const emptySuratData: SuratData = {
             jabatan: "Pengguna Anggaran"
           };
         }
-        const tglPPTK = parsed.tglKembali || parsed.tglSurat || parsed.tglBerangkat || new Date().toISOString().split("T")[0];
+        const tglPPTK = parsed.tglKembali || parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
         if (!parsed.pptk || parsed.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." || parsed.pptk.nama === "Dwi Sunu Arinugroho, S.Sos") {
           const currentPPTK = getPPTK(tglPPTK);
           parsed.pptk = {

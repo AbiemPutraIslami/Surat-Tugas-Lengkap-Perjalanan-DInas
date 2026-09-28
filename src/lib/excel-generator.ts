@@ -340,7 +340,7 @@ export const generateExcel = async (
       }
 
       // Identitas
-      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
+      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
       const pptkName = surat.pptk?.nama || defaultPPTK.nama;
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
       const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat;
@@ -594,7 +594,7 @@ export const generateExcel = async (
 
   currentRRow += 5; // gap for signature dots
 
-  const defaultPPTKRekap = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
+  const defaultPPTKRekap = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
   const pptkRekapName = surat.pptk?.nama || defaultPPTKRekap.nama;
   const pptkRekapNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTKRekap.nip);
 

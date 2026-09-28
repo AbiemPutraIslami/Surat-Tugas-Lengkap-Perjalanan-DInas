@@ -462,7 +462,8 @@ export const generateBiayaPDF = (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5 * scale);
       doc.text("Telah dibayar sejumlah", 170, currentY, { align: "center" });
-      doc.text(`Jember, ${formatTanggal(surat.tglKembali || surat.tglSurat)}`, pageWidth - 160, currentY, { align: "center" });
+      const tglRincian = formatTanggal(surat.tglKembali || surat.tglBerangkat || "") || "..........";
+      doc.text(`Jember, ${tglRincian}`, pageWidth - 160, currentY, { align: "center" });
       
       currentY += 11 * scale;
       doc.text(`Rp ${formatRp(empTotal)}`, 170, currentY, { align: "center" });
@@ -606,7 +607,7 @@ export const generateBiayaPDF = (
       const x3 = frameX + (frameW * 0.622);
       const x4 = frameX + (frameW * 0.854);
 
-      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
+      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
       const pptkName = surat.pptk?.nama || defaultPPTK.nama;
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
       const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
@@ -628,7 +629,7 @@ export const generateBiayaPDF = (
       doc.text("Bendahara Pengeluaran,", x3, sigY + 10 * scale, { align: "center" });
 
       // Kolom 4: Yang Menerima
-      const tglKwitansi = formatTanggal(surat.tglSurat || surat.tglKembali || surat.tglBerangkat || "") || "..........";
+      const tglKwitansi = formatTanggal(surat.tglKembali || surat.tglBerangkat || "") || "..........";
       doc.text(`Jember, ${tglKwitansi}`, x4, sigY, { align: "center" });
       doc.text("Yang Menerima,", x4, sigY + 10 * scale, { align: "center" });
 
@@ -782,7 +783,7 @@ export const generateBiayaPDF = (
     doc.text(paName, 130, signNameY, { align: "center" });
     doc.line(50, signNameY + 2, 210, signNameY + 2);
 
-    const defaultPPTK = getPPTK(surat.tglKembali || surat.tglSurat || surat.tglBerangkat);
+    const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
     const pptkName = surat.pptk?.nama || defaultPPTK.nama;
     const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
 

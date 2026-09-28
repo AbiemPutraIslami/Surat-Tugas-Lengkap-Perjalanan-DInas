@@ -1126,7 +1126,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           const items = biayaMap[emp.id] || [];
           const totalEmpBiaya = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
           const defaultPA = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
-          const defaultPPTK = getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat);
+          const defaultPPTK = getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat);
           const currentPPTK = suratData.pptk || defaultPPTK;
 
           return (
@@ -1212,7 +1212,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                   </div>
 
                   <div className="text-center">
-                    <div>Jember, {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
+                    <div>Jember, {formatTanggal(suratData.tglKembali || suratData.tglBerangkat || "") || "........................"}</div>
                     <div>Telah menerima jumlah uang sebesar</div>
                     <div className="font-semibold font-mono">Rp {totalEmpBiaya.toLocaleString("id-ID")}</div>
                     <div className="mt-2">Yang Menerima,</div>
@@ -1322,7 +1322,7 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                     </div>
 
                     <div>
-                      <div>Jember, {formatTanggal(suratData.tglSurat || "") || "........................"}</div>
+                      <div>Jember, {formatTanggal(suratData.tglKembali || suratData.tglBerangkat || "") || "........................"}</div>
                       <div className="font-semibold">Yang Menerima</div>
                       <div className="h-20"></div>
                       <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{emp.nama}</div>
@@ -1419,8 +1419,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                 <div>Pejabat Pelaksana Teknis Kegiatan,</div>
                 <div className="font-semibold">PPTK</div>
                 <div className="h-16"></div>
-                <div className="font-bold underline">{getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat).nama}</div>
-                <div>NIP. {formatNIP(getPPTK(suratData.tglKembali || suratData.tglSurat || suratData.tglBerangkat).nip)}</div>
+                <div className="font-bold underline">{getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat).nama}</div>
+                <div>NIP. {formatNIP(getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat).nip)}</div>
               </div>
 
               <div>

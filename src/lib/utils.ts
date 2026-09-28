@@ -63,19 +63,19 @@ export interface PejabatPPTK {
   jabatan: string;
 }
 
-// Helper untuk mendapatkan tanggal pembayaran/kwitansi (prioritas: tglKembali -> tglSurat -> tglBerangkat)
+// Helper untuk mendapatkan tanggal pembayaran/kwitansi (prioritas: tglKembali -> tglBerangkat -> tglSurat)
 export function getTanggalPembayaran(surat?: { tglKembali?: string; tglSurat?: string; tglBerangkat?: string } | null): string {
   if (!surat) return "";
-  return surat.tglKembali || surat.tglSurat || surat.tglBerangkat || "";
+  return surat.tglKembali || surat.tglBerangkat || surat.tglSurat || "";
 }
 
-// Menentukan Pejabat Pelaksana Teknis Kegiatan (PPTK) berdasarkan tanggal pembayaran (tglKembali / tglSurat / tglBerangkat)
+// Menentukan Pejabat Pelaksana Teknis Kegiatan (PPTK) berdasarkan tanggal pembayaran (tglKembali / tglBerangkat / tglSurat)
 // Sejak 16 September 2026: Dwi Sunu Arinugroho, S.Sos (NIP: 19700103 199602 1 001)
 // Sebelum 16 September 2026: Nurul Aini Dwi Kusuma Wati, S.E., M.M. (NIP: 19780518 200212 2 004)
 export function getPPTK(dateInput?: string | { tglKembali?: string; tglSurat?: string; tglBerangkat?: string } | null): PejabatPPTK {
   let dateString = "";
   if (typeof dateInput === "object" && dateInput !== null) {
-    dateString = dateInput.tglKembali || dateInput.tglSurat || dateInput.tglBerangkat || "";
+    dateString = dateInput.tglKembali || dateInput.tglBerangkat || dateInput.tglSurat || "";
   } else if (typeof dateInput === "string") {
     dateString = dateInput;
   }

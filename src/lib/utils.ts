@@ -49,6 +49,31 @@ export function formatTanggal(dateString: string): string {
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+// Format bulan huruf kapital dan tahun, misal: "OKTOBER 2026"
+export function getBulanString(dateStr?: string): string {
+  if (!dateStr) return "";
+  const date = parseLocalDate(dateStr);
+  const months = ["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"];
+  return `${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+// Format rentang tanggal pelaksanaan resmi, misal: "1 - 3 Oktober 2026"
+export function formatDateRange(start?: string, end?: string): string {
+  if (!start) return "";
+  const dStart = parseLocalDate(start);
+  const dEnd = end ? parseLocalDate(end) : dStart;
+  const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  
+  if (dStart.getDate() === dEnd.getDate() && dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
+    return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
+  }
+  
+  if (dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
+    return `${dStart.getDate()} - ${dEnd.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
+  } 
+  return `${dStart.getDate()} ${months[dStart.getMonth()]} - ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dStart.getFullYear()}`;
+}
+
 export interface PejabatPA {
   nama: string;
   nip: string;

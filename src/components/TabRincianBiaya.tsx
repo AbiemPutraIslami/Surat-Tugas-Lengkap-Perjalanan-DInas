@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sparkles, MapPin } from "lucide-react";
@@ -1378,99 +1378,137 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
           );
         })}
 
-        {/* PAGE 3: REKAPITULASI BIAYA SPPD SELURUH PEGAWAI */}
-        {selectedEmployees.length > 1 && (
-          <div className="p-4 page-break-before">
-            <div className="flex items-center gap-4 border-b-2 border-black pb-3 mb-4">
-              {logoUrl && (
-                <img src={logoUrl} alt="Logo Dinas" className="w-14 h-16 object-contain" />
-              )}
-              <div className="text-center flex-1">
-                <div className="text-sm font-semibold tracking-wide">PEMERINTAH KABUPATEN JEMBER</div>
-                <div className="text-base font-bold tracking-tight">DINAS KOMUNIKASI DAN INFORMATIKA</div>
-                <div className="text-[10px] leading-tight mt-0.5">Jalan Nusantara Nomor 2, Kaliwates, Jember, Jawa Timur 68131</div>
-              </div>
-            </div>
+        {/* PAGE 3: REKAPITULASI BIAYA SPPD SELURUH PEGAWAI (PERSIS FORMAT EXCEL) */}
+        {selectedEmployees.length > 0 && (() => {
+          const suratYear = suratData.tglBerangkat ? new Date(suratData.tglBerangkat).getFullYear() : (suratData.tglSurat ? new Date(suratData.tglSurat).getFullYear() : 2026);
+          const tujuanLower = (suratData.tempatTujuan || "").toLowerCase();
+          const isJember = tujuanLower.includes("jember");
+          const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+          const paPejabat = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
+          const defaultPPTK = getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat);
+          const pptkPejabat = suratData.pptk?.nama ? suratData.pptk : defaultPPTK;
+          const bendaharaNama = suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
+          const bendaharaNip = suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005";
 
-            <div className="text-center mb-4">
-              <div className="text-sm font-bold underline uppercase tracking-wider">REKAPITULASI BIAYA PERJALANAN DINAS</div>
-              <div className="text-xs mt-1">Kegiatan: {suratData.maksudPerjalanan || "Perjalanan Dinas"}</div>
-              <div className="text-xs">Tujuan: {suratData.tempatTujuan || "-"} | Waktu: {suratData.tglBerangkat ? formatTanggal(suratData.tglBerangkat) : ""} s/d {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : ""}</div>
-            </div>
-
-            <table className="w-full border-collapse border border-black text-xs mb-4">
-              <thead>
-                <tr className="bg-slate-100 font-bold text-center">
-                  <th className="border border-black p-1.5 w-10">NO</th>
-                  <th className="border border-black p-1.5 text-left">NAMA PEGAWAI</th>
-                  <th className="border border-black p-1.5 text-left">NIP / JABATAN</th>
-                  <th className="border border-black p-1.5 text-right w-36">TOTAL BIAYA (RP)</th>
-                  <th className="border border-black p-1.5 text-center w-28">TANDA TANGAN</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selectedEmployees.map((emp, idx) => {
-                  const items = biayaMap[emp.id] || [];
-                  const empTotal = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
-
-                  return (
-                    <tr key={`rekap-print-${emp.id}`}>
-                      <td className="border border-black p-1.5 text-center align-middle">{idx + 1}.</td>
-                      <td className="border border-black p-1.5 font-semibold align-middle">{emp.nama}</td>
-                      <td className="border border-black p-1.5 align-middle text-[11px]">
-                        {isValidNip(emp.nip) && <div>NIP. {formatNIP(emp.nip)}</div>}
-                        <div className="text-slate-600">{emp.jabatan}</div>
-                      </td>
-                      <td className="border border-black p-1.5 text-right font-mono font-bold align-middle">
-                        Rp {empTotal.toLocaleString("id-ID")}
-                      </td>
-                      <td className="border border-black p-2 align-bottom h-10 text-[10px]">
-                        {idx + 1}...........
-                      </td>
-                    </tr>
-                  );
-                })}
-                <tr className="font-bold bg-slate-50 text-sm">
-                  <td colSpan={3} className="border border-black p-2 text-right">TOTAL KESELURUHAN</td>
-                  <td className="border border-black p-2 text-right font-mono text-blue-700">
-                    Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
-                  </td>
-                  <td className="border border-black p-2"></td>
-                </tr>
-              </tbody>
-            </table>
-
-            <div className="text-xs italic font-semibold mb-8">
-              Terbilang : {terbilang(grandTotalSemuaPegawai)} Rupiah
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 text-xs text-center avoid-page-break">
-              <div>
-                <div>Menyetujui,</div>
-                <div className="font-semibold">Pengguna Anggaran</div>
-                <div className="h-16"></div>
-                <div className="font-bold underline">{getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat).nama}</div>
-                <div>NIP. {getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat).nip}</div>
+          return (
+            <div className="p-4 page-break-before">
+              {/* Header Title (Persis Excel A1:A3) */}
+              <div className="text-center mb-2 pb-1 border-b-2 border-black">
+                <div className="text-sm font-bold uppercase tracking-wide">Rekapitulasi Pembayaran Penggantian Biaya Perjalanan Dinas</div>
+                <div className="text-sm font-bold uppercase tracking-wide">Anggaran Satuan Kerja Dinas Komunikasi dan Informatika</div>
+                <div className="text-sm font-bold uppercase tracking-wide">Kabupaten Jember Tahun {suratYear}</div>
               </div>
 
-              <div>
-                <div>Pejabat Pelaksana Teknis Kegiatan,</div>
-                <div className="font-semibold">PPTK</div>
-                <div className="h-16"></div>
-                <div className="font-bold underline">{getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat).nama}</div>
-                <div>NIP. {formatNIP(getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat).nip)}</div>
+              {/* Metadata DPA dll (Persis Excel A5:D10) */}
+              <div className="text-[11px] space-y-1 mb-4">
+                <div className="flex">
+                  <div className="w-52 font-semibold">DPA/DPPA NO/ TANGGAL</div>
+                  <div>: DPA/A.1/2.16.2.20.2.21.01.0000/001/{suratYear}</div>
+                </div>
+                <div className="flex">
+                  <div className="w-52 font-semibold">PROGRAM</div>
+                  <div>: Penunjang Urusan Pemerintah Daerah Kabupaten/ Kota</div>
+                </div>
+                <div className="flex">
+                  <div className="w-52 font-semibold">KEGIATAN</div>
+                  <div>: Penyediaan Jasa Penunjang Urusan Pemerintah Daerah</div>
+                </div>
+                <div className="flex">
+                  <div className="w-52 font-semibold">SUB KEGIATAN</div>
+                  <div>: Penyediaan Jasa Pelayanan Umum Kantor</div>
+                </div>
+                <div className="flex">
+                  <div className="w-52 font-semibold">KODE REKENING</div>
+                  <div>: {kodeRekening}</div>
+                </div>
+                <div className="flex">
+                  <div className="w-52 font-semibold">BAGIAN BULAN</div>
+                  <div>: {getBulanString(suratData.tglKembali || suratData.tglBerangkat)}</div>
+                </div>
               </div>
 
-              <div>
-                <div>Bendahara Pengeluaran,</div>
-                <div className="font-semibold">Bendahara</div>
-                <div className="h-16"></div>
-                <div className="font-bold underline">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
-                <div>NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
+              {/* Tabel Data 9 Kolom Persis Excel */}
+              <table className="w-full border-collapse border border-black text-[10px] mb-3">
+                <thead>
+                  <tr className="bg-white font-bold text-center">
+                    <th className="border border-black p-1.5 w-7">NO</th>
+                    <th className="border border-black p-1.5 text-left">NAMA PENERIMA</th>
+                    <th className="border border-black p-1.5 w-12">GOL</th>
+                    <th className="border border-black p-1.5 w-16">TUJUAN</th>
+                    <th className="border border-black p-1.5 w-24">TANGGAL PELAKSANAAN</th>
+                    <th className="border border-black p-1.5 w-32">NO ST/SPPD</th>
+                    <th className="border border-black p-1.5 text-left">KEPERLUAN</th>
+                    <th className="border border-black p-1.5 text-right w-24">BIAYA (Rp.)</th>
+                    <th className="border border-black p-1.5 w-24">ALAT ANGKUTAN YANG DIGUNAKAN</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedEmployees.map((emp, idx) => {
+                    const items = biayaMap[emp.id] || [];
+                    const empTotal = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
+                    const hasTiketPesawat = items.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
+                    const transportText = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
+
+                    return (
+                      <tr key={`rekap-print-${emp.id}`}>
+                        <td className="border border-black p-1 text-center align-middle">{idx + 1}</td>
+                        <td className="border border-black p-1 font-semibold align-middle">{emp.nama}</td>
+                        <td className="border border-black p-1 text-center align-middle">{emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "-")}</td>
+                        <td className="border border-black p-1 text-center align-middle">{suratData.tempatTujuan || "Jember"}</td>
+                        <td className="border border-black p-1 text-center align-middle">{formatDateRange(suratData.tglBerangkat, suratData.tglKembali)}</td>
+                        <td className="border border-black p-1 text-center align-middle">800.1.11.1/{suratData.noSurat || "100.14"}/35.09.323/{suratYear}</td>
+                        <td className="border border-black p-1 align-middle">{suratData.maksudPerjalanan || ""}</td>
+                        <td className="border border-black p-1 text-right font-mono align-middle">
+                          Rp {empTotal.toLocaleString("id-ID")},00
+                        </td>
+                        <td className="border border-black p-1 text-center align-middle">{transportText}</td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="font-bold bg-white text-[11px]">
+                    <td colSpan={7} className="border border-black p-1"></td>
+                    <td className="border border-black p-1 text-right font-mono font-bold">
+                      Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")},00
+                    </td>
+                    <td className="border border-black p-1"></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Terbilang */}
+              <div className="text-xs italic font-bold mb-6">
+                Terbilang : {terbilang(grandTotalSemuaPegawai)} Rupiah
+              </div>
+
+              {/* Tanda Tangan 3 Kolom Persis Excel */}
+              <div className="grid grid-cols-3 gap-6 text-xs text-center avoid-page-break pt-2">
+                <div>
+                  <div>Menyetujui,</div>
+                  <div>Pengguna Anggaran</div>
+                  <div className="h-16"></div>
+                  <div className="font-bold underline">{paPejabat.nama}</div>
+                  <div>NIP. {paPejabat.nip}</div>
+                </div>
+
+                <div>
+                  <div className="invisible">Space</div>
+                  <div>Pejabat Pelaksana Teknis Kegiatan,</div>
+                  <div className="h-16"></div>
+                  <div className="font-bold underline">{pptkPejabat.nama}</div>
+                  <div>NIP. {formatNIP(pptkPejabat.nip)}</div>
+                </div>
+
+                <div>
+                  <div className="invisible">Space</div>
+                  <div>Bendahara Pengeluaran,</div>
+                  <div className="h-16"></div>
+                  <div className="font-bold underline">{bendaharaNama}</div>
+                  <div>NIP. {bendaharaNip}</div>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       <ConfirmDialog

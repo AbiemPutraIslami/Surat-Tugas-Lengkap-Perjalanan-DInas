@@ -97,9 +97,13 @@ export function isJemberDestination(destination?: string, fallbackPlace?: string
 }
 
 /**
- * Memeriksa apakah lokasi atau kota tujuan berada di wilayah Jawa Timur / Surabaya
+ * Memeriksa apakah lokasi atau kota tujuan berada di wilayah Jawa Timur (Luar Daerah Jember)
  */
 export function isJawaTimurDestination(destination?: string, fallbackPlace?: string): boolean {
+  if (isJemberDestination(destination, fallbackPlace)) {
+    return false; // Jember memiliki perlakuan tarif khusus dalam daerah (Rp 160.000)
+  }
+
   const textToTest = `${destination || ""} ${fallbackPlace || ""}`.toLowerCase().trim();
   if (!textToTest) return false;
 
@@ -108,6 +112,7 @@ export function isJawaTimurDestination(destination?: string, fallbackPlace?: str
   const words = normalized.split(/\s+/).filter(Boolean);
 
   return JATIM_KEYWORDS.some((kw) => {
+    if (kw === "jember") return false;
     // Jika kata kunci berupa frasa atau terdapat dalam teks yang dinormalisasi
     if (normalized.includes(kw)) {
       return true;
@@ -178,7 +183,7 @@ export function calculateStandardUangHarian(
   const detailText = `${kotaLabel} ${effectiveDays} hari`;
 
   return {
-    isJatim: isJatim || isJember,
+    isJatim,
     isJember,
     dailyRate,
     durasi,

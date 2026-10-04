@@ -1,8 +1,9 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
+import { isJemberDestination } from "./rate-standards";
 
 const formatRp = (num: number) => {
   return typeof num === "number" ? num.toLocaleString("id-ID") : "0";
@@ -351,10 +352,9 @@ export const generateBiayaPDF = (
   let rekapGrandTotal = 0;
   let pageCount = 0;
 
-  const tujuanLower = (surat.tempatTujuan || "").toLowerCase();
-  const isJember = tujuanLower.includes("jember");
+  const isJember = isJemberDestination(surat.tempatTujuan, surat.tempat);
   const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
-  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
+  const suratYear = surat.tglBerangkat ? parseLocalDate(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? parseLocalDate(surat.tglSurat).getFullYear() : 2026);
 
   // --- SET KURUN WAKTU PENGGUNA ANGGARAN ---
   const defaultPA = getPenggunaAnggaran(surat.tglBerangkat || surat.tglSurat);
@@ -532,7 +532,7 @@ export const generateBiayaPDF = (
       doc.text("No. Rekening", rightBlockX, frameY + 16 * scale);
       doc.text(`: ${kodeRekening}`, rightBlockColon, frameY + 16 * scale);
       doc.text("Tahun Anggaran", rightBlockX, frameY + 28 * scale);
-      doc.text(`: ${surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : 2026}`, rightBlockColon, frameY + 28 * scale);
+      doc.text(`: ${suratYear}`, rightBlockColon, frameY + 28 * scale);
       doc.text("Nomor Bukti", rightBlockX, frameY + 40 * scale);
       doc.text(": ", rightBlockColon, frameY + 40 * scale);
 
@@ -751,8 +751,7 @@ export const generateBiayaPDF = (
     doc.text("SUB KEGIATAN", metaXLabel, metaY);
     doc.text(": Penyediaan Jasa Pelayanan Umum Kantor", metaXColon, metaY);
 
-    const tujuanLowerRekap = (surat.tempatTujuan || "").toLowerCase();
-    const isJemberRekap = tujuanLowerRekap.includes("jember");
+    const isJemberRekap = isJemberDestination(surat.tempatTujuan, surat.tempat);
     const kodeRekeningRekap = isJemberRekap ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
     metaY += lineSpacing;

@@ -71,6 +71,11 @@ export function formatDateRange(start?: string, end?: string): string {
   if (dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
     return `${dStart.getDate()} - ${dEnd.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
   } 
+
+  if (dStart.getFullYear() !== dEnd.getFullYear()) {
+    return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()} - ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dEnd.getFullYear()}`;
+  }
+
   return `${dStart.getDate()} ${months[dStart.getMonth()]} - ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dStart.getFullYear()}`;
 }
 

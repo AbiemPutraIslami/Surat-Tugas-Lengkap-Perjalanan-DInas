@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sparkles, MapPin } from "lucide-react";
@@ -1289,8 +1289,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
                   <div className="flex justify-between items-start mb-6 text-xs">
                     <div></div>
                     <div className="text-right space-y-1">
-                      <div>No. Rekening : <span className="font-mono font-medium">{(suratData.tempatTujuan || "").toLowerCase().includes("jember") ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001"}</span></div>
-                      <div>Tahun Anggaran : <span className="font-mono font-medium">{suratData.tglBerangkat ? new Date(suratData.tglBerangkat).getFullYear() : 2026}</span></div>
+                      <div>No. Rekening : <span className="font-mono font-medium">{isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001"}</span></div>
+                      <div>Tahun Anggaran : <span className="font-mono font-medium">{suratData.tglBerangkat ? parseLocalDate(suratData.tglBerangkat).getFullYear() : (suratData.tglSurat ? parseLocalDate(suratData.tglSurat).getFullYear() : 2026)}</span></div>
                       <div>Nomor Bukti : <span className="font-mono font-medium">-</span></div>
                     </div>
                   </div>
@@ -1380,9 +1380,8 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
 
         {/* PAGE 3: REKAPITULASI BIAYA SPPD SELURUH PEGAWAI (PERSIS FORMAT EXCEL) */}
         {selectedEmployees.length > 0 && (() => {
-          const suratYear = suratData.tglBerangkat ? new Date(suratData.tglBerangkat).getFullYear() : (suratData.tglSurat ? new Date(suratData.tglSurat).getFullYear() : 2026);
-          const tujuanLower = (suratData.tempatTujuan || "").toLowerCase();
-          const isJember = tujuanLower.includes("jember");
+          const suratYear = suratData.tglBerangkat ? parseLocalDate(suratData.tglBerangkat).getFullYear() : (suratData.tglSurat ? parseLocalDate(suratData.tglSurat).getFullYear() : 2026);
+          const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
           const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
           const paPejabat = getPenggunaAnggaran(suratData.tglBerangkat || suratData.tglSurat);
           const defaultPPTK = getPPTK(suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat);

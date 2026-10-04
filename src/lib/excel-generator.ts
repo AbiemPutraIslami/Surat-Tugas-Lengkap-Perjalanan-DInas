@@ -1,8 +1,9 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
+import { isJemberDestination } from "./rate-standards";
 
 // Read image file as base64 for embedding in ExcelJS
 export const fileToBase64 = (file: File): Promise<string> => {
@@ -33,7 +34,7 @@ export const generateExcel = async (
   const paName = defaultPA.nama;
   const paNip = defaultPA.nip;
   const paPangkat = defaultPA.pangkat;
-  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
+  const suratYear = surat.tglBerangkat ? parseLocalDate(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? parseLocalDate(surat.tglSurat).getFullYear() : 2026);
 
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {
@@ -280,12 +281,11 @@ export const generateExcel = async (
       const setKVal = (cellAddress: string, val: any) => { wsKwitansi.getCell(cellAddress).value = val; };
       const setKAlign = (cellAddress: string, h: any, v?: any) => { wsKwitansi.getCell(cellAddress).alignment = { horizontal: h, vertical: v || 'middle', wrapText: true }; };
 
-      const tujuanLower = (surat.tempatTujuan || "").toLowerCase();
-      const isJember = tujuanLower.includes("jember");
+      const isJember = isJemberDestination(surat.tempatTujuan, surat.tempat);
       const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
       setKVal('E2', "No. Rekening"); setKVal('F2', `: ${kodeRekening}`);
-      setKVal('E3', "Tahun Anggaran"); setKVal('F3', ": 2026");
+      setKVal('E3', "Tahun Anggaran"); setKVal('F3', `: ${suratYear}`);
       setKVal('E4', "Nomor Bukti"); setKVal('F4', ":");
 
       wsKwitansi.mergeCells("C6:F6");
@@ -432,29 +432,6 @@ export const generateExcel = async (
     if (col) col.font = { name: 'Arial', size: 10 };
   });
 
-  const getBulanString = (dateStr: string) => {
-    if(!dateStr) return "";
-    const date = new Date(dateStr);
-    const months = ["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"];
-    return `${months[date.getMonth()]} ${date.getFullYear()}`;
-  }
-
-  const formatDateRange = (start: string, end: string) => {
-    if (!start) return "";
-    const dStart = new Date(start);
-    const dEnd = end ? new Date(end) : dStart;
-    const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-    
-    if (dStart.getDate() === dEnd.getDate() && dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
-      return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
-    }
-    
-    if (dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
-       return `${dStart.getDate()} - ${dEnd.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
-    } 
-    return `${dStart.getDate()} ${months[dStart.getMonth()]} - ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dStart.getFullYear()}`;
-  }
-
   // Titles
   wsRekap.mergeCells("A1:I1");
   wsRekap.getCell("A1").value = "Rekapitulasi Pembayaran Penggantian Biaya Perjalanan Dinas";
@@ -467,7 +444,7 @@ export const generateExcel = async (
   wsRekap.getCell("A2").alignment = { horizontal: 'center' };
 
   wsRekap.mergeCells("A3:I3");
-  wsRekap.getCell("A3").value = "Kabupaten Jember Tahun 2026";
+  wsRekap.getCell("A3").value = `Kabupaten Jember Tahun ${suratYear}`;
   wsRekap.getCell("A3").font = { name: 'Arial', size: 11, bold: true };
   wsRekap.getCell("A3").alignment = { horizontal: 'center' };
   
@@ -478,7 +455,7 @@ export const generateExcel = async (
 
   // Setup properties
   wsRekap.getCell("A5").value = "DPA/DPPA NO/ TANGGAL";
-  wsRekap.getCell("D5").value = ": DPA/A.1/2.16.2.20.2.21.01.0000/001/2026";
+  wsRekap.getCell("D5").value = `: DPA/A.1/2.16.2.20.2.21.01.0000/001/${suratYear}`;
   
   wsRekap.getCell("A6").value = "PROGRAM";
   wsRekap.getCell("D6").value = ": Penunjang Urusan Pemerintah Daerah Kabupaten/ Kota";
@@ -489,15 +466,14 @@ export const generateExcel = async (
   wsRekap.getCell("A8").value = "SUB KEGIATAN";
   wsRekap.getCell("D8").value = ": Penyediaan Jasa Pelayanan Umum Kantor";
 
-  const tujuanLowerRekap = (surat.tempatTujuan || "").toLowerCase();
-  const isJemberRekap = tujuanLowerRekap.includes("jember");
+  const isJemberRekap = isJemberDestination(surat.tempatTujuan, surat.tempat);
   const kodeRekeningRekap = isJemberRekap ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
   wsRekap.getCell("A9").value = "KODE REKENING";
   wsRekap.getCell("D9").value = `: ${kodeRekeningRekap}`;
 
   wsRekap.getCell("A10").value = "BAGIAN BULAN";
-  wsRekap.getCell("D10").value = `: ${getBulanString(surat.tglKembali)}`;
+  wsRekap.getCell("D10").value = `: ${getBulanString(surat.tglKembali || surat.tglBerangkat)}`;
 
   // Table Headers
   const rh = 12; // Row Header

@@ -1,9 +1,10 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { saveAs } from "file-saver";
-import { formatTanggal, calculateDuration, getHari, formatNIP, getPPTK } from "./utils";
+import { formatTanggal, calculateDuration, getHari, formatNIP, getPPTK, parseLocalDate } from "./utils";
 import { Employee, SuratData } from "@/types";
 import { terbilang } from "./terbilang";
+import { isJemberDestination } from "./rate-standards";
 
 interface DocxPayload {
   nosurat: string;
@@ -80,7 +81,7 @@ export const generateWord = async (
     const durasiAngka = calculateDuration(surat.tglBerangkat, surat.tglKembali);
     const durasiTerbilangStr = terbilang(durasiAngka).toLowerCase();
 
-    const isJember = surat.tempatTujuan?.toLowerCase().includes("jember") ?? false;
+    const isJember = isJemberDestination(surat.tempatTujuan, surat.tempat);
     const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
 
     let hari_gabungan = "........";
@@ -95,7 +96,7 @@ export const generateWord = async (
         } else {
             hari_gabungan = `${getHari(surat.tglBerangkat)} - ${getHari(surat.tglKembali)}`;
             if (surat.tglBerangkat.slice(0, 7) === surat.tglKembali.slice(0, 7)) {
-                tanggal_gabungan = `${new Date(surat.tglBerangkat).getDate()} - ${formatTanggal(surat.tglKembali)}`;
+                tanggal_gabungan = `${parseLocalDate(surat.tglBerangkat).getDate()} - ${formatTanggal(surat.tglKembali)}`;
             } else {
                 tanggal_gabungan = `${formatTanggal(surat.tglBerangkat)} - ${formatTanggal(surat.tglKembali)}`;
             }
@@ -116,17 +117,17 @@ export const generateWord = async (
       tgl_kwitansi: formatTanggal(surat.tglKembali) || "........",
       tgl_ttd_kwitansi: formatTanggal(surat.tglKembali) || "........",
       tgl_kepulangan: formatTanggal(surat.tglKembali) || "........",
-      tgl_berangkat_angka: surat.tglBerangkat ? new Date(surat.tglBerangkat).getDate().toString() : "........",
-      tgl_kembali_angka: surat.tglKembali ? new Date(surat.tglKembali).getDate().toString() : "........",
+      tgl_berangkat_angka: surat.tglBerangkat ? parseLocalDate(surat.tglBerangkat).getDate().toString() : "........",
+      tgl_kembali_angka: surat.tglKembali ? parseLocalDate(surat.tglKembali).getDate().toString() : "........",
       hari_berangkat: getHari(surat.tglBerangkat),
       hari_kembali: getHari(surat.tglKembali),
       hari_gabungan,
       tanggal_gabungan,
       hari_tanggal_gabungan,
-      tgl_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getDate()) : "........",
-      tgl_kembali_terbilang: surat.tglKembali ? terbilang(new Date(surat.tglKembali).getDate()) : "........",
-      tahun_berangkat_terbilang: surat.tglBerangkat ? terbilang(new Date(surat.tglBerangkat).getFullYear()) : "........",
-      tahun_kembali_terbilang: surat.tglKembali ? terbilang(new Date(surat.tglKembali).getFullYear()) : "........",
+      tgl_berangkat_terbilang: surat.tglBerangkat ? terbilang(parseLocalDate(surat.tglBerangkat).getDate()) : "........",
+      tgl_kembali_terbilang: surat.tglKembali ? terbilang(parseLocalDate(surat.tglKembali).getDate()) : "........",
+      tahun_berangkat_terbilang: surat.tglBerangkat ? terbilang(parseLocalDate(surat.tglBerangkat).getFullYear()) : "........",
+      tahun_kembali_terbilang: surat.tglKembali ? terbilang(parseLocalDate(surat.tglKembali).getFullYear()) : "........",
       tgl_surat: formatTanggal(surat.tglSurat) || "........",
       durasi_angka: durasiAngka.toString(),
       durasi_terbilang: durasiTerbilangStr,

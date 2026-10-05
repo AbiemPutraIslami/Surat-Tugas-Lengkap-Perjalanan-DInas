@@ -12,9 +12,11 @@ import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 import { CalculatorModal } from "./CalculatorModal";
 import { isJawaTimurDestination, isJemberDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR, STANDARD_RATE_JEMBER } from "@/lib/rate-standards";
+import { PPTKSelector } from "./PPTKSelector";
 
 interface Props {
   suratData: SuratData;
+  setSuratData?: (updater: SuratData | ((prev: SuratData) => SuratData)) => void;
   selectedEmployees: Employee[];
   biayaMap: BiayaPegawaiMap;
   setBiayaMap: (b: BiayaPegawaiMap) => void;
@@ -41,7 +43,7 @@ const KATEGORI_OPTIONS = [
   { value: "Lainnya", label: "Lainnya..." },
 ];
 
-export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email, activeHistoryId, setActiveHistoryId, onNavigateToSurat }: Props) {
+export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, biayaMap, setBiayaMap, logoUrl, setLogoUrl, role, email, activeHistoryId, setActiveHistoryId, onNavigateToSurat }: Props) {
   const [activeEmpId, setActiveEmpId] = useState<string | null>(selectedEmployees.length > 0 ? selectedEmployees[0].id : null);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
@@ -576,6 +578,11 @@ export function TabRincianBiaya({ suratData, selectedEmployees, biayaMap, setBia
             Tujuan: <span className="font-semibold text-slate-700 dark:text-slate-200">{suratData.tempatTujuan || "Belum ditentukan"}</span> ({selectedEmployees.length} Pegawai)
           </div>
         </div>
+      )}
+
+      {/* QUICK PPTK SELECTOR MENU */}
+      {setSuratData && (
+        <PPTKSelector suratData={suratData} setSuratData={setSuratData} compact />
       )}
 
       {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {

@@ -4,6 +4,7 @@ import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, Histor
 import { generateWord } from "@/lib/doc-generator";
 import { getPenggunaAnggaran, getPPTK, parseLocalDate } from "@/lib/utils";
 import { isJawaTimurDestination, isJemberDestination } from "@/lib/rate-standards";
+import { PPTKSelector } from "./PPTKSelector";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { 
@@ -424,17 +425,12 @@ export function TabSuratTugas({
                     value={suratData.tglSurat} 
                     onChange={(e) => {
                       const val = e.target.value;
-                      const currentPPTKNama = suratData.pptk?.nama;
-                      const isStandardPPTK = !currentPPTKNama ||
-                        currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
-                        currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
-
                       const updated: SuratData = {
                         ...suratData,
                         tglSurat: val,
                       };
 
-                      if (isStandardPPTK && !suratData.tglKembali && !suratData.tglBerangkat) {
+                      if (!suratData.pptk?.nama && !suratData.tglKembali && !suratData.tglBerangkat) {
                         const defaultPPTK = getPPTK(val);
                         updated.pptk = {
                           nama: defaultPPTK.nama,
@@ -515,11 +511,6 @@ export function TabSuratTugas({
                           currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
                           currentNama === "Akhmad Helmi Luqman, S.Sos";
 
-                        const currentPPTKNama = suratData.pptk?.nama;
-                        const isStandardPPTK = !currentPPTKNama ||
-                          currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
-                          currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
-
                         const updated: SuratData = {
                           ...suratData,
                           tglBerangkat: val,
@@ -534,7 +525,7 @@ export function TabSuratTugas({
                           };
                         }
 
-                        if (isStandardPPTK) {
+                        if (!suratData.pptk?.nama) {
                           const refDate = suratData.tglKembali || val || suratData.tglSurat;
                           const defaultPPTK = getPPTK(refDate);
                           updated.pptk = {
@@ -567,17 +558,12 @@ export function TabSuratTugas({
                       value={suratData.tglKembali} 
                       onChange={(e) => {
                         const val = e.target.value;
-                        const currentPPTKNama = suratData.pptk?.nama;
-                        const isStandardPPTK = !currentPPTKNama ||
-                          currentPPTKNama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." ||
-                          currentPPTKNama === "Dwi Sunu Arinugroho, S.Sos";
-
                         const updated: SuratData = {
                           ...suratData,
                           tglKembali: val,
                         };
 
-                        if (isStandardPPTK) {
+                        if (!suratData.pptk?.nama) {
                           const refDate = val || suratData.tglBerangkat || suratData.tglSurat;
                           const defaultPPTK = getPPTK(refDate);
                           updated.pptk = {
@@ -603,6 +589,11 @@ export function TabSuratTugas({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* MENU PEMILIHAN PPTK */}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <PPTKSelector suratData={suratData} setSuratData={setSuratData} />
               </div>
           </CardContent>
         </Card>

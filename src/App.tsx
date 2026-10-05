@@ -139,7 +139,7 @@ const emptySuratData: SuratData = {
           };
         }
         const tglPPTK = parsed.tglKembali || parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
-        if (!parsed.pptk || parsed.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." || parsed.pptk.nama === "Dwi Sunu Arinugroho, S.Sos") {
+        if (!parsed.pptk || !parsed.pptk.nama) {
           const currentPPTK = getPPTK(tglPPTK);
           parsed.pptk = {
             nama: currentPPTK.nama,
@@ -198,7 +198,7 @@ const emptySuratData: SuratData = {
       };
     }
     const tglPPTK = updatedSurat.tglKembali || updatedSurat.tglBerangkat || updatedSurat.tglSurat || new Date().toISOString().split("T")[0];
-    if (!updatedSurat.pptk || updatedSurat.pptk.nama === "Nurul Aini Dwi Kusuma Wati, S.E., M.M." || updatedSurat.pptk.nama === "Dwi Sunu Arinugroho, S.Sos") {
+    if (!updatedSurat.pptk || !updatedSurat.pptk.nama) {
       const currentPPTK = getPPTK(tglPPTK);
       updatedSurat.pptk = {
         nama: currentPPTK.nama,
@@ -791,6 +791,7 @@ const emptySuratData: SuratData = {
                 {activeTab === "biaya" && (
                   <TabRincianBiaya 
                     suratData={suratData} 
+                    setSuratData={setSuratData}
                     selectedEmployees={selectedEmployees} 
                     biayaMap={biayaMap} 
                     setBiayaMap={setBiayaMap}

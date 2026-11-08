@@ -412,8 +412,10 @@ export const generateBiayaPDF = (
 
       doc.setFontSize(9.5 * scale);
       doc.setFont("helvetica", "normal");
-      doc.text(`Lampiran SPPD Nomor`, marginX + 20, 134 * scale);
-      doc.text(`: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/${suratYear}`, marginX + 200, 134 * scale);
+      const noSuratCore = (surat.noSurat || "").includes("/") 
+        ? (surat.noSurat.split("/")[1] || surat.noSurat)
+        : (surat.noSurat || "......");
+      doc.text(`: 000.1.2.3/${noSuratCore}/35.09.323/${suratYear}`, marginX + 200, 134 * scale);
       doc.text("Tanggal", marginX + 20, 147 * scale);
       doc.text(`: ${formatTanggal(surat.tglSurat || "") || "-"}`, marginX + 200, 147 * scale);
 
@@ -772,13 +774,17 @@ export const generateBiayaPDF = (
       const hasTiketPesawat = empBiaya.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
       const transportText = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
+      const noSuratFormatted = surat.noSurat
+        ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)
+        : `800.1.11.1/100.14/35.09.323/${suratYear}`;
+
       return [
         index + 1,
         emp.nama,
         emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : ""),
         surat.tempatTujuan || "Jember",
         formatDateRange(surat.tglBerangkat, surat.tglKembali),
-        `800.1.11.1/${surat.noSurat || "100.14"}/35.09.323/${suratYear}`,
+        noSuratFormatted,
         surat.maksudPerjalanan || "",
         `Rp ${sumBiaya.toLocaleString("id-ID")},00`,
         transportText

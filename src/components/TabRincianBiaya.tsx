@@ -1455,6 +1455,10 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                     const hasTiketPesawat = items.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
                     const transportText = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
+                    const noSuratFormatted = suratData.noSurat
+                      ? (suratData.noSurat.includes("/") ? suratData.noSurat : `800.1.11.1/${suratData.noSurat}/35.09.323/${suratYear}`)
+                      : `800.1.11.1/100.14/35.09.323/${suratYear}`;
+
                     return (
                       <tr key={`rekap-print-${emp.id}`}>
                         <td className="border border-black p-1 text-center align-middle">{idx + 1}</td>
@@ -1462,7 +1466,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                         <td className="border border-black p-1 text-center align-middle">{emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "-")}</td>
                         <td className="border border-black p-1 text-center align-middle">{suratData.tempatTujuan || "Jember"}</td>
                         <td className="border border-black p-1 text-center align-middle">{formatDateRange(suratData.tglBerangkat, suratData.tglKembali)}</td>
-                        <td className="border border-black p-1 text-center align-middle">800.1.11.1/{suratData.noSurat || "100.14"}/35.09.323/{suratYear}</td>
+                        <td className="border border-black p-1 text-center align-middle">{noSuratFormatted}</td>
                         <td className="border border-black p-1 align-middle">{suratData.maksudPerjalanan || ""}</td>
                         <td className="border border-black p-1 text-right font-mono align-middle">
                           Rp {empTotal.toLocaleString("id-ID")},00

@@ -35,6 +35,9 @@ export const generateExcel = async (
   const paNip = defaultPA.nip;
   const paPangkat = defaultPA.pangkat;
   const suratYear = surat.tglBerangkat ? parseLocalDate(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? parseLocalDate(surat.tglSurat).getFullYear() : 2026);
+  const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
+  const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
+  const bendaharaPangkat = surat.bendahara?.pangkat || "Penata Muda Tk. I";
 
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {
@@ -118,7 +121,10 @@ export const generateExcel = async (
       // --- METADATA ---
       ws.getCell("B9").value = "Lampiran SPPD Nomor";
       ws.mergeCells("C9:D9"); 
-      ws.getCell("C9").value = `: 000.1.2.3/${surat.noSurat || "......"}/35.09.323/${suratYear}`;
+      const noSuratCore = (surat.noSurat || "").includes("/") 
+        ? (surat.noSurat.split("/")[1] || surat.noSurat)
+        : (surat.noSurat || "......");
+      ws.getCell("C9").value = `: 000.1.2.3/${noSuratCore}/35.09.323/${suratYear}`;
 
       ws.getCell("B10").value = "Lembar Ke";
       ws.mergeCells("C10:D10"); 
@@ -226,8 +232,9 @@ export const generateExcel = async (
       ws.getCell(`C${rowIdx}`).alignment = { horizontal: 'center' };
       rowIdx += 4; // gap for signature dots
 
+
       ws.mergeCells(`A${rowIdx}:B${rowIdx}`);
-      ws.getCell(`A${rowIdx}`).value = "Prasetyo Aji Siswoyo, S.Kom";
+      ws.getCell(`A${rowIdx}`).value = bendaharaName;
       ws.getCell(`A${rowIdx}`).font = { name: 'Arial', size: 12, underline: true };
       ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
 
@@ -238,7 +245,7 @@ export const generateExcel = async (
       rowIdx++;
 
       ws.mergeCells(`A${rowIdx}:B${rowIdx}`);
-      ws.getCell(`A${rowIdx}`).value = "NIP. 19840421 201903 1 005";
+      ws.getCell(`A${rowIdx}`).value = `NIP. ${bendaharaNip}`;
       ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
 
       ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
@@ -347,10 +354,11 @@ export const generateExcel = async (
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
       const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat;
 
+
       const rSigX = 27;
       setKVal(`C${rSigX}`, paName);
       setKVal(`D${rSigX}`, pptkName);
-      setKVal(`E${rSigX}`, "Prasetyo Aji Siswoyo, S.Kom.");
+      setKVal(`E${rSigX}`, bendaharaName);
       setKVal(`F${rSigX}`, emp.nama);
       
       ['C','D','E','F'].forEach(c => {
@@ -360,12 +368,12 @@ export const generateExcel = async (
 
       setKVal(`C${rSigX+1}`, paPangkat);
       setKVal(`D${rSigX+1}`, pptkPangkat);
-      setKVal(`E${rSigX+1}`, "Penata Muda Tk. I");
+      setKVal(`E${rSigX+1}`, bendaharaPangkat);
       setKVal(`F${rSigX+1}`, (emp.pangkat && emp.pangkat.trim() !== "-") ? emp.pangkat : "");
 
       setKVal(`C${rSigX+2}`, `NIP. ${paNip}`);
       setKVal(`D${rSigX+2}`, `NIP. ${pptkNip}`);
-      setKVal(`E${rSigX+2}`, "NIP. 19840421 201903 1 005");
+      setKVal(`E${rSigX+2}`, `NIP. ${bendaharaNip}`);
       setKVal(`F${rSigX+2}`, isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "");
 
       for(let r=rSigX+1; r<=rSigX+2; r++) {
@@ -507,14 +515,17 @@ export const generateExcel = async (
     wsRekap.getCell(`C${currentRRow}`).value = emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "");
     wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jakarta";
     wsRekap.getCell(`E${currentRRow}`).value = formatDateRange(surat.tglBerangkat, surat.tglKembali);
-    wsRekap.getCell(`F${currentRRow}`).value = `800.1.11.1/${surat.noSurat || "100.14"}/35.09.323/${suratYear}`;
+    const noSuratFormatted = surat.noSurat
+      ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)
+      : `800.1.11.1/100.14/35.09.323/${suratYear}`;
+    wsRekap.getCell(`F${currentRRow}`).value = noSuratFormatted;
     wsRekap.getCell(`G${currentRRow}`).value = surat.maksudPerjalanan || "";
     
     // Value for Biaya
     wsRekap.getCell(`H${currentRRow}`).value = sumBiaya;
     wsRekap.getCell(`H${currentRRow}`).numFmt = '"Rp " #,##0.00';
     
-    const hasTiketPesawat = empBiaya.some(item => item.keterangan === 'Tiket Pesawat');
+    const hasTiketPesawat = empBiaya.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
     wsRekap.getCell(`I${currentRRow}`).value = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
     ['A','B','C','D','E','F','G','H','I'].forEach(col => {

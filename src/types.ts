@@ -26,6 +26,8 @@ export interface SuratData {
   bendahara: {
     nama: string;
     nip: string;
+    pangkat?: string;
+    jabatan?: string;
   };
   pptk?: {
     nama: string;

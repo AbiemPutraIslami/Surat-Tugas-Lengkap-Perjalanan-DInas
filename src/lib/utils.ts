@@ -254,7 +254,18 @@ export function formatGunaMembayar(maksud?: string): string {
   const clean = (maksud || "").trim();
   if (!clean) return "Menghadiri -";
   const lower = clean.toLowerCase();
-  if (lower.startsWith("menghadiri") || lower.startsWith("dalam rangka") || lower.startsWith("untuk")) {
+  if (
+    lower.startsWith("menghadiri") || 
+    lower.startsWith("dalam rangka") || 
+    lower.startsWith("untuk") ||
+    lower.startsWith("kegiatan") ||
+    lower.startsWith("mengikuti") ||
+    lower.startsWith("melaksanakan") ||
+    lower.startsWith("koordinasi") ||
+    lower.startsWith("audiensi") ||
+    lower.startsWith("pembayaran") ||
+    lower.startsWith("biaya")
+  ) {
     return clean;
   }
   return `Menghadiri ${clean}`;

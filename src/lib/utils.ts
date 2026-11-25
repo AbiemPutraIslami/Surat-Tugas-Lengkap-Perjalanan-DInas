@@ -198,6 +198,32 @@ export function isValidNip(nip?: string | null): boolean {
 }
 
 /**
+ * Format gabungan Pangkat dan Golongan tanpa duplikasi.
+ * Jika pangkat dan golongan sama (mis. "PPPKPW" dan "PPPKPW"), hanya ditampilkan satu kali ("PPPKPW").
+ * Jika salah satu kosong atau "-", tidak ditampilkan garis miring ganda.
+ */
+export function formatPangkatGol(pangkat?: string | null, golongan?: string | null): string {
+  const p = (pangkat || "").trim();
+  const g = (golongan || "").trim();
+
+  const pEmpty = !p || p === "-" || p === "--";
+  const gEmpty = !g || g === "-" || g === "--";
+
+  if (pEmpty && gEmpty) return "-";
+  if (pEmpty) return g;
+  if (gEmpty) return p;
+
+  const pNorm = p.toLowerCase().replace(/\s+/g, "");
+  const gNorm = g.toLowerCase().replace(/\s+/g, "");
+
+  if (pNorm === gNorm) {
+    return p;
+  }
+
+  return `${p} / ${g}`;
+}
+
+/**
  * Format teks perincian biaya dan keterangan untuk nota / rincian biaya / kwitansi:
  * 1. Menghilangkan imbuhan (@Rp ...) pada uang harian / detail
  * 2. Jika kategori adalah "Lainnya", jangan cantumkan kata "Lainnya" jika ada detail (misal: "Representatif" langsung dicetak "Representatif")

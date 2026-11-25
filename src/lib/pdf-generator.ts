@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate, formatPangkatGol } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 import { isJemberDestination } from "./rate-standards";
@@ -178,7 +178,7 @@ export const generateSuratTugasPDF = (
     
     currentY += 13 * scale;
     doc.text("   Pangkat / Golongan", itemX, currentY);
-    const pangkatGol = [ketua.pangkat, ketua.golongan].filter(Boolean).join(" / ") || "-";
+    const pangkatGol = formatPangkatGol(ketua.pangkat, ketua.golongan);
     doc.text(`:  ${pangkatGol}`, valX, currentY);
 
     currentY += 13 * scale;
@@ -195,7 +195,7 @@ export const generateSuratTugasPDF = (
     const tableBody = pegawaiArr.map((emp, idx) => [
       idx + 1,
       `${emp.nama}\n${isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : ""}`,
-      [emp.pangkat, emp.golongan].filter(Boolean).join(" / ") || "-",
+      formatPangkatGol(emp.pangkat, emp.golongan),
       emp.jabatan || "-",
       idx === 0 ? "Ketua Tim" : "Anggota"
     ]);
@@ -778,10 +778,14 @@ export const generateBiayaPDF = (
         ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)
         : `800.1.11.1/100.14/35.09.323/${suratYear}`;
 
+      const golDisplay = (emp.golongan && emp.golongan.trim() !== "-")
+        ? emp.golongan.trim()
+        : (emp.pangkat && emp.pangkat.trim() !== "-" ? emp.pangkat.split('/')[0].trim() : "-");
+
       return [
         index + 1,
         emp.nama,
-        emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : ""),
+        golDisplay,
         surat.tempatTujuan || "Jember",
         formatDateRange(surat.tglBerangkat, surat.tglKembali),
         noSuratFormatted,

@@ -512,7 +512,10 @@ export const generateExcel = async (
 
     wsRekap.getCell(`A${currentRRow}`).value = index + 1;
     wsRekap.getCell(`B${currentRRow}`).value = emp.nama;
-    wsRekap.getCell(`C${currentRRow}`).value = emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "");
+    const golDisplay = (emp.golongan && emp.golongan.trim() !== "-")
+      ? emp.golongan.trim()
+      : (emp.pangkat && emp.pangkat.trim() !== "-" ? emp.pangkat.split('/')[0].trim() : "-");
+    wsRekap.getCell(`C${currentRRow}`).value = golDisplay;
     wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jakarta";
     wsRekap.getCell(`E${currentRRow}`).value = formatDateRange(surat.tglBerangkat, surat.tglKembali);
     const noSuratFormatted = surat.noSurat

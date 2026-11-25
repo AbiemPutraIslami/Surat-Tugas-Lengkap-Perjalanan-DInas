@@ -1463,7 +1463,11 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                       <tr key={`rekap-print-${emp.id}`}>
                         <td className="border border-black p-1 text-center align-middle">{idx + 1}</td>
                         <td className="border border-black p-1 font-semibold align-middle">{emp.nama}</td>
-                        <td className="border border-black p-1 text-center align-middle">{emp.golongan || (emp.pangkat ? emp.pangkat.split('/')[0].trim() : "-")}</td>
+                        <td className="border border-black p-1 text-center align-middle">
+                          {(emp.golongan && emp.golongan.trim() !== "-")
+                            ? emp.golongan.trim()
+                            : (emp.pangkat && emp.pangkat.trim() !== "-" ? emp.pangkat.split('/')[0].trim() : "-")}
+                        </td>
                         <td className="border border-black p-1 text-center align-middle">{suratData.tempatTujuan || "Jember"}</td>
                         <td className="border border-black p-1 text-center align-middle">{formatDateRange(suratData.tglBerangkat, suratData.tglKembali)}</td>
                         <td className="border border-black p-1 text-center align-middle">{noSuratFormatted}</td>

@@ -461,7 +461,11 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                       </td>
                       <td className="px-6 py-4 align-top">
                         <div className="text-slate-900 dark:text-slate-100 font-medium">{emp.pangkat || "-"}</div>
-                        <div className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">{emp.golongan || "-"}</div>
+                        {emp.golongan &&
+                          emp.golongan.trim() !== "-" &&
+                          emp.golongan.trim().toLowerCase().replace(/\s+/g, "") !== (emp.pangkat || "").trim().toLowerCase().replace(/\s+/g, "") && (
+                          <div className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">{emp.golongan}</div>
+                        )}
                       </td>
                       <td className="px-6 py-4 align-top">
                         <div className="text-slate-900 dark:text-slate-100 font-medium">{emp.jabatan || "-"}</div>

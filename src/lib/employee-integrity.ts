@@ -411,7 +411,7 @@ export function validateEmployeeDatabaseIntegrity(
   // Tentukan Status Integritas Keseluruhan
   let overallStatus: EmployeeIntegrityReport["status"] = "healthy";
   if (isJsonCorrupted || duplicateIds.length > 0 || issues.some(i => i.level === "error")) {
-    overallStatus = isJsonCorrupted ? "corrupted" : "critical" as any;
+    overallStatus = isJsonCorrupted ? "corrupted" : "inconsistent";
   } else if (missingOfficialNames.length > 0 || issues.some(i => i.level === "warning")) {
     overallStatus = "warning";
   }

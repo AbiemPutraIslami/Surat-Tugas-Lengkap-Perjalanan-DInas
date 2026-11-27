@@ -152,30 +152,33 @@ export function GlobalSearchBar({
 
   // Filter historical records based on query
   const matchedHistoryRecords = useMemo(() => {
+    const calcItemTotal = (item: HistoryItem) => {
+      const selected = item.selectedEmployees || [];
+      if (selected.length > 0) {
+        return selected.reduce((sum, emp) => {
+          const items = item.biayaMap?.[emp.id] || [];
+          return sum + items.reduce((s, b) => s + (b?.jumlah || 0), 0);
+        }, 0);
+      }
+      const biayaArrays = item.biayaMap ? (Object.values(item.biayaMap) as BiayaItem[][]) : [];
+      const allBiaya: BiayaItem[] = biayaArrays.flat();
+      return allBiaya.reduce((sum, b) => sum + (b?.jumlah || 0), 0);
+    };
+
     const q = query.trim().toLowerCase();
     if (!q) {
       // If query is empty, show top 5 most recent records
-      return historyList.slice(0, 5).map((item) => {
-        const biayaArrays = item.biayaMap ? (Object.values(item.biayaMap) as BiayaItem[][]) : [];
-        const allBiaya: BiayaItem[] = biayaArrays.flat();
-        const totalBiaya = allBiaya.reduce((sum, b) => sum + (b?.jumlah || 0), 0);
-        return {
-          ...item,
-          totalBiaya
-        };
-      });
+      return historyList.slice(0, 5).map((item) => ({
+        ...item,
+        totalBiaya: calcItemTotal(item)
+      }));
     }
 
     return historyList
-      .map((item) => {
-        const biayaArrays = item.biayaMap ? (Object.values(item.biayaMap) as BiayaItem[][]) : [];
-        const allBiaya: BiayaItem[] = biayaArrays.flat();
-        const totalBiaya = allBiaya.reduce((sum, b) => sum + (b?.jumlah || 0), 0);
-        return {
-          ...item,
-          totalBiaya
-        };
-      })
+      .map((item) => ({
+        ...item,
+        totalBiaya: calcItemTotal(item)
+      }))
       .filter((item) => {
         const surat = item.suratData || {};
         const emps = item.selectedEmployees || [];

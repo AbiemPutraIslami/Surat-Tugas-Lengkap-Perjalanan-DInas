@@ -126,7 +126,7 @@ export const generateSuratTugasPDF = (
   currentY += 14 * scale;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10 * scale);
-  const suratYear = surat.tglBerangkat ? new Date(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? new Date(surat.tglSurat).getFullYear() : 2026);
+  const suratYear = surat.tglBerangkat ? parseLocalDate(surat.tglBerangkat).getFullYear() : (surat.tglSurat ? parseLocalDate(surat.tglSurat).getFullYear() : 2026);
   const noSuratFormatted = surat.noSurat 
     ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)
     : `800.1.11.1/......../35.09.323/${suratYear}`;
@@ -268,7 +268,7 @@ export const generateSuratTugasPDF = (
     },
     {
       label: "4.",
-      text: "Biaya yang timbul sebagai akibat diterbitkannya Surat Tugas ini dibebankan pada Dokumen Pelaksanaan Anggaran (DPA) Dinas Komunikasi dan Informatika Kabupaten Jember Tahun Anggaran 2026."
+      text: `Biaya yang timbul sebagai akibat diterbitkannya Surat Tugas ini dibebankan pada Dokumen Pelaksanaan Anggaran (DPA) Dinas Komunikasi dan Informatika Kabupaten Jember Tahun Anggaran ${suratYear}.`
     },
     {
       label: "5.",
@@ -415,6 +415,7 @@ export const generateBiayaPDF = (
       const noSuratCore = (surat.noSurat || "").includes("/") 
         ? (surat.noSurat.split("/")[1] || surat.noSurat)
         : (surat.noSurat || "......");
+      doc.text("Lampiran SPPD Nomor", marginX + 20, 134 * scale);
       doc.text(`: 000.1.2.3/${noSuratCore}/35.09.323/${suratYear}`, marginX + 200, 134 * scale);
       doc.text("Tanggal", marginX + 20, 147 * scale);
       doc.text(`: ${formatTanggal(surat.tglSurat || "") || "-"}`, marginX + 200, 147 * scale);
@@ -682,9 +683,10 @@ export const generateBiayaPDF = (
       // Pangkat
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7 * scale);
+      const bendaharaPangkat = surat.bendahara?.pangkat || "Penata Muda Tk. I";
       doc.text(paPangkat, x1, nameY + 10 * scale, { align: "center" });
       doc.text(pptkPangkat, x2, nameY + 10 * scale, { align: "center" });
-      doc.text("Penata Muda Tk. I", x3, nameY + 10 * scale, { align: "center" });
+      doc.text(bendaharaPangkat, x3, nameY + 10 * scale, { align: "center" });
       const empPangkatClean = (emp.pangkat || "").trim();
       if (empPangkatClean && empPangkatClean !== "-") {
         doc.text(empPangkatClean, x4, nameY + 10 * scale, { align: "center" });
@@ -795,7 +797,7 @@ export const generateBiayaPDF = (
       ];
     });
 
-    const totalAll = Object.values(biayaMap).flat().reduce((sum, item) => sum + (item.jumlah || 0), 0) || rekapGrandTotal;
+    const totalAll = rekapGrandTotal;
 
     const tableStartY = metaY + (13 * scale);
 

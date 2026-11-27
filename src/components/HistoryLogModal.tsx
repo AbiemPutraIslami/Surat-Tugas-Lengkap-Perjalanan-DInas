@@ -27,7 +27,10 @@ export function HistoryLogModal({ isOpen, onClose, item }: Props) {
         }
       ];
 
-  const totalBiaya = Object.values(item.biayaMap || {}).flat().reduce((s: number, cur: any) => s + (cur.jumlah || 0), 0);
+  const selectedEmps = item.selectedEmployees || [];
+  const totalBiaya = selectedEmps.length > 0
+    ? selectedEmps.reduce((sum: number, emp) => sum + ((item.biayaMap?.[emp.id] || []).reduce((s: number, cur: any) => s + (cur?.jumlah || 0), 0)), 0)
+    : Object.values(item.biayaMap || {}).flat().reduce((s: number, cur: any) => s + (cur.jumlah || 0), 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">

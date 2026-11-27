@@ -59,7 +59,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isViewer = false;
-  const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+  const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
 
   // Pintasan Keyboard Ctrl+P / Cmd+P
   useEffect(() => {
@@ -351,7 +351,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       return;
     }
 
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       toast.error("Tidak Dapat Diunduh", {
         description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
@@ -388,7 +388,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       return;
     }
 
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       toast.error("Tidak Dapat Diunduh", {
         description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
@@ -425,7 +425,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       return;
     }
 
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
+    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       toast.error("Tidak Dapat Dicetak", {
         description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
@@ -446,7 +446,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       return;
     }
     
-    const hasInvalidBiaya = Object.values(biayaMap).some(items => items.some(item => item.jumlah <= 0));
+    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => item.jumlah <= 0));
     if (hasInvalidBiaya) {
       if (!isAutoSave) {
         toast.error("Tidak Dapat Disimpan", {
@@ -1362,7 +1362,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                       <div className="font-semibold">Bendahara Pengeluaran</div>
                       <div className="h-20"></div>
                       <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
-                      <div className="text-[10px] text-slate-600">Penata Muda Tk. I</div>
+                      <div className="text-[10px] text-slate-600">{suratData.bendahara?.pangkat || "Penata Muda Tk. I"}</div>
                       <div className="text-[10px]">NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
                     </div>
 

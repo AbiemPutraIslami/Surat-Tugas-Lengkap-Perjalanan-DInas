@@ -68,6 +68,34 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
   console.warn(`[Storage Fallback] ${operationType} on ${path || 'document'}: ${msg}`);
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const result: Record<string, any> = {};
+    Object.entries(value as Record<string, any>).forEach(([k, v]) => {
+      if (v !== undefined) {
+        result[k] = stripUndefined(v);
+      }
+    });
+    return result as T;
+  }
+  return value;
+}
+
+function computeHistoryTotalBiaya(item: HistoryItem): number {
+  const biayaMap = item.biayaMap || {};
+  const selected = item.selectedEmployees || [];
+  if (selected.length > 0) {
+    return selected.reduce((sum, emp) => {
+      const items = biayaMap[emp.id] || [];
+      return sum + items.reduce((s: number, i: any) => s + (i?.jumlah || 0), 0);
+    }, 0);
+  }
+  return Object.values(biayaMap).flat().reduce((s: number, i: any) => s + (i?.jumlah || 0), 0);
+}
+
 // Local Storage Helper Functions
 function getLocalEmployees(): Employee[] {
   try {
@@ -424,7 +452,7 @@ export const EmployeeDB = {
     saveLocalEmployees(updated);
 
     try {
-      await setDoc(doc(db, `employees/${emp.id}`), { ...emp });
+      await setDoc(doc(db, `employees/${emp.id}`), stripUndefined({ ...emp }));
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, `employees/${emp.id}`);
     }
@@ -437,7 +465,7 @@ export const EmployeeDB = {
     saveLocalEmployees(updated);
 
     try {
-      await setDoc(doc(db, `employees/${id}`), newEmpData, { merge: true });
+      await setDoc(doc(db, `employees/${id}`), stripUndefined(newEmpData), { merge: true });
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `employees/${id}`);
     }
@@ -492,6 +520,7 @@ export const EmployeeDB = {
     try {
       localStorage.setItem("sppd_employees_backup", JSON.stringify(DEFAULT_EMPLOYEES));
       localStorage.setItem("sppd_employees_vercel_synced", "true");
+      localStorage.setItem("sppd_employees_vercel_synced_v1", "true");
     } catch (e) {}
     return DEFAULT_EMPLOYEES;
   },
@@ -595,7 +624,7 @@ export const HistoryDB = {
         // Background push any local items missing from Firestore so they are safely backed up in the cloud as well
         localNow.forEach(localItem => {
           if (localItem && localItem.id && !remoteHistory.some(r => r.id === localItem.id)) {
-            setDoc(doc(db, `history/${localItem.id}`), {
+            setDoc(doc(db, `history/${localItem.id}`), stripUndefined({
               id: localItem.id,
               date: localItem.createdAt || new Date().toISOString(),
               data: {
@@ -608,7 +637,7 @@ export const HistoryDB = {
                 activityLogs: localItem.activityLogs
               },
               type: "history"
-            }).catch(() => {});
+            })).catch(() => {});
           }
         });
       }, (error) => {
@@ -642,7 +671,7 @@ export const HistoryDB = {
       title: item.title || "Draf Surat",
       description: `Surat dibuat oleh ${authorEmail}`,
       details: {
-        totalBiaya: Object.values(item.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+        totalBiaya: computeHistoryTotalBiaya(item),
         employeeCount: item.selectedEmployees?.length || 0,
         tujuan: item.suratData?.tempatTujuan || "",
         tglBerangkat: item.suratData?.tglBerangkat || ""
@@ -683,7 +712,7 @@ export const HistoryDB = {
     saveLocalHistory(updatedHistory);
 
     try {
-      await setDoc(doc(db, `history/${item.id}`), {
+      await setDoc(doc(db, `history/${item.id}`), stripUndefined({
         id: item.id,
         date: item.createdAt || now,
         data: {
@@ -696,9 +725,9 @@ export const HistoryDB = {
           activityLogs: updatedLogs
         },
         type: "history"
-      });
+      }));
 
-      await setDoc(doc(db, `activity_logs/${initialLog.id}`), initialLog).catch(() => {});
+      await setDoc(doc(db, `activity_logs/${initialLog.id}`), stripUndefined(initialLog)).catch(() => {});
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, `history/${item.id}`);
     }
@@ -721,7 +750,7 @@ export const HistoryDB = {
       title: updatedItem.title || "Draf Surat",
       description: changeDescription || `Surat diubah dan diperbarui oleh ${authorEmail}`,
       details: {
-        totalBiaya: Object.values(updatedItem.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+        totalBiaya: computeHistoryTotalBiaya(updatedItem),
         employeeCount: updatedItem.selectedEmployees?.length || 0,
         tujuan: updatedItem.suratData?.tempatTujuan || "",
         tglBerangkat: updatedItem.suratData?.tglBerangkat || ""
@@ -743,13 +772,16 @@ export const HistoryDB = {
       activityLogs: updatedLogs
     };
 
-    // Save to local storage immediately
+    // Save to local storage immediately (upsert so missing IDs are never silently dropped)
     const current = getLocalHistory();
-    const updated = current.map(h => h.id === id ? finalItem : h);
+    const foundIndex = current.findIndex(h => h.id === id);
+    const updated = foundIndex >= 0
+      ? current.map(h => h.id === id ? finalItem : h)
+      : [finalItem, ...current];
     saveLocalHistory(updated);
 
     try {
-      await setDoc(doc(db, `history/${id}`), {
+      await setDoc(doc(db, `history/${id}`), stripUndefined({
         id: updatedItem.id,
         date: updatedItem.createdAt || now,
         data: {
@@ -762,9 +794,9 @@ export const HistoryDB = {
           activityLogs: updatedLogs
         },
         type: "history"
-      }, { merge: true });
+      }), { merge: true });
 
-      await setDoc(doc(db, `activity_logs/${updateLog.id}`), updateLog).catch(() => {});
+      await setDoc(doc(db, `activity_logs/${updateLog.id}`), stripUndefined(updateLog)).catch(() => {});
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `history/${id}`);
     }
@@ -801,7 +833,7 @@ export const HistoryDB = {
         description: `Riwayat surat "${title || id}" dihapus oleh ${authorEmail}`
       };
 
-      await setDoc(doc(db, `activity_logs/${deleteLog.id}`), deleteLog).catch(() => {});
+      await setDoc(doc(db, `activity_logs/${deleteLog.id}`), stripUndefined(deleteLog)).catch(() => {});
       await deleteDoc(doc(db, `history/${id}`));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, `history/${id}`);
@@ -836,7 +868,7 @@ export const ActivityLogDB = {
   },
   add: async (log: ActivityLog) => {
     try {
-      await setDoc(doc(db, `activity_logs/${log.id}`), log);
+      await setDoc(doc(db, `activity_logs/${log.id}`), stripUndefined(log));
     } catch (e) {}
   }
 };
@@ -870,12 +902,12 @@ export const DraftDB = {
     } catch (e) {}
 
     try {
-      await setDoc(doc(db, `history/${docId}`), {
+      await setDoc(doc(db, `history/${docId}`), stripUndefined({
         id: docId,
         date: now,
         data: draftPayload,
         type: "history"
-      });
+      }));
     } catch (e) {}
   },
 
@@ -947,36 +979,80 @@ export interface SuratConfigItem {
   suratData: Record<string, any>;
 }
 
+function getLocalConfigs(): SuratConfigItem[] {
+  try {
+    const saved = localStorage.getItem("sppd_configs");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function saveLocalConfigs(configs: SuratConfigItem[]) {
+  try {
+    localStorage.setItem("sppd_configs", JSON.stringify(configs));
+    window.dispatchEvent(new CustomEvent("sppd_configs_updated", { detail: configs }));
+  } catch (e) {}
+}
+
 export const ConfigDB = {
   subscribe: (callback: (data: SuratConfigItem[]) => void) => {
-    try {
-      const saved = localStorage.getItem("sppd_configs");
-      if (saved) callback(JSON.parse(saved));
-    } catch (e) {}
+    callback(getLocalConfigs());
+
+    const onUpdate = (e: any) => {
+      if (e.detail) callback(e.detail);
+    };
+    window.addEventListener("sppd_configs_updated", onUpdate);
 
     let unsub = () => {};
     try {
       const q = query(collection(db, `configs`));
       unsub = onSnapshot(q, (snapshot) => {
-        const configs: SuratConfigItem[] = [];
-        snapshot.forEach(doc => configs.push({ ...doc.data() } as SuratConfigItem));
-        if (configs.length > 0) {
-          localStorage.setItem("sppd_configs", JSON.stringify(configs));
-          callback(configs);
+        const remoteConfigs: SuratConfigItem[] = [];
+        snapshot.forEach(doc => remoteConfigs.push({ ...doc.data() } as SuratConfigItem));
+        if (remoteConfigs.length > 0) {
+          const localNow = getLocalConfigs();
+          const mergedMap = new Map<string, SuratConfigItem>();
+          localNow.forEach(c => { if (c?.id) mergedMap.set(c.id, c); });
+          remoteConfigs.forEach(c => { if (c?.id) mergedMap.set(c.id, c); });
+          const merged = Array.from(mergedMap.values());
+          saveLocalConfigs(merged);
+          callback(merged);
         }
       }, () => {});
     } catch (e) {}
-    return () => unsub();
+
+    return () => {
+      window.removeEventListener("sppd_configs_updated", onUpdate);
+      unsub();
+    };
   },
   add: async (config: SuratConfigItem) => {
+    const current = getLocalConfigs();
+    const existingIdx = current.findIndex(c => c.id === config.id);
+    const updated = existingIdx >= 0
+      ? current.map(c => c.id === config.id ? config : c)
+      : [config, ...current];
+    saveLocalConfigs(updated);
+
     try {
-      await setDoc(doc(db, `configs/${config.id}`), { ...config });
-    } catch(e) {}
+      await setDoc(doc(db, `configs/${config.id}`), stripUndefined({ ...config }));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `configs/${config.id}`);
+    }
   },
   delete: async (id: string) => {
+    const current = getLocalConfigs();
+    const updated = current.filter(c => c.id !== id);
+    saveLocalConfigs(updated);
+
     try {
       await deleteDoc(doc(db, `configs/${id}`));
-    } catch(e) {}
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `configs/${id}`);
+    }
   }
 };
 

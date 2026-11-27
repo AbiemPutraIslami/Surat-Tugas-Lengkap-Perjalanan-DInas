@@ -34,6 +34,11 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
           logMap.set(l.id, l);
         });
       } else {
+        const selectedEmps = item.selectedEmployees || [];
+        const totalBiaya = selectedEmps.length > 0
+          ? selectedEmps.reduce((sum, emp) => sum + ((item.biayaMap?.[emp.id] || []).reduce((s, i) => s + (i.jumlah || 0), 0)), 0)
+          : Object.values(item.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0);
+
         // Synthesize create log if no explicit activityLogs
         const createId = `synth-create-${item.id}`;
         logMap.set(createId, {
@@ -47,7 +52,7 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
           title: item.title,
           description: `Surat dibuat dan dicatat ke riwayat`,
           details: {
-            totalBiaya: Object.values(item.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+            totalBiaya,
             employeeCount: item.selectedEmployees?.length || 0,
             tujuan: item.suratData.tempatTujuan || "",
             tglBerangkat: item.suratData.tglBerangkat || ""
@@ -67,7 +72,7 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
             title: item.title,
             description: `Surat diubah dan diperbarui oleh ${item.updatedBy.email}`,
             details: {
-              totalBiaya: Object.values(item.biayaMap || {}).flat().reduce((s, i) => s + (i.jumlah || 0), 0),
+              totalBiaya,
               employeeCount: item.selectedEmployees?.length || 0,
               tujuan: item.suratData.tempatTujuan || "",
               tglBerangkat: item.suratData.tglBerangkat || ""

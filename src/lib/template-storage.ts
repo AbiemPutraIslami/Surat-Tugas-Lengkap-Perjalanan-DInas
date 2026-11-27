@@ -357,9 +357,7 @@ export const TemplateStorage = {
         setDoc(doc(db, `templates/${item.id}`), {
           id: item.id,
           name: item.name,
-          content: item.content,
-          createdAt: item.createdAt,
-          sizeBytes: item.sizeBytes
+          content: item.content
         }, { merge: true }).catch((e) => {
           console.warn("Firestore background template sync skipped:", e);
         });
@@ -438,8 +436,13 @@ export const TemplateStorage = {
         if (!snapshot.empty) {
           let hasNew = false;
           for (const docChange of snapshot.docs) {
-            const data = docChange.data() as TemplateItem;
-            if (data.id && data.name && data.content) {
+            const raw = docChange.data() as TemplateItem;
+            if (raw.id && raw.name && raw.content) {
+              const data: TemplateItem = {
+                ...raw,
+                createdAt: raw.createdAt || new Date().toISOString(),
+                sizeBytes: raw.sizeBytes || Math.round((raw.content.length * 3) / 4)
+              };
               const exists = cachedTemplates.some((t) => t.id === data.id);
               if (!exists) {
                 await putToIndexedDB(data);

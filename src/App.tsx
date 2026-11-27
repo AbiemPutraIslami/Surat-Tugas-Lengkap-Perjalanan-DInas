@@ -27,34 +27,36 @@ import { useAuth } from "./lib/AuthContext";
 import { motion, AnimatePresence } from "motion/react";
 import { CalculatorModal } from "./components/CalculatorModal";
 
-const initialDefaultPPTK = getPPTK(new Date().toISOString().split("T")[0]);
-
-const emptySuratData: SuratData = {
-  noSurat: "",
-  tglSurat: new Date().toISOString().split("T")[0],
-  asalSurat: "",
-  noSuratAsal: "",
-  maksudPerjalanan: "",
-  tempat: "",
-  tempatTujuan: "",
-  tglBerangkat: "",
-  tglKembali: "",
-  pejabatPenandatangan: { 
-    nama: "Akhmad Helmi Luqman, S.Sos", 
-    nip: "19760507 199602 1 004", 
-    jabatan: "Pengguna Anggaran" 
-  },
-  bendahara: { 
-    nama: "Prasetyo Aji Siswoyo, S.Kom.", 
-    nip: "19840421 201903 1 005" 
-  },
-  pptk: {
-    nama: initialDefaultPPTK.nama,
-    nip: initialDefaultPPTK.nip,
-    pangkat: initialDefaultPPTK.pangkat,
-    jabatan: initialDefaultPPTK.jabatan
-  }
-};
+function createEmptySuratData(): SuratData {
+  const today = new Date().toISOString().split("T")[0];
+  const defaultPPTK = getPPTK(today);
+  return {
+    noSurat: "",
+    tglSurat: today,
+    asalSurat: "",
+    noSuratAsal: "",
+    maksudPerjalanan: "",
+    tempat: "",
+    tempatTujuan: "",
+    tglBerangkat: "",
+    tglKembali: "",
+    pejabatPenandatangan: { 
+      nama: "Akhmad Helmi Luqman, S.Sos", 
+      nip: "19760507 199602 1 004", 
+      jabatan: "Pengguna Anggaran" 
+    },
+    bendahara: { 
+      nama: "Prasetyo Aji Siswoyo, S.Kom.", 
+      nip: "19840421 201903 1 005" 
+    },
+    pptk: {
+      nama: defaultPPTK.nama,
+      nip: defaultPPTK.nip,
+      pangkat: defaultPPTK.pangkat,
+      jabatan: defaultPPTK.jabatan
+    }
+  };
+}
 
   export default function App() {
   const { user, role, logout } = useAuth();
@@ -69,13 +71,22 @@ const emptySuratData: SuratData = {
 
   // Validasi & verifikasi integritas database pegawai terhadap localStorage saat aplikasi dimuat/reload
   useEffect(() => {
-    // Pastikan data 90 pegawai dari Vercel otomatis disinkronkan jika belum pernah dimigrasikan
+    // Pastikan data 90 pegawai otomatis disinkronkan jika belum pernah dimigrasikan dan localStorage masih kosong
     const vercelMigrated = localStorage.getItem("sppd_employees_vercel_synced_v1");
     if (!vercelMigrated) {
-      if ((EmployeeDB as any).resetToVercelDatabase) {
+      let hasExistingEmployees = false;
+      try {
+        const raw = localStorage.getItem("sppd_employees");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          hasExistingEmployees = Array.isArray(parsed) && parsed.length > 0;
+        }
+      } catch (e) {}
+
+      if (!hasExistingEmployees && (EmployeeDB as any).resetToVercelDatabase) {
         (EmployeeDB as any).resetToVercelDatabase();
-        localStorage.setItem("sppd_employees_vercel_synced_v1", "true");
       }
+      localStorage.setItem("sppd_employees_vercel_synced_v1", "true");
     }
 
     const report = verifyAndLogEmployeeDatabaseIntegrity({
@@ -151,7 +162,7 @@ const emptySuratData: SuratData = {
         return parsed;
       } catch (e) {}
     }
-    return { ...emptySuratData };
+    return createEmptySuratData();
   });
   
   const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>(() => {
@@ -230,17 +241,41 @@ const emptySuratData: SuratData = {
     }
 
     const title = `${suratData.maksudPerjalanan || "Draf Baru"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
+    const isExistingHistory = Boolean(
+      activeHistoryId && !activeHistoryId.startsWith("auto-save-draft") && !activeHistoryId.startsWith("draft_")
+    );
+
+    let existingMeta: any = null;
+    if (isExistingHistory && activeHistoryId) {
+      try {
+        const itemRaw = localStorage.getItem(`sppd_hist_item_${activeHistoryId}`);
+        if (itemRaw) {
+          existingMeta = JSON.parse(itemRaw);
+        } else {
+          const histRaw = localStorage.getItem("sppd_history");
+          if (histRaw) {
+            const parsed = JSON.parse(histRaw);
+            if (Array.isArray(parsed)) {
+              existingMeta = parsed.find((h: any) => h.id === activeHistoryId) || null;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
     const historyItem = {
-      id: activeHistoryId || `manual-save-${Date.now()}`,
-      createdAt: new Date().toISOString(),
+      id: isExistingHistory && activeHistoryId ? activeHistoryId : `manual-save-${Date.now()}`,
+      createdAt: existingMeta?.createdAt || new Date().toISOString(),
       title: title,
       suratData,
       selectedEmployees,
-      biayaMap
+      biayaMap,
+      createdBy: existingMeta?.createdBy,
+      activityLogs: existingMeta?.activityLogs
     };
 
     try {
-      if (activeHistoryId && !activeHistoryId.startsWith("auto-save-draft") && !activeHistoryId.startsWith("draft_")) {
+      if (isExistingHistory && activeHistoryId) {
         await HistoryDB.update(activeHistoryId, historyItem, user?.email || undefined);
       } else {
         await HistoryDB.add(historyItem, user?.email || undefined);
@@ -355,7 +390,7 @@ const emptySuratData: SuratData = {
   }, [suratData, selectedEmployees, biayaMap, user?.uid]);
 
   const confirmReset = () => {
-    setSuratData({ ...emptySuratData });
+    setSuratData(createEmptySuratData());
     setSelectedEmployees([]);
     setBiayaMap({});
     setActiveHistoryId(null);
@@ -745,7 +780,7 @@ const emptySuratData: SuratData = {
                 {activeTab === "surat" && "Surat Perintah Tugas"}
                 {activeTab === "biaya" && "Rincian Biaya & Kuitansi SPPD"}
                 {activeTab === "riwayat" && "Riwayat & Arsip Dokumen"}
-                {activeTab === "master" && "Data Master Pegawai"}
+                {activeTab === "pegawai" && "Data Master Pegawai"}
                 {activeTab === "users" && "Manajemen Pengguna"}
               </h2>
               {suratData.tempatTujuan && activeTab === "surat" && (
@@ -784,6 +819,8 @@ const emptySuratData: SuratData = {
                     logoUrl={logoUrl}
                     role={role}
                     email={user?.email || ""}
+                    activeHistoryId={activeHistoryId}
+                    setActiveHistoryId={setActiveHistoryId}
                     onNavigateToBiaya={() => setActiveTab("biaya")}
                   />
                 )}
@@ -845,7 +882,7 @@ const emptySuratData: SuratData = {
         }}
         title="Kalkulator Cepat SPPD"
         subtitle="Alat bantu hitung biaya riil, uang harian, dan tiket dinas"
-        travelDuration={0}
+        travelDuration={travelDays}
       />
     </div>
   );

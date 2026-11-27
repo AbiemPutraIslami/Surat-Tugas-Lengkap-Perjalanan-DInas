@@ -17,13 +17,15 @@ import { toast } from "sonner";
 
 interface Props {
   suratData: SuratData;
-  setSuratData: (d: SuratData) => void;
+  setSuratData: React.Dispatch<React.SetStateAction<SuratData>>;
   selectedEmployees: Employee[];
   setSelectedEmployees: (e: Employee[]) => void;
   biayaMap?: BiayaPegawaiMap;
   logoUrl?: string;
   role?: string;
   email?: string;
+  activeHistoryId?: string | null;
+  setActiveHistoryId?: (id: string | null) => void;
   onNavigateToBiaya?: () => void;
 }
 
@@ -35,7 +37,9 @@ export function TabSuratTugas({
   biayaMap,
   logoUrl,
   role, 
-  email, 
+  email,
+  activeHistoryId,
+  setActiveHistoryId,
   onNavigateToBiaya
 }: Props) {
   const [dbEmployees, setDbEmployees] = useState<Employee[]>([]);
@@ -143,7 +147,21 @@ export function TabSuratTugas({
   };
 
   const handleLoadConfig = (config: SuratConfigItem) => {
-    setSuratData(config.suratData as SuratData);
+    const loaded = config.suratData as Partial<SuratData>;
+    const refDate = loaded.tglKembali || loaded.tglBerangkat || loaded.tglSurat || suratData.tglSurat;
+    const defaultPPTK = getPPTK(refDate);
+    setSuratData(prev => ({
+      ...prev,
+      ...loaded,
+      pejabatPenandatangan: loaded.pejabatPenandatangan?.nama ? loaded.pejabatPenandatangan : prev.pejabatPenandatangan,
+      bendahara: loaded.bendahara?.nama ? loaded.bendahara : prev.bendahara,
+      pptk: loaded.pptk?.nama ? loaded.pptk : (prev.pptk?.nama ? prev.pptk : {
+        nama: defaultPPTK.nama,
+        nip: defaultPPTK.nip,
+        pangkat: defaultPPTK.pangkat,
+        jabatan: defaultPPTK.jabatan
+      })
+    }));
     setConfigLoadOpen(false);
     toast.success(`Konfigurasi "${config.name}" dimuat`);
   };
@@ -153,11 +171,16 @@ export function TabSuratTugas({
     toast.success(`Konfigurasi "${name}" dihapus`);
   };
 
-  const filteredDbEmployees = dbEmployees.filter(emp =>
-    emp.nama.toLowerCase().includes(searchPegawai.toLowerCase()) ||
-    (emp.jabatan && emp.jabatan.toLowerCase().includes(searchPegawai.toLowerCase())) ||
-    (emp.bidang && emp.bidang.toLowerCase().includes(searchPegawai.toLowerCase()))
-  );
+  const filteredDbEmployees = dbEmployees.filter(emp => {
+    const q = searchPegawai.toLowerCase();
+    return (
+      emp.nama.toLowerCase().includes(q) ||
+      (emp.nip && emp.nip.toLowerCase().includes(q)) ||
+      (emp.pangkat && emp.pangkat.toLowerCase().includes(q)) ||
+      (emp.jabatan && emp.jabatan.toLowerCase().includes(q)) ||
+      (emp.bidang && emp.bidang.toLowerCase().includes(q))
+    );
+  });
 
   const handleCheckboxChange = (emp: Employee, checked: boolean) => {
     if (checked) {
@@ -323,18 +346,40 @@ export function TabSuratTugas({
       }
       await generateWord(buffer, suratData, selectedEmployees);
 
-      // Auto-save generated document into HistoryDB so it is permanently archived
+      // Auto-save generated document into HistoryDB (update existing if already active to avoid duplicates)
       try {
         const title = `${suratData.maksudPerjalanan || "Surat Tugas"} - ${suratData.tempatTujuan || "Dinas"}`;
-        const historyId = `sppd-${Date.now()}`;
-        await HistoryDB.add({
-          id: historyId,
-          createdAt: new Date().toISOString(),
-          title: title,
-          suratData: { ...suratData },
-          selectedEmployees: [...selectedEmployees],
-          biayaMap: biayaMap || {}
-        }, email);
+        const isExistingHistory = Boolean(
+          activeHistoryId && !activeHistoryId.startsWith("auto-save-draft") && !activeHistoryId.startsWith("draft_")
+        );
+        if (isExistingHistory && activeHistoryId) {
+          let existingMeta: any = null;
+          try {
+            const rawItem = localStorage.getItem(`sppd_hist_item_${activeHistoryId}`);
+            if (rawItem) existingMeta = JSON.parse(rawItem);
+          } catch (e) {}
+          await HistoryDB.update(activeHistoryId, {
+            id: activeHistoryId,
+            createdAt: existingMeta?.createdAt || new Date().toISOString(),
+            title,
+            suratData: { ...suratData },
+            selectedEmployees: [...selectedEmployees],
+            biayaMap: biayaMap || {},
+            createdBy: existingMeta?.createdBy,
+            activityLogs: existingMeta?.activityLogs
+          }, email, undefined, `Dokumen Surat Tugas (.docx) digenerate ulang oleh ${email || "pengguna"}`);
+        } else {
+          const historyId = `sppd-${Date.now()}`;
+          await HistoryDB.add({
+            id: historyId,
+            createdAt: new Date().toISOString(),
+            title: title,
+            suratData: { ...suratData },
+            selectedEmployees: [...selectedEmployees],
+            biayaMap: biayaMap || {}
+          }, email);
+          setActiveHistoryId?.(historyId);
+        }
       } catch (saveErr) {
         console.warn("Auto-save to history on generate:", saveErr);
       }

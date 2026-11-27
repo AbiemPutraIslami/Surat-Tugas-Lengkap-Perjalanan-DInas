@@ -4,7 +4,7 @@ import { HistoryDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
 import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, Shield, CheckCircle2, MapPin, Calendar, Filter, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatTanggal, cn } from "@/lib/utils";
+import { formatTanggal, parseLocalDate, cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 import { HistoryLogModal } from "./HistoryLogModal";
 import { ActivityLogTable } from "./ActivityLogTable";
@@ -152,7 +152,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     const rawStats: Record<string, { count: number, label: string }> = {};
     history.forEach(item => {
       const tglBerangkat = item.suratData.tglBerangkat || new Date(item.createdAt).toISOString();
-      const date = new Date(tglBerangkat);
+      const date = parseLocalDate(tglBerangkat);
       if (!isNaN(date.getTime())) {
         const month = (date.getMonth() + 1).toString().padStart(2, '0');
         const year = date.getFullYear();
@@ -436,7 +436,10 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                    </thead>
                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                      {filteredHistory.map((item) => {
-                        const totalBiaya = Object.values(item.biayaMap || {}).flat().reduce((sum: number, current: any) => sum + ((current as any).jumlah || 0), 0) as number;
+                        const selectedEmps = item.selectedEmployees || [];
+                        const totalBiaya = selectedEmps.length > 0
+                          ? selectedEmps.reduce((sum: number, emp) => sum + ((item.biayaMap?.[emp.id] || []).reduce((s: number, current: any) => s + ((current as any).jumlah || 0), 0)), 0)
+                          : (Object.values(item.biayaMap || {}).flat().reduce((sum: number, current: any) => sum + ((current as any).jumlah || 0), 0) as number);
                         const creatorEmail = item.createdBy?.email || "user@sppd.local";
                         const updaterEmail = item.updatedBy?.email;
                         const isModified = updaterEmail && item.updatedBy?.timestamp && item.updatedBy.timestamp !== item.createdAt;

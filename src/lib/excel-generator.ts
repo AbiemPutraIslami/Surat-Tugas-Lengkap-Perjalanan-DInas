@@ -39,14 +39,35 @@ export const generateExcel = async (
   const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
   const bendaharaPangkat = surat.bendahara?.pangkat || "Penata Muda Tk. I";
 
+  const usedSheetNames = new Set<string>(["Rekapitulasi"]);
+  const getUniqueSheetName = (desired: string): string => {
+    const sanitized = desired.replace(/[\[\]\*\\\/\?:]/g, "").trim() || "Sheet";
+    let candidate = sanitized.substring(0, 31).trim();
+    if (!usedSheetNames.has(candidate.toLowerCase())) {
+      usedSheetNames.add(candidate.toLowerCase());
+      return candidate;
+    }
+    let counter = 2;
+    while (true) {
+      const suffix = ` (${counter})`;
+      const baseMax = 31 - suffix.length;
+      const attempt = `${sanitized.substring(0, baseMax).trim()}${suffix}`;
+      if (!usedSheetNames.has(attempt.toLowerCase())) {
+        usedSheetNames.add(attempt.toLowerCase());
+        return attempt;
+      }
+      counter++;
+    }
+  };
+
   try {
     for (let i = 0; i < pegawaiArr.length; i++) {
       const emp = pegawaiArr[i];
       const biaya = biayaMap[emp.id] || [];
       
-      // Tab name max 31 chars
-      let rawName = emp.nama ? emp.nama.substring(0, 31).replace(/[\[\]\*\\\/\?]/g, "") : "";
-      const sheetName = rawName.trim() || `Pegawai_${i + 1}`;
+      // Tab name max 31 chars (guaranteed unique)
+      const rawName = emp.nama ? emp.nama.replace(/[\[\]\*\\\/\?:]/g, "").trim() : "";
+      const sheetName = getUniqueSheetName(rawName || `Pegawai_${i + 1}`);
       const ws = wb.addWorksheet(sheetName);
 
       // Exact Columns Width Matching The PDF
@@ -205,7 +226,7 @@ export const generateExcel = async (
       ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
 
       ws.mergeCells(`C${rowIdx}:D${rowIdx}`);
-      ws.getCell(`C${rowIdx}`).value = `Jember, ${formatTanggal(surat.tglKembali)}`;
+      ws.getCell(`C${rowIdx}`).value = `Jember, ${surat.tglKembali ? formatTanggal(surat.tglKembali) : "........................"}`;
       ws.getCell(`C${rowIdx}`).alignment = { horizontal: 'center' };
       rowIdx++;
 
@@ -267,7 +288,7 @@ export const generateExcel = async (
       // ============================================
       // GENERATE KWITANSI SHEET FOR THIS EMPLOYEE
       // ============================================
-      const sheetNameKwitansi = rawName.trim() ? `Kwitansi_${rawName.trim()}`.substring(0, 31) : `Kwitansi_${i + 1}`;
+      const sheetNameKwitansi = getUniqueSheetName(rawName ? `Kwitansi_${rawName}` : `Kwitansi_${i + 1}`);
       const wsKwitansi = wb.addWorksheet(sheetNameKwitansi);
 
       // Columns Configuration - Lebarkan border dan kolom agar leluasa
@@ -516,7 +537,7 @@ export const generateExcel = async (
       ? emp.golongan.trim()
       : (emp.pangkat && emp.pangkat.trim() !== "-" ? emp.pangkat.split('/')[0].trim() : "-");
     wsRekap.getCell(`C${currentRRow}`).value = golDisplay;
-    wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jakarta";
+    wsRekap.getCell(`D${currentRRow}`).value = surat.tempatTujuan || "Jember";
     wsRekap.getCell(`E${currentRRow}`).value = formatDateRange(surat.tglBerangkat, surat.tglKembali);
     const noSuratFormatted = surat.noSurat
       ? (surat.noSurat.includes("/") ? surat.noSurat : `800.1.11.1/${surat.noSurat}/35.09.323/${suratYear}`)

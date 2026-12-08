@@ -773,7 +773,7 @@ export const generateBiayaPDF = (
       const sumBiaya = empBiaya.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
       rekapGrandTotal += sumBiaya;
 
-      const hasTiketPesawat = empBiaya.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
+      const hasTiketPesawat = empBiaya.some(item => `${item.keterangan || ""} ${item.detail || ""}`.toLowerCase().includes("pesawat"));
       const transportText = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
       const noSuratFormatted = surat.noSurat

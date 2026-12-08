@@ -61,17 +61,23 @@ export function TabSuratTugas({
   });
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
+  const [isSyncingTemplates, setIsSyncingTemplates] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
   const isViewer = false;
 
-  // Real-time date range validation (tglKembali must be >= tglBerangkat)
+  // Real-time date range validation (tglKembali must be >= tglBerangkat, tglSurat <= tglBerangkat)
   const isDateRangeInvalid = Boolean(
     suratData.tglBerangkat &&
     suratData.tglKembali &&
     parseLocalDate(suratData.tglKembali).getTime() < parseLocalDate(suratData.tglBerangkat).getTime()
+  );
+  const isSuratDateInvalid = Boolean(
+    suratData.tglSurat &&
+    suratData.tglBerangkat &&
+    parseLocalDate(suratData.tglSurat).getTime() > parseLocalDate(suratData.tglBerangkat).getTime()
   );
 
   const handleQuickAddEmployee = async (e: React.FormEvent) => {
@@ -91,13 +97,19 @@ export function TabSuratTugas({
       bidang: quickAddForm.bidang || "Sekretariat"
     };
 
-    await EmployeeDB.add(newEmp);
-    setSelectedEmployees([...selectedEmployees, newEmp]);
-    setIsQuickAddOpen(false);
-    setQuickAddForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "Sekretariat" });
-    toast.success("Pegawai Berhasil Ditambahkan", {
-      description: `${newEmp.nama} langsung dipilih untuk surat tugas ini.`
-    });
+    try {
+      await EmployeeDB.add(newEmp);
+      setSelectedEmployees([...selectedEmployees, newEmp]);
+      setIsQuickAddOpen(false);
+      setQuickAddForm({ nama: "", nip: "", pangkat: "", golongan: "", jabatan: "", bidang: "Sekretariat" });
+      toast.success("Pegawai Berhasil Ditambahkan", {
+        description: `${newEmp.nama} langsung dipilih untuk surat tugas ini.`
+      });
+    } catch (err: any) {
+      toast.error("Gagal Menambahkan Pegawai", {
+        description: err?.message || "Hanya Administrator yang dapat menambah pegawai baru ke master database."
+      });
+    }
   };
 
 
@@ -184,7 +196,9 @@ export function TabSuratTugas({
 
   const handleCheckboxChange = (emp: Employee, checked: boolean) => {
     if (checked) {
-      setSelectedEmployees([...selectedEmployees, emp]);
+      if (!selectedEmployees.some((e) => e.id === emp.id || e.nama === emp.nama)) {
+        setSelectedEmployees([...selectedEmployees, emp]);
+      }
     } else {
       setSelectedEmployees(selectedEmployees.filter((e) => e.id !== emp.id && e.nama !== emp.nama));
     }
@@ -220,10 +234,7 @@ export function TabSuratTugas({
         return;
       }
 
-      const toastId = toast.loading(`Menyimpan template "${file.name}"...`);
-      const autoDismissTimer = setTimeout(() => {
-        toast.dismiss(toastId);
-      }, 4000);
+      const toastId = toast.loading(`Menyimpan & menyinkronkan "${file.name}" ke Cloud...`);
 
       try {
         const buffer = await file.arrayBuffer();
@@ -251,25 +262,44 @@ export function TabSuratTugas({
           sizeBytes: buffer.byteLength
         };
         
-        await TemplateDB.add(newTemplate);
-        setTemplateFile(newTemplate);
+        const syncRes = await TemplateDB.saveWithStatus(newTemplate);
+        setTemplateFile({ ...newTemplate, cloudSynced: syncRes.cloudSynced });
         localStorage.setItem("sppd_active_template_id", newId);
         
-        clearTimeout(autoDismissTimer);
         toast.dismiss(toastId);
-        toast.success("Template Berhasil Disimpan!", {
-          description: `Template "${templateName}" siap digunakan.`
-        });
+        if (syncRes.cloudSynced) {
+          toast.success("Template Tersimpan & Tersinkron Cloud!", {
+            description: `Template "${templateName}" kini tersedia otomatis di semua laptop/PC Anda.`
+          });
+        } else {
+          toast.warning("Template Tersimpan di Perangkat Ini (Lokal)", {
+            description: syncRes.cloudError || "Gagal sinkron ke Cloud. Klik 'Sinkron Cloud' saat koneksi/izin Admin siap."
+          });
+        }
       } catch (err: any) {
-        clearTimeout(autoDismissTimer);
         toast.dismiss(toastId);
         toast.error("Gagal menyimpan template.", {
-          description: err?.message || "Terjadi kesalahan saat menyimpan ke penyimpanan browser."
+          description: err?.message || "Terjadi kesalahan saat menyimpan template."
         });
       } finally {
-        clearTimeout(autoDismissTimer);
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
+    }
+  };
+
+  const handleSyncTemplates = async () => {
+    setIsSyncingTemplates(true);
+    try {
+      const res = await TemplateDB.syncWithCloud();
+      toast.success("Sinkronisasi Template Cloud Selesai", {
+        description: `${res.total} template siap digunakan${res.uploaded > 0 ? ` (${res.uploaded} diunggah ke Cloud)` : ""}.`
+      });
+    } catch (err: any) {
+      toast.error("Gagal menyinkronkan template dengan Cloud", {
+        description: err?.message || "Periksa koneksi internet Anda."
+      });
+    } finally {
+      setIsSyncingTemplates(false);
     }
   };
 
@@ -634,6 +664,14 @@ export function TabSuratTugas({
                     </div>
                   </div>
                 )}
+                {isSuratDateInvalid && (
+                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs mt-1">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="leading-snug">
+                      <span className="font-semibold">Periksa Tanggal Surat:</span> Tanggal Surat ({suratData.tglSurat}) melebihi Tanggal Berangkat ({suratData.tglBerangkat}).
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* MENU PEMILIHAN PPTK */}
@@ -649,12 +687,14 @@ export function TabSuratTugas({
           editingTemplateId={editingTemplateId}
           editingTemplateName={editingTemplateName}
           isGeneratingWord={isGeneratingWord}
+          isSyncingTemplates={isSyncingTemplates}
           isAdmin={isAdmin}
           fileInputRef={fileInputRef}
           selectTemplate={selectTemplate}
           handleRenameTemplate={handleRenameTemplate}
           handleDeleteTemplate={handleDeleteTemplate}
           handleFileChange={handleFileChange}
+          onSyncTemplates={handleSyncTemplates}
           setEditingTemplateId={setEditingTemplateId}
           setEditingTemplateName={setEditingTemplateName}
           handleGenerate={handleGenerate}
@@ -678,16 +718,18 @@ export function TabSuratTugas({
                 )}
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <Button 
-                  type="button"
-                  variant="outline" 
-                  size="sm" 
-                  className="h-8 text-xs gap-1.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-300 dark:bg-blue-950/40 shrink-0"
-                  onClick={() => setIsQuickAddOpen(true)}
-                >
-                  <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span>Tambah Pegawai</span>
-                </Button>
+                {isAdmin && (
+                  <Button 
+                    type="button"
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 text-xs gap-1.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-300 dark:bg-blue-950/40 shrink-0"
+                    onClick={() => setIsQuickAddOpen(true)}
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Tambah Pegawai</span>
+                  </Button>
+                )}
                 <div className="relative w-full sm:w-48">
                   <Input 
                     placeholder="Cari pegawai..." 
@@ -707,16 +749,18 @@ export function TabSuratTugas({
               {filteredDbEmployees.length === 0 ? (
                 <div className="text-sm p-6 text-center text-slate-500 dark:text-slate-400 space-y-2">
                   <p>{searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai yang terdaftar."}</p>
-                  <Button 
-                    type="button" 
-                    variant="outline" 
-                    size="sm" 
-                    className="h-8 text-xs gap-1.5 border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400"
-                    onClick={() => setIsQuickAddOpen(true)}
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    + Tambah Pegawai Baru Sekarang
-                  </Button>
+                  {isAdmin && (
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-8 text-xs gap-1.5 border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400"
+                      onClick={() => setIsQuickAddOpen(true)}
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      + Tambah Pegawai Baru Sekarang
+                    </Button>
+                  )}
                 </div>
               ) : filteredDbEmployees.map(emp => {
                 const isSelected = selectedEmployees.some(e => e.id === emp.id || e.nama === emp.nama);

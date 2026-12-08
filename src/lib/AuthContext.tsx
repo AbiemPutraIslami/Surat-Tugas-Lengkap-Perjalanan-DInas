@@ -1,101 +1,169 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { User, onAuthStateChanged } from "firebase/auth";
-import { auth, loginWithGoogle, logout, loginWithEmail, registerWithEmail } from "./firebase";
-import { LogIn, Loader2, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { auth, loginWithGoogle, logout } from "./firebase";
+import {
+  Loader2,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Lock,
+  Clock,
+  RefreshCw,
+  LogOut,
+  AlertCircle,
+  KeyRound,
+  UserCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui";
-import { toast } from "sonner";
-import { RoleDB } from "./database";
+import { Toaster, toast } from "sonner";
+import {
+  RoleDB,
+  clearAllLocalSessionCaches,
+  isBootstrappedAdminEmail,
+} from "./database";
+import {
+  ServerAPI,
+  setServerToken,
+  clearServerToken,
+  hasServerToken,
+  setServerUser,
+  ServerUserInfo,
+} from "./server-api";
 import { KOMINFO_LOGO_BASE64 } from "./logo-kominfo";
+
+export type AuthStatus = "loading" | "unauthenticated" | "pending" | "authorized";
 
 export interface AppUser {
   uid: string;
   email: string | null;
-  displayName: string | null;
-  photoURL?: string | null;
-  isAnonymous?: boolean;
+  displayName?: string | null;
+  username?: string;
+  role?: "admin" | "user" | "viewer";
 }
 
 interface AuthContextType {
-  user: User | AppUser | null;
+  user: AppUser | null;
   role: "admin" | "user";
+  authStatus: AuthStatus;
+  authMode: "server" | "firebase" | null;
   loading: boolean;
-  login: () => void;
-  logout: () => void;
+  login: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   role: "user",
+  authStatus: "loading",
+  authMode: null,
   loading: true,
-  login: () => {},
-  logout: () => {},
+  login: async () => {},
+  logout: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | AppUser | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [role, setRole] = useState<"admin" | "user">("user");
-  const [loading, setLoading] = useState(true);
-  const [email, setEmail] = useState("");
+  const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
+  const [authMode, setAuthMode] = useState<"server" | "firebase" | null>(null);
+
+  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [statusChecked, setStatusChecked] = useState(false);
+
+  // Login / Register state
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupUsername, setSetupUsername] = useState("admin");
   const [isRegistering, setIsRegistering] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showFallbackLoginOnSetup, setShowFallbackLoginOnSetup] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const refreshServerAuthStatus = useCallback(async () => {
+    try {
+      const statusRes = await ServerAPI.getAuthStatus();
+      setNeedsAdminSetup(Boolean(statusRes.needsAdminSetup));
+    } catch {
+      setNeedsAdminSetup(false);
+    } finally {
+      setStatusChecked(true);
+    }
+  }, []);
+
+  const verifyFirebaseUserAccess = useCallback(async (usr: User) => {
+    try {
+      const access = await RoleDB.resolveUserAccess(
+        usr.uid,
+        usr.email || "",
+        usr.emailVerified
+      );
+      if (access.status === "authorized") {
+        setRole(access.role === "admin" ? "admin" : "user");
+        setAuthStatus("authorized");
+      } else {
+        setRole("user");
+        setAuthStatus("pending");
+      }
+      return access;
+    } catch (err: any) {
+      console.error("[Auth] Failed to resolve Firebase user access:", err);
+      if (isBootstrappedAdminEmail(usr.email, usr.emailVerified)) {
+        setRole("admin");
+        setAuthStatus("authorized");
+        return { status: "authorized" as const, role: "admin" as const };
+      }
+      setRole("user");
+      setAuthStatus("pending");
+      return { status: "pending" as const, role: "viewer" as const };
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
-    // Check if session is already stored locally
-    const savedUserStr = localStorage.getItem("sppd_local_auth_user");
-    let localUserObj: AppUser | null = null;
-    if (savedUserStr) {
-      try {
-        localUserObj = JSON.parse(savedUserStr);
-      } catch (e) {}
-    }
+    try {
+      localStorage.removeItem("sppd_local_auth_user");
+    } catch {}
 
-    const defaultAdminUser: AppUser = {
-      uid: "admin-abiem",
-      email: "abiemputra1@gmail.com",
-      displayName: "Abiem Putra (Admin)",
-      isAnonymous: false
-    };
+    refreshServerAuthStatus();
 
     const unsubscribe = onAuthStateChanged(
       auth,
       async (usr) => {
         if (!isMounted) return;
-        if (usr) {
-          setUser(usr);
-          try {
-            await RoleDB.ensureRoleExists(usr.email || "");
-            const r = await RoleDB.getRole();
-            setRole(r as "admin" | "user");
-          } catch (e) {
-            const isAdm = usr.email === 'abiemputra1@gmail.com' || usr.email?.includes('admin');
-            setRole(isAdm ? "admin" : "user");
-          }
-        } else if (localUserObj) {
-          setUser(localUserObj);
-          const isAdm = localUserObj.email === 'abiemputra1@gmail.com' || localUserObj.email?.includes('admin');
-          setRole(isAdm ? "admin" : "user");
-        } else {
-          // Seamless default session so user is never locked out
-          localStorage.setItem("sppd_local_auth_user", JSON.stringify(defaultAdminUser));
-          setUser(defaultAdminUser);
-          setRole("admin");
+        // If user is authenticated via server auth token, do not overwrite session with Firebase null event
+        if (hasServerToken()) {
+          return;
         }
-        setLoading(false);
+        if (!usr) {
+          setUser(null);
+          setRole("user");
+          setAuthMode(null);
+          setAuthStatus("unauthenticated");
+          return;
+        }
+
+        setUser({
+          uid: usr.uid,
+          email: usr.email,
+          displayName: usr.displayName,
+        });
+        setAuthMode("firebase");
+        setAuthStatus("loading");
+        await verifyFirebaseUserAccess(usr);
       },
       (error) => {
-        console.warn("Firebase Auth status (using local session fallback):", error?.message || "");
-        if (!isMounted) return;
-        const activeUser = localUserObj || defaultAdminUser;
-        localStorage.setItem("sppd_local_auth_user", JSON.stringify(activeUser));
-        setUser(activeUser);
-        setRole("admin");
-        setLoading(false);
+        console.error("[Auth] Listener error:", error);
+        if (!isMounted || hasServerToken()) return;
+        setUser(null);
+        setRole("user");
+        setAuthMode(null);
+        setAuthStatus("unauthenticated");
       }
     );
 
@@ -103,258 +171,581 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [refreshServerAuthStatus, verifyFirebaseUserAccess]);
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const applyServerAuthSuccess = (res: {
+    token: string;
+    status: "authorized" | "pending";
+    user: ServerUserInfo;
+  }) => {
+    setServerUser(res.user);
+    setServerToken(res.token);
+    setUser({
+      uid: res.user.uid,
+      email: res.user.email,
+      displayName: res.user.displayName || res.user.username,
+      username: res.user.username,
+      role: res.user.role,
+    });
+    setAuthMode("server");
+    setRole(res.user.role === "admin" ? "admin" : "user");
+    setAuthStatus(res.status === "authorized" ? "authorized" : "pending");
+    setNeedsAdminSetup(false);
+    setPassword("");
+    setConfirmPassword("");
+    setAuthError(null);
+  };
+
+  const handleSetupAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.error("Email dan password harus diisi");
+    setAuthError(null);
+
+    const cleanUser = setupUsername.trim();
+    if (cleanUser.length < 3) {
+      const msg = "Username admin minimal 3 karakter.";
+      setAuthError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (password.length < 6) {
+      const msg = "Password admin minimal 6 karakter.";
+      setAuthError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (password !== confirmPassword) {
+      const msg = "Konfirmasi password tidak cocok.";
+      setAuthError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      const res = await ServerAPI.setupAdmin(cleanUser, password);
+      applyServerAuthSuccess(res);
+      toast.success("Akun Administrator berhasil diaktifkan!", {
+        description: `Selamat datang, ${res.user.username}. Template & data pegawai kini tersinkron otomatis.`,
+      });
+    } catch (err: any) {
+      const msg = err?.message || "Gagal membuat akun Admin pertama.";
+      setAuthError(msg);
+      toast.error(msg);
+      refreshServerAuthStatus();
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleServerPasswordAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+
+    const cleanUser = username.trim();
+    if (!cleanUser || !password) {
+      const msg = "Username / email dan password wajib diisi.";
+      setAuthError(msg);
+      toast.error(msg);
       return;
     }
 
     if (password.length < 6) {
-      toast.error("Password minimal 6 karakter");
+      const msg = "Password minimal 6 karakter.";
+      setAuthError(msg);
+      toast.error(msg);
       return;
     }
-    
-    // Add default domain if missing to support "admin" username
-    let formattedEmail = email.trim();
-    if (formattedEmail.toLowerCase() === 'admin' || formattedEmail.toLowerCase() === 'admin@sppd.local') {
-      formattedEmail = 'admin@sppd.local';
-    } else if (!formattedEmail.includes("@")) {
-      formattedEmail = `${formattedEmail}@sppd.local`;
+
+    if (
+      isRegistering &&
+      ["admin", "superadmin", "admin@sppd.local", "superadmin@sppd.local"].includes(
+        cleanUser.toLowerCase()
+      )
+    ) {
+      const msg =
+        "Username 'admin' / 'superadmin' dicadangkan sistem. Gunakan username pribadi Anda.";
+      setAuthError(msg);
+      toast.error(msg);
+      return;
     }
 
     setAuthLoading(true);
     try {
       if (isRegistering) {
-        await registerWithEmail(formattedEmail, password);
-        toast.success("Berhasil mendaftar!");
+        const res = await ServerAPI.register(cleanUser, password);
+        applyServerAuthSuccess(res);
+        toast.success("Akun berhasil didaftarkan! Menunggu persetujuan Admin.");
       } else {
-        await loginWithEmail(formattedEmail, password);
-        toast.success("Berhasil masuk!");
+        const res = await ServerAPI.login(cleanUser, password);
+        applyServerAuthSuccess(res);
+        if (res.status === "authorized") {
+          toast.success("Berhasil masuk ke SPPD Kominfo!");
+        } else {
+          toast.info("Akun Anda menunggu persetujuan Admin.");
+        }
       }
     } catch (err: any) {
-      // Graceful fallback if Firebase is suspended, permission denied, or network restricted
-      const isSuspendedOrOffline = 
-        err.message?.includes("suspended") || 
-        err.code === "auth/permission-denied" || 
-        err.message?.includes("network") ||
-        err.code === "auth/internal-error";
-
-      if (isSuspendedOrOffline) {
-        const localUser: AppUser = {
-          uid: `local-${Date.now()}`,
-          email: formattedEmail,
-          displayName: formattedEmail.split("@")[0],
-          isAnonymous: false
-        };
-        localStorage.setItem("sppd_local_auth_user", JSON.stringify(localUser));
-        setUser(localUser);
-        const isAdm = formattedEmail === 'abiemputra1@gmail.com' || formattedEmail.includes('admin') || formattedEmail.includes('superadmin');
-        setRole(isAdm ? "admin" : "user");
-        toast.success("Masuk berhasil (Mode Mandiri / Lokal)!");
-        return;
-      }
-
-      console.error(err);
-      if (err.code === "auth/invalid-credential") {
-        if (!isRegistering) {
-          toast.error("Email atau password salah. Jika belum punya akun, silakan Daftar Baru.");
-        } else {
-          toast.error("Email atau password salah");
-        }
-      } else if (err.code === "auth/email-already-in-use") {
-        toast.error("Akun sudah terdaftar. Silakan masuk.");
-        setIsRegistering(false);
-      } else if (err.code === "auth/weak-password") {
-        toast.error("Password minimal 6 karakter");
-      } else {
-        toast.error("Terjadi kesalahan: " + err.message);
-      }
+      const msg = err?.message || "Username atau password tidak sesuai.";
+      setAuthError(msg);
+      toast.error(msg);
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const mapFirebaseAuthError = (err: any): string => {
+    const code = err?.code || "";
+    switch (code) {
+      case "auth/permission-denied-on-the-service":
+      case "auth/operation-not-allowed":
+        return "Layanan Google Login Firebase belum aktif pada project ini. Silakan masuk menggunakan Username & Password di atas.";
+      case "auth/popup-closed-by-user":
+      case "auth/cancelled-popup-request":
+        return "Jendela login Google ditutup sebelum selesai.";
+      case "auth/popup-blocked":
+        return "Popup login diblokir oleh browser. Izinkan popup lalu coba lagi.";
+      case "auth/network-request-failed":
+        return "Koneksi internet bermasalah. Periksa jaringan Anda.";
+      default:
+        return err?.message || "Terjadi kesalahan saat proses autentikasi Google.";
     }
   };
 
   const handleGoogleAuth = async () => {
+    setAuthError(null);
     setAuthLoading(true);
     try {
       await loginWithGoogle();
-      toast.success("Berhasil masuk dengan Google!");
+      toast.success("Autentikasi Google berhasil!");
     } catch (err: any) {
-      const isSuspendedOrOffline = 
-        err.message?.includes("suspended") || 
-        err.code === "auth/permission-denied" ||
-        err.code === "auth/popup-blocked";
-
-      if (isSuspendedOrOffline) {
-        const localUser: AppUser = {
-          uid: "google-abiem",
-          email: "abiemputra1@gmail.com",
-          displayName: "Abiem Putra",
-          isAnonymous: false
-        };
-        localStorage.setItem("sppd_local_auth_user", JSON.stringify(localUser));
-        setUser(localUser);
-        setRole("admin");
-        toast.success("Masuk berhasil sebagai Abiem Putra (Admin)!");
-        return;
-      }
-
-      console.error(err);
-      if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") {
-        toast.error("Masuk dibatalkan. Menutup jendela login.");
-      } else {
-        toast.error("Terjadi kesalahan: " + err.message);
-      }
+      const msg = mapFirebaseAuthError(err);
+      setAuthError(msg);
+      toast.error(msg);
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const handleDirectAdminLogin = () => {
-    const adminUser: AppUser = {
-      uid: "admin-abiem",
-      email: "abiemputra1@gmail.com",
-      displayName: "Abiem Putra (Admin)",
-      isAnonymous: false
-    };
-    localStorage.setItem("sppd_local_auth_user", JSON.stringify(adminUser));
-    setUser(adminUser);
-    setRole("admin");
-    toast.success("Masuk sebagai Administrator!");
+  const handleCheckApproval = async () => {
+    setCheckingAccess(true);
+    try {
+      if (hasServerToken()) {
+        const res = await ServerAPI.getMe();
+        setServerUser(res.user);
+        setUser({
+          uid: res.user.uid,
+          email: res.user.email,
+          displayName: res.user.displayName || res.user.username,
+          username: res.user.username,
+          role: res.user.role,
+        });
+        if (res.status === "authorized") {
+          setRole(res.user.role === "admin" ? "admin" : "user");
+          setAuthStatus("authorized");
+          toast.success("Akses disetujui! Selamat datang di SPPD Kominfo.");
+        } else {
+          toast.info("Akun Anda masih menunggu persetujuan Admin.");
+        }
+      } else if (auth.currentUser) {
+        const res = await verifyFirebaseUserAccess(auth.currentUser);
+        if (res.status === "authorized") {
+          toast.success("Akses disetujui! Selamat datang di SPPD Kominfo.");
+        } else {
+          toast.info("Akun Anda masih menunggu persetujuan Admin.");
+        }
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal memeriksa status akun.");
+    } finally {
+      setCheckingAccess(false);
+    }
   };
 
   const handleLogout = async () => {
+    clearServerToken();
     try {
       await logout();
-    } catch (e) {}
-    localStorage.removeItem("sppd_local_auth_user");
+    } catch {}
+    await clearAllLocalSessionCaches();
     setUser(null);
     setRole("user");
-    toast.info("Anda telah keluar.");
+    setAuthMode(null);
+    setAuthStatus("unauthenticated");
+    setAuthError(null);
+    setPassword("");
+    setConfirmPassword("");
+    await refreshServerAuthStatus();
+    toast.info("Anda telah keluar dan cache sesi perangkat telah dibersihkan.");
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-800/50">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-800/50 p-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 text-center relative z-10">
-          <div className="w-16 h-16 rounded-2xl bg-white shadow-xs border border-slate-200 p-2 flex items-center justify-center mx-auto mb-4 ring-4 ring-blue-50 dark:ring-blue-900/20">
-            <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
-          </div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-1">SPPD Kominfo</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">Sistem Informasi SPPD & Surat Tugas Diskominfo Jember</p>
-          
-          <div className="flex border-b border-slate-200 dark:border-slate-800 mb-6">
-            <button 
-              className={`flex-1 py-3 text-sm font-medium border-b-2 ${!isRegistering ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300'}`}
-              onClick={() => setIsRegistering(false)}
-            >
-              Masuk
-            </button>
-            <button 
-              className={`flex-1 py-3 text-sm font-medium border-b-2 ${isRegistering ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300'}`}
-              onClick={() => setIsRegistering(true)}
-            >
-              Daftar Baru
-            </button>
-          </div>
-
-          <form onSubmit={handleEmailAuth} className="space-y-4 mb-4">
-            <div className="space-y-1 text-left">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Username / Email</label>
-              <input 
-                type="text" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="misal: admin atau abiemputra1@gmail.com"
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-              />
-            </div>
-            <div className="space-y-1 text-left">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
-              <div className="relative">
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="minimal 6 karakter"
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-            <Button 
-              type="submit" 
-              disabled={authLoading} 
-              className="w-full bg-slate-800 hover:bg-slate-900 h-10 text-sm text-white font-medium"
-            >
-              {authLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : (isRegistering ? "Daftar Akun" : "Masuk")}
-            </Button>
-          </form>
-
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-800"></div>
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="px-2 bg-white dark:bg-slate-900 text-slate-400">ATAU PILIH AKSES LANGSUNG</span>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Button 
-              onClick={handleDirectAdminLogin} 
-              variant="outline" 
-              className="w-full h-10 bg-blue-50/50 hover:bg-blue-100/50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 text-sm font-medium"
-            >
-              <ShieldCheck className="w-4 h-4 mr-2 text-blue-600" />
-              Masuk Langsung sebagai Administrator
-            </Button>
-
-            <Button 
-              onClick={handleGoogleAuth} 
-              disabled={authLoading} 
-              variant="outline" 
-              className="w-full h-10 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-sm"
-            >
-              <svg className="w-4 h-4 mr-2" viewBox="0 0 24 24">
-                <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-              </svg>
-              Masuk dengan Google
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const loading = authStatus === "loading" || !statusChecked;
 
   return (
-    <AuthContext.Provider value={{ user, role, loading, login: handleGoogleAuth, logout: handleLogout }}>
-      {children}
+    <AuthContext.Provider
+      value={{
+        user,
+        role,
+        authStatus,
+        authMode,
+        loading,
+        login: handleGoogleAuth,
+        logout: handleLogout,
+      }}
+    >
+      <Toaster position="top-right" richColors closeButton />
+
+      {loading && (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-3 p-4">
+          <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          <p className="text-xs font-medium text-slate-500">
+            Memverifikasi sesi keamanan &amp; akses akun...
+          </p>
+        </div>
+      )}
+
+      {!loading && authStatus === "unauthenticated" && (
+        <div className="min-h-screen flex flex-col items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50/40 py-8 px-4">
+          <div className="my-auto max-w-md w-full bg-white p-7 sm:p-8 rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-200/90 text-center relative z-10">
+            <div className="w-16 h-16 rounded-2xl bg-white shadow-xs border border-slate-200 p-2 flex items-center justify-center mx-auto mb-4 ring-4 ring-blue-50">
+              <img
+                src={KOMINFO_LOGO_BASE64}
+                alt="Logo Kominfo"
+                className="w-full h-full object-contain"
+              />
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 rounded-full mb-2">
+              <Lock className="w-3 h-3" />
+              <span>Akses Terbatas &amp; Privat</span>
+            </div>
+
+            <h2 className="text-2xl font-bold text-slate-900 mb-1">SPPD Kominfo</h2>
+            <p className="text-xs text-slate-500 mb-5">
+              Sistem Informasi SPPD &amp; Surat Tugas Diskominfo Kab. Jember
+            </p>
+
+            {authError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-left flex items-start gap-2.5 text-xs text-red-700 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            {needsAdminSetup && !showFallbackLoginOnSetup ? (
+              <div className="text-left space-y-4">
+                <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5">
+                  <KeyRound className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold text-blue-900 mb-0.5">
+                      Aktivasi Akun Admin Pertama
+                    </div>
+                    Buat username dan password Administrator utama untuk mengunci aplikasi ini dan mengaktifkan sinkronisasi template lintas PC.
+                  </div>
+                </div>
+
+                <form onSubmit={handleSetupAdmin} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Username Admin
+                    </label>
+                    <input
+                      type="text"
+                      autoComplete="username"
+                      value={setupUsername}
+                      onChange={(e) => setSetupUsername(e.target.value)}
+                      placeholder="admin"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Password Baru
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10 text-sm text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Ulangi Password
+                    </label>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Ketik ulang password"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold gap-2"
+                  >
+                    {authLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <UserCheck className="w-4 h-4" />
+                    )}
+                    <span>Buat Akun Admin &amp; Masuk</span>
+                  </Button>
+                </form>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFallbackLoginOnSetup(true);
+                    setAuthError(null);
+                  }}
+                  className="w-full text-center text-xs text-slate-500 hover:text-slate-800 pt-1"
+                >
+                  Sudah ada akun atau masuk dengan Google?
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="flex border-b border-slate-200 mb-4">
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition-colors ${
+                      !isRegistering
+                        ? "border-blue-600 text-blue-600"
+                        : "border-transparent text-slate-500 hover:text-slate-700"
+                    }`}
+                    onClick={() => {
+                      setIsRegistering(false);
+                      setAuthError(null);
+                    }}
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition-colors ${
+                      isRegistering
+                        ? "border-blue-600 text-blue-600"
+                        : "border-transparent text-slate-500 hover:text-slate-700"
+                    }`}
+                    onClick={() => {
+                      setIsRegistering(true);
+                      setAuthError(null);
+                    }}
+                  >
+                    Daftar Akun Baru
+                  </button>
+                </div>
+
+                <form onSubmit={handleServerPasswordAuth} className="space-y-3.5 text-left">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Username / Email
+                    </label>
+                    <input
+                      type="text"
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder={isRegistering ? "nama_pegawai" : "admin atau username Anda"}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        autoComplete={isRegistering ? "new-password" : "current-password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10 text-sm text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isRegistering && (
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+                      Akun baru memerlukan persetujuan Administrator di menu Manajemen Pengguna sebelum dapat mengakses data pegawai &amp; dokumen SPPD.
+                    </p>
+                  )}
+
+                  <Button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full bg-slate-900 hover:bg-slate-800 h-10 text-sm text-white font-semibold"
+                  >
+                    {authLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                    ) : isRegistering ? (
+                      "Daftar Akun"
+                    ) : (
+                      "Masuk"
+                    )}
+                  </Button>
+                </form>
+
+                {needsAdminSetup && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFallbackLoginOnSetup(false);
+                      setAuthError(null);
+                    }}
+                    className="mt-3 w-full text-center text-xs font-semibold text-blue-600 hover:text-blue-700"
+                  >
+                    Kembali ke Aktivasi Admin Pertama
+                  </button>
+                )}
+
+                <div className="relative my-5">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-slate-200" />
+                  </div>
+                  <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
+                    <span className="bg-white px-2.5 text-slate-400">
+                      Atau Masuk Dengan Google
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleGoogleAuth}
+                  disabled={authLoading}
+                  className="w-full h-10 bg-white hover:bg-slate-50 border-slate-300 text-slate-700 text-xs font-semibold gap-2"
+                >
+                  <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                      <path
+                        fill="#4285F4"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                      />
+                    </svg>
+                  </span>
+                  <span>Masuk dengan Google</span>
+                </Button>
+              </div>
+            )}
+
+            <p className="mt-5 text-[11px] text-slate-400 leading-relaxed">
+              Template dokumen Word, riwayat surat, dan database pegawai tersinkron aman melalui akun yang telah diotorisasi di semua laptop/PC.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!loading && authStatus === "pending" && user && (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-amber-50/40 p-4">
+          <div className="max-w-md w-full bg-white p-7 sm:p-8 rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-200 text-center space-y-5">
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+              <Clock className="w-7 h-7 text-amber-600" />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Verifikasi Privasi Data</span>
+              </div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Menunggu Persetujuan Admin
+              </h2>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Akun Anda sudah terdaftar, namun belum mendapatkan izin untuk mengakses database pegawai dan dokumen SPPD Diskominfo.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Akun Login Saat Ini
+              </div>
+              <div className="text-sm font-semibold text-slate-800 break-all">
+                {user.username || user.email || user.uid}
+              </div>
+              <div className="text-[11px] text-slate-500 pt-1">
+                Hubungi Administrator untuk menyetujui akun Anda melalui menu{" "}
+                <span className="font-semibold text-slate-700">Manajemen Pengguna</span>.
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                onClick={handleCheckApproval}
+                disabled={checkingAccess}
+                className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold gap-2"
+              >
+                {checkingAccess ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4" />
+                )}
+                <span>Periksa Status Persetujuan</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleLogout}
+                className="w-full h-10 border-slate-300 text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-sm font-medium gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Keluar / Ganti Akun</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!loading && authStatus === "authorized" && children}
     </AuthContext.Provider>
   );
 }
-

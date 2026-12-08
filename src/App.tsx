@@ -4,10 +4,10 @@
  */
 import React, { useState, useEffect } from "react";
 import { 
-  Users, FileText, Banknote, Navigation, History, RefreshCw, AlertTriangle, 
-  ShieldCheck, LogOut, Calculator, ChevronRight, ArrowRight, 
-  PanelLeftClose, PanelLeftOpen, MapPin, Sparkles, FolderOpen, Cloud, Loader2,
-  Lock, Unlock, Eye, EyeOff, Search
+  Users, FileText, Banknote, History, RefreshCw, AlertTriangle, 
+  ShieldCheck, LogOut, Calculator, 
+  PanelLeftClose, PanelLeftOpen, Sparkles,
+  Lock, Eye, EyeOff
 } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
@@ -15,11 +15,10 @@ import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
-import { GlobalSearchBar } from "./components/GlobalSearchBar";
 import { cn, getPenggunaAnggaran, getPPTK, calculateDuration } from "./lib/utils";
 import { KOMINFO_LOGO_BASE64 } from "./lib/logo-kominfo";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 import { EmployeeDB, HistoryDB, DraftDB } from "@/lib/database";
 import { verifyAndLogEmployeeDatabaseIntegrity } from "./lib/employee-integrity";
@@ -106,7 +105,6 @@ function createEmptySuratData(): SuratData {
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [globalCalcOpen, setGlobalCalcOpen] = useState(false);
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
   const isAdminUI = role === "admin" || isBootstrappedAdmin;
@@ -233,10 +231,10 @@ function createEmptySuratData(): SuratData {
     
     const hasInvalidBiaya = selectedEmployees.some((emp) => {
       const items = biayaMap[emp.id] || [];
-      return items.some((item: any) => item.jumlah <= 0);
+      return items.some((item: any) => typeof item.jumlah === "number" && (item.jumlah < 0 || isNaN(item.jumlah)));
     });
     if (hasInvalidBiaya) {
-      toast.error("Terdapat biaya tidak valid (<= 0)");
+      toast.error("Terdapat rincian biaya bernilai negatif atau tidak valid");
       return;
     }
 
@@ -367,7 +365,7 @@ function createEmptySuratData(): SuratData {
       // Validate cost items for currently selected employees only
       const hasInvalidBiaya = selectedEmployees.some((emp) => {
         const items = biayaMap[emp.id] || [];
-        return items.some((item: any) => item.jumlah <= 0);
+        return items.some((item: any) => typeof item.jumlah === "number" && (item.jumlah < 0 || isNaN(item.jumlah)));
       });
       if (hasInvalidBiaya) return;
 
@@ -442,7 +440,6 @@ function createEmptySuratData(): SuratData {
 
   return (
     <div className="fixed inset-0 flex flex-col md:flex-row bg-slate-100/70 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
-      <Toaster position="top-right" richColors closeButton />
       
       {/* MOBILE TOP HEADER */}
       <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-40 px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
@@ -697,10 +694,10 @@ function createEmptySuratData(): SuratData {
           <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
             <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
               <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-bold overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs shadow-inner">
-                {user?.email?.[0].toUpperCase()}
+                {(user?.username || user?.email || "U")[0].toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{user?.email}</div>
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{user?.username || user?.email}</div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 capitalize">{role || 'User'}</div>
               </div>
             </div>

@@ -3,8 +3,9 @@ import { Employee } from "@/types";
 import { EmployeeDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, ConfirmDialog, Tooltip } from "./ui";
 import { generateId } from "@/lib/utils";
-import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown, Building2, BarChart3, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Database } from "lucide-react";
+import { Trash2, UserPlus, Users2, Search, Filter, Pencil, X, ArrowUp, ArrowDown, Building2, BarChart3, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Upload, Download } from "lucide-react";
 import { verifyAndLogEmployeeDatabaseIntegrity, EmployeeIntegrityReport } from "@/lib/employee-integrity";
+import { EmployeeImportExportModal } from "./EmployeeImportExportModal";
 import { toast } from "sonner";
 
 export function TabPegawai({ role, email }: { role?: string, email?: string }) {
@@ -27,6 +28,10 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [auditReport, setAuditReport] = useState<EmployeeIntegrityReport | null>(null);
   const [isFixingAudit, setIsFixingAudit] = useState(false);
+
+  // Import / Export Modal State
+  const [importExportModalOpen, setImportExportModalOpen] = useState(false);
+  const [importExportMode, setImportExportMode] = useState<"import" | "export">("import");
 
   const handleRunIntegrityAudit = () => {
     const rep = verifyAndLogEmployeeDatabaseIntegrity({ autoHealIfInconsistent: false });
@@ -404,6 +409,34 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                     {sortOrder === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
                   </Button>
                 </div>
+                {isAdmin && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-3 gap-1.5 text-xs font-medium border-indigo-300 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 shrink-0 shadow-xs"
+                    onClick={() => {
+                      setImportExportMode("import");
+                      setImportExportModalOpen(true);
+                    }}
+                    title="Import data pegawai dari file Excel (.xlsx), CSV, atau JSON"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Import</span>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 px-3 gap-1.5 text-xs font-medium border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 shadow-xs"
+                  onClick={() => {
+                    setImportExportMode("export");
+                    setImportExportModalOpen(true);
+                  }}
+                  title="Export data pegawai ke file Excel (.xlsx), CSV, atau JSON"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                  <span>Export</span>
+                </Button>
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -722,6 +755,16 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
           </div>
         </div>
       )}
+
+      <EmployeeImportExportModal
+        open={importExportModalOpen}
+        onOpenChange={setImportExportModalOpen}
+        initialMode={importExportMode}
+        employees={employees}
+        filteredEmployees={filteredEmployees}
+        hasActiveFilter={Boolean(searchName.trim() || filterBidang)}
+        isAdmin={isAdmin}
+      />
     </div>
   </div>
   );

@@ -83,7 +83,8 @@ const JATIM_KEYWORDS = [
  * Memeriksa apakah lokasi atau kota tujuan adalah dalam daerah Kabupaten Jember
  */
 export function isJemberDestination(destination?: string, fallbackPlace?: string): boolean {
-  const textToTest = `${destination || ""} ${fallbackPlace || ""}`.toLowerCase().trim();
+  const primary = (destination || "").trim();
+  const textToTest = (primary || (fallbackPlace || "").trim()).toLowerCase();
   if (!textToTest) return false;
 
   const normalized = textToTest.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ");
@@ -104,7 +105,8 @@ export function isJawaTimurDestination(destination?: string, fallbackPlace?: str
     return false; // Jember memiliki perlakuan tarif khusus dalam daerah (Rp 160.000)
   }
 
-  const textToTest = `${destination || ""} ${fallbackPlace || ""}`.toLowerCase().trim();
+  const primary = (destination || "").trim();
+  const textToTest = (primary || (fallbackPlace || "").trim()).toLowerCase();
   if (!textToTest) return false;
 
   // Bersihkan karakter non-alfanumerik untuk pencocokan aman

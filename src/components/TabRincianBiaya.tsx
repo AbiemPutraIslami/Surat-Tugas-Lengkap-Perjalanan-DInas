@@ -142,7 +142,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
         const item = list[uhIndex];
         list[uhIndex] = {
           ...item,
-          detail: item.detail || std.detailText,
+          detail: isNewDestination ? std.detailText : (item.detail || std.detailText),
           jumlah: std.totalJumlah > 0 ? std.totalJumlah : std.dailyRate,
           dailyRate: std.dailyRate,
         };
@@ -208,7 +208,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       suratData.tglKembali,
       suratData.tempat
     );
-    if (std.isJatim) {
+    if (std.isJatim || std.isJember) {
       return std.detailText;
     }
     const kota = suratData.tempatTujuan || "Kota Tujuan";
@@ -245,14 +245,14 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
           detail = ketuaUh.detail || "";
           jumlah = ketuaUh.jumlah || 0;
           dailyRate = ketuaUh.dailyRate;
-        } else if (std.isJatim) {
+        } else if (std.isJatim || std.isJember) {
           detail = std.detailText;
           jumlah = std.totalJumlah;
           dailyRate = std.dailyRate;
         } else {
           detail = getUangHarianDetail();
         }
-      } else if (std.isJatim) {
+      } else if (std.isJatim || std.isJember) {
         detail = std.detailText;
         jumlah = std.totalJumlah;
         dailyRate = std.dailyRate;
@@ -296,14 +296,14 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                newDetail = ketuaUh.detail;
                newJumlah = ketuaUh.jumlah;
                newDailyRate = ketuaUh.dailyRate;
-           } else if (std.isJatim) {
+           } else if (std.isJatim || std.isJember) {
                newDetail = std.detailText;
                newJumlah = std.totalJumlah;
                newDailyRate = std.dailyRate;
            } else {
                newDetail = newDetail || getUangHarianDetail();
            }
-        } else if (std.isJatim) {
+        } else if (std.isJatim || std.isJember) {
            newDetail = std.detailText;
            newJumlah = std.totalJumlah;
            newDailyRate = std.dailyRate;
@@ -446,11 +446,11 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       return;
     }
     
-    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => item.jumlah <= 0));
+    const hasInvalidBiaya = selectedEmployees.some(emp => (biayaMap[emp.id] || []).some(item => typeof item.jumlah === 'number' && (item.jumlah < 0 || isNaN(item.jumlah))));
     if (hasInvalidBiaya) {
       if (!isAutoSave) {
         toast.error("Tidak Dapat Disimpan", {
-          description: "Terdapat rincian biaya dengan jumlah bernilai 0 atau negatif. Silakan periksa kembali."
+          description: "Terdapat rincian biaya dengan jumlah bernilai negatif atau tidak valid. Silakan periksa kembali."
         });
       }
       return;
@@ -1452,7 +1452,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                   {selectedEmployees.map((emp, idx) => {
                     const items = biayaMap[emp.id] || [];
                     const empTotal = items.reduce((sum, item) => sum + (item.jumlah || 0), 0);
-                    const hasTiketPesawat = items.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
+                    const hasTiketPesawat = items.some(item => `${item.keterangan || ""} ${item.detail || ""}`.toLowerCase().includes("pesawat"));
                     const transportText = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
                     const noSuratFormatted = suratData.noSurat

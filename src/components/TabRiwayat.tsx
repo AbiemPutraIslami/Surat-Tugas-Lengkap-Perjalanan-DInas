@@ -2,9 +2,18 @@ import React, { useState, useEffect, useMemo } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { HistoryDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
-import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, Shield, CheckCircle2, MapPin, Calendar, Filter, RotateCcw, X } from "lucide-react";
+import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal, parseLocalDate, cn } from "@/lib/utils";
+import {
+  exportHistoryToCSV,
+  exportHistoryToExcel,
+  formatMonthKeyLabel,
+  getHistoryItemDateKey,
+  getHistoryItemMonthKey,
+  getHistoryItemTotalBiaya,
+  normalizeDateKey,
+} from "@/lib/history-export";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 import { HistoryLogModal } from "./HistoryLogModal";
 import { ActivityLogTable } from "./ActivityLogTable";
@@ -26,10 +35,12 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [search, setSearch] = useState("");
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
   const [selectedDestination, setSelectedDestination] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sortOrder, setSortOrder] = useState<"waktu_desc" | "waktu_asc" | "tujuan_asc" | "tujuan_desc">("waktu_desc");
   const [selectedItemForLog, setSelectedItemForLog] = useState<HistoryItem | null>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === "admin" || isBootstrappedAdmin;
@@ -60,21 +71,38 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     ).sort();
   }, [history]);
 
+  const uniqueMonths = useMemo(() => {
+    return Array.from(
+      new Set<string>(
+        history
+          .map((item) => getHistoryItemMonthKey(item))
+          .filter((m): m is string => Boolean(m))
+      )
+    ).sort((a, b) => b.localeCompare(a));
+  }, [history]);
+
   const hasActiveFilters = Boolean(
-    search || selectedEmployeeName || selectedDestination || startDate || endDate
+    search || selectedEmployeeName || selectedDestination || selectedMonth || startDate || endDate
   );
 
   const handleResetFilters = () => {
     setSearch("");
     setSelectedEmployeeName("");
     setSelectedDestination("");
+    setSelectedMonth("");
     setStartDate("");
     setEndDate("");
   };
 
+  const safeTimestamp = (raw?: string): number => {
+    if (!raw) return 0;
+    const ms = new Date(raw).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  };
+
   const filteredHistory = history.filter((item) => {
     const searchLower = search.toLowerCase();
-    const surat = item.suratData || {};
+    const surat = item.suratData || ({} as SuratData);
     const employees = item.selectedEmployees || [];
     const searchMatches =
       !search ||
@@ -95,38 +123,99 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       employees.some((emp) => emp.nama === selectedEmployeeName);
 
     const destinationMatches = selectedDestination === "" ||
-      (surat.tempatTujuan || "").toLowerCase() === selectedDestination.toLowerCase();
+      (surat.tempatTujuan || "").trim().toLowerCase() === selectedDestination.toLowerCase();
 
-    // Date range filter: checks overlap with item's departure or return date or created date
+    const itemMonth = getHistoryItemMonthKey(item);
+    const monthMatches = selectedMonth === "" || itemMonth === selectedMonth;
+
+    // Date range filter: checks overlap with normalized departure/letter/created date
     let dateMatches = true;
-    const itemStart = surat.tglBerangkat || surat.tglSurat || (item.createdAt ? item.createdAt.split("T")[0] : "");
-    const itemEnd = surat.tglKembali || itemStart;
+    const itemStart = getHistoryItemDateKey(item);
+    const itemEnd = normalizeDateKey(surat.tglKembali) || itemStart;
 
     if (startDate) {
-      if (itemEnd < startDate) {
+      if (!itemEnd || itemEnd < startDate) {
         dateMatches = false;
       }
     }
     if (endDate) {
-      if (itemStart > endDate) {
+      if (!itemStart || itemStart > endDate) {
         dateMatches = false;
       }
     }
 
-    return searchMatches && employeeMatches && destinationMatches && dateMatches;
+    return searchMatches && employeeMatches && destinationMatches && monthMatches && dateMatches;
   }).sort((a, b) => {
     switch (sortOrder) {
       case "waktu_asc":
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        return safeTimestamp(a.createdAt) - safeTimestamp(b.createdAt);
       case "tujuan_asc":
-        return (a.suratData.tempatTujuan || "").localeCompare(b.suratData.tempatTujuan || "");
+        return (a.suratData?.tempatTujuan || "").localeCompare(b.suratData?.tempatTujuan || "");
       case "tujuan_desc":
-        return (b.suratData.tempatTujuan || "").localeCompare(a.suratData.tempatTujuan || "");
+        return (b.suratData?.tempatTujuan || "").localeCompare(a.suratData?.tempatTujuan || "");
       case "waktu_desc":
       default:
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return safeTimestamp(b.createdAt) - safeTimestamp(a.createdAt);
     }
   });
+
+  const filteredTotalBiaya = useMemo(() => {
+    return filteredHistory.reduce((sum, item) => sum + getHistoryItemTotalBiaya(item), 0);
+  }, [filteredHistory]);
+
+  const buildExportMeta = () => {
+    const activeParts: string[] = [];
+    if (selectedDestination) activeParts.push(`Tujuan: ${selectedDestination}`);
+    if (selectedEmployeeName) activeParts.push(`Pegawai: ${selectedEmployeeName}`);
+    if (startDate || endDate) activeParts.push(`Tanggal: ${startDate || "..."} s/d ${endDate || "..."}`);
+    if (search) activeParts.push(`Cari: "${search}"`);
+
+    return {
+      monthKey: selectedMonth || undefined,
+      monthLabel: selectedMonth ? formatMonthKeyLabel(selectedMonth) : "Semua Bulan",
+      filterSummary: activeParts.length > 0 ? activeParts.join(" | ") : "Semua Data",
+      exportedBy: email,
+    };
+  };
+
+  const handleExportCSV = () => {
+    if (filteredHistory.length === 0) {
+      toast.warning("Tidak ada data untuk diekspor", {
+        description: "Sesuaikan filter atau simpan data perjalanan terlebih dahulu.",
+      });
+      return;
+    }
+    try {
+      exportHistoryToCSV(filteredHistory, buildExportMeta());
+      toast.success("Ekspor CSV Berhasil", {
+        description: `${filteredHistory.length} data perjalanan berhasil diekspor ke CSV.`,
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal mengekspor CSV");
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (filteredHistory.length === 0) {
+      toast.warning("Tidak ada data untuk diekspor", {
+        description: "Sesuaikan filter atau simpan data perjalanan terlebih dahulu.",
+      });
+      return;
+    }
+    setIsExportingExcel(true);
+    try {
+      await exportHistoryToExcel(filteredHistory, buildExportMeta());
+      toast.success("Ekspor Excel (.xlsx) Berhasil", {
+        description: `Rekapitulasi ${filteredHistory.length} perjalanan & rincian per pegawai siap dibuka.`,
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal membuat file Excel");
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
 
   const handleDelete = (id: string, title: string) => {
     toast.warning(`Hapus riwayat "${title}"?`, {
@@ -151,8 +240,9 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const monthlyStats = React.useMemo(() => {
     const rawStats: Record<string, { count: number, label: string }> = {};
     history.forEach(item => {
-      const tglBerangkat = item.suratData.tglBerangkat || new Date(item.createdAt).toISOString();
-      const date = parseLocalDate(tglBerangkat);
+      const dateKey = getHistoryItemDateKey(item);
+      if (!dateKey) return;
+      const date = parseLocalDate(dateKey);
       if (!isNaN(date.getTime())) {
         const month = (date.getMonth() + 1).toString().padStart(2, '0');
         const year = date.getFullYear();
@@ -226,7 +316,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       </div>
 
       {/* Sub-tab Navigation (Daftar Riwayat vs Log Aktivitas) */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0 pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 shrink-0 pb-0">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setActiveSubTab("surat")}
@@ -260,6 +350,36 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
             </span>
           </button>
         </div>
+
+        {activeSubTab === "surat" && isAdmin && (
+          <div className="flex items-center gap-2 pb-2 sm:pb-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              disabled={filteredHistory.length === 0}
+              className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+              <span>Ekspor CSV</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleExportExcel}
+              disabled={filteredHistory.length === 0 || isExportingExcel}
+              className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white dark:bg-emerald-600 dark:hover:bg-emerald-700 dark:text-white"
+            >
+              {isExportingExcel ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+              )}
+              <span>{isExportingExcel ? "Menyiapkan..." : "Rekap Excel (.xlsx)"}</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* View 1: Log Aktivitas Audit */}
@@ -347,35 +467,61 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               </div>
             </div>
 
-            {/* Date Range & Reset Filters row */}
+            {/* Month Filter, Date Range & Reset Filters row */}
             <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
-                  <Calendar className="w-3.5 h-3.5 text-blue-500" />
-                  <span>Rentang Tanggal:</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Rekap Bulan:</span>
+                  <select
+                    className="flex h-8 rounded-md border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-2.5 pr-7 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.45rem_center] bg-[size:13px_13px] appearance-none cursor-pointer"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
+                    <option value="">Semua Bulan</option>
+                    {uniqueMonths.map((monthKey) => (
+                      <option key={monthKey} value={monthKey}>
+                        {formatMonthKeyLabel(monthKey)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="date"
-                    className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    placeholder="Dari tanggal"
-                  />
-                  <span className="text-slate-400 text-xs">s/d</span>
-                  <Input
-                    type="date"
-                    className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    placeholder="Sampai tanggal"
-                  />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
+                    <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Rentang Tanggal:</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type="date"
+                      className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      placeholder="Dari tanggal"
+                    />
+                    <span className="text-slate-400 text-xs">s/d</span>
+                    <Input
+                      type="date"
+                      className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      placeholder="Sampai tanggal"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="text-slate-500 dark:text-slate-400">
                   Menampilkan <strong className="text-slate-800 dark:text-slate-200">{filteredHistory.length}</strong> dari {history.length} surat
+                  {filteredHistory.length > 0 && (
+                    <>
+                      {" "}• Total:{" "}
+                      <strong className="text-emerald-700 dark:text-emerald-400">
+                        Rp {filteredTotalBiaya.toLocaleString("id-ID")}
+                      </strong>
+                    </>
+                  )}
                 </span>
                 {hasActiveFilters && (
                   <button
@@ -435,14 +581,18 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                      </tr>
                    </thead>
                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
-                     {filteredHistory.map((item) => {
+                      {filteredHistory.map((item) => {
                         const selectedEmps = item.selectedEmployees || [];
-                        const totalBiaya = selectedEmps.length > 0
-                          ? selectedEmps.reduce((sum: number, emp) => sum + ((item.biayaMap?.[emp.id] || []).reduce((s: number, current: any) => s + ((current as any).jumlah || 0), 0)), 0)
-                          : (Object.values(item.biayaMap || {}).flat().reduce((sum: number, current: any) => sum + ((current as any).jumlah || 0), 0) as number);
+                        const surat = item.suratData || ({} as SuratData);
+                        const totalBiaya = getHistoryItemTotalBiaya(item);
                         const creatorEmail = item.createdBy?.email || "user@sppd.local";
                         const updaterEmail = item.updatedBy?.email;
                         const isModified = updaterEmail && item.updatedBy?.timestamp && item.updatedBy.timestamp !== item.createdAt;
+                        const createdDateObj = item.createdAt ? new Date(item.createdAt) : null;
+                        const createdText =
+                          createdDateObj && !isNaN(createdDateObj.getTime())
+                            ? createdDateObj.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })
+                            : "-";
 
                         return (
                        <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
@@ -458,7 +608,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                              
                              <div className="text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                                <Clock className="w-3 h-3 shrink-0" />
-                               <span>{new Date(item.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
+                               <span>{createdText}</span>
                              </div>
 
                              {isModified && (
@@ -470,23 +620,23 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                            </div>
                          </td>
                          <td className="px-5 py-3 align-top">
-                           <div className="text-slate-700 dark:text-slate-300 line-clamp-3">{item.suratData.maksudPerjalanan || "-"}</div>
-                           {item.suratData.noSurat && (
+                           <div className="text-slate-700 dark:text-slate-300 line-clamp-3">{surat.maksudPerjalanan || "-"}</div>
+                           {surat.noSurat && (
                              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-mono">
-                               No: {item.suratData.noSurat}
+                               No: {surat.noSurat}
                              </div>
                            )}
                          </td>
                          <td className="px-5 py-3 align-top">
-                           <div className="font-medium text-slate-800 dark:text-slate-200">{item.suratData.tempatTujuan || "Belum ditentukan"}</div>
+                           <div className="font-medium text-slate-800 dark:text-slate-200">{surat.tempatTujuan || "Belum ditentukan"}</div>
                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                             {formatTanggal(item.suratData.tglBerangkat)}<br/>
-                             s/d {formatTanggal(item.suratData.tglKembali)}
+                             {formatTanggal(surat.tglBerangkat)}<br/>
+                             s/d {formatTanggal(surat.tglKembali)}
                            </div>
                          </td>
                          <td className="px-5 py-3 align-top text-center">
                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-100 dark:border-blue-800">
-                             {item.selectedEmployees.length} Orang
+                             {selectedEmps.length} Orang
                            </span>
                          </td>
                          <td className="px-5 py-3 align-top text-right">

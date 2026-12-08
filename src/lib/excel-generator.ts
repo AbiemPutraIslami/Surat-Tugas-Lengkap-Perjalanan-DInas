@@ -41,8 +41,8 @@ export const generateExcel = async (
 
   const usedSheetNames = new Set<string>(["Rekapitulasi"]);
   const getUniqueSheetName = (desired: string): string => {
-    const sanitized = desired.replace(/[\[\]\*\\\/\?:]/g, "").trim() || "Sheet";
-    let candidate = sanitized.substring(0, 31).trim();
+    const sanitized = desired.replace(/[\[\]\*\\\/\?:]/g, "").replace(/^'+|'+$/g, "").trim() || "Sheet";
+    let candidate = sanitized.substring(0, 31).replace(/^'+|'+$/g, "").trim() || "Sheet";
     if (!usedSheetNames.has(candidate.toLowerCase())) {
       usedSheetNames.add(candidate.toLowerCase());
       return candidate;
@@ -549,7 +549,7 @@ export const generateExcel = async (
     wsRekap.getCell(`H${currentRRow}`).value = sumBiaya;
     wsRekap.getCell(`H${currentRRow}`).numFmt = '"Rp " #,##0.00';
     
-    const hasTiketPesawat = empBiaya.some(item => (item.keterangan || "").toLowerCase().includes("pesawat"));
+    const hasTiketPesawat = empBiaya.some(item => `${item.keterangan || ""} ${item.detail || ""}`.toLowerCase().includes("pesawat"));
     wsRekap.getCell(`I${currentRRow}`).value = hasTiketPesawat ? "Kendaraan Darat dan Udara" : "Kendaraan Darat";
 
     ['A','B','C','D','E','F','G','H','I'].forEach(col => {

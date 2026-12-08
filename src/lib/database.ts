@@ -1,71 +1,173 @@
-import { collection, doc, setDoc, deleteDoc, getDocs, onSnapshot, query, getDoc, limit, getDocFromServer } from 'firebase/firestore';
-import { db, auth } from './firebase';
-import { Employee, HistoryItem, ActivityLog, UserStamp } from '@/types';
-import { DEFAULT_EMPLOYEES } from './initial-employees';
-import { consolidateAllEmployees, markEmployeeAsDeleted, clearDeletedEmployeeKeys, unmarkEmployeeAsDeleted } from './employee-sync';
-import { validateEmployeeDatabaseIntegrity, verifyAndLogEmployeeDatabaseIntegrity } from './employee-integrity';
+import {
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  getDoc,
+  limit,
+  getDocFromServer,
+  Unsubscribe,
+} from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
+import { db, auth } from "./firebase";
+import { Employee, HistoryItem, ActivityLog, UserStamp } from "@/types";
+import { DEFAULT_EMPLOYEES } from "./initial-employees";
+import {
+  consolidateAllEmployees,
+  markEmployeeAsDeleted,
+  clearDeletedEmployeeKeys,
+  unmarkEmployeeAsDeleted,
+} from "./employee-sync";
+import {
+  validateEmployeeDatabaseIntegrity,
+  verifyAndLogEmployeeDatabaseIntegrity,
+} from "./employee-integrity";
+import { TemplateStorage, TemplateItem, SaveTemplateResult } from "./template-storage";
+import { ServerAPI, hasServerToken, getServerUser } from "./server-api";
 
 export { DEFAULT_EMPLOYEES, validateEmployeeDatabaseIntegrity, verifyAndLogEmployeeDatabaseIntegrity };
+export type { TemplateItem, SaveTemplateResult };
+
+export interface AllowedEmailEntry {
+  email: string;
+  role: "admin" | "user";
+  addedBy?: string;
+  createdAt?: string;
+}
+
+export interface ResolvedAccessResult {
+  status: "authorized" | "pending";
+  role: "admin" | "user" | "viewer";
+}
+
+export function isBootstrappedAdminEmail(email?: string | null, emailVerified?: boolean): boolean {
+  const clean = (email || "").trim().toLowerCase();
+  if (!clean) return false;
+  if (clean === "admin@sppd.local" || clean === "superadmin@sppd.local") return true;
+  if (clean === "abiemputra1@gmail.com") {
+    return emailVerified !== false;
+  }
+  return false;
+}
 
 // Non-blocking resilient connection check
 export async function testFirestoreConnection() {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(db, "test", "connection"));
   } catch (error: any) {
-    console.warn("Firestore status: Operating in resilient local-first dual storage mode.", error?.message || "");
+    console.warn("Firestore status: Standby / authenticated access.", error?.message || "");
   }
-}
-testFirestoreConnection().catch(() => {});
-
-function getUserId(): string {
-  const user = auth.currentUser;
-  if (user?.uid) return user.uid;
-  try {
-    const local = localStorage.getItem("sppd_local_auth_user");
-    if (local) {
-      const parsed = JSON.parse(local);
-      if (parsed?.uid) return parsed.uid;
-    }
-  } catch (e) {}
-  return "local-admin-abiem";
 }
 
 function getCurrentUserStamp(): UserStamp {
-  const user = auth.currentUser;
-  let email = user?.email;
-  let name = user?.displayName;
-  if (!email) {
-    try {
-      const local = localStorage.getItem("sppd_local_auth_user");
-      if (local) {
-        const parsed = JSON.parse(local);
-        email = parsed?.email;
-        name = parsed?.displayName;
-      }
-    } catch (e) {}
+  const srvUser = getServerUser();
+  if (srvUser) {
+    return {
+      email: srvUser.email || srvUser.username || "pengguna@sppd.local",
+      name: srvUser.displayName || srvUser.username || "Pengguna",
+      timestamp: new Date().toISOString(),
+    };
   }
-  email = email || "abiemputra1@gmail.com";
-  name = name || email.split("@")[0];
+  const user = auth.currentUser;
+  const email = user?.email || "pengguna@sppd.local";
+  const name = user?.displayName || email.split("@")[0] || "Pengguna";
   return {
     email,
     name,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 }
 
 export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
+  CREATE = "create",
+  UPDATE = "update",
+  DELETE = "delete",
+  LIST = "list",
+  GET = "get",
+  WRITE = "write",
 }
 
 function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
   const msg = error instanceof Error ? error.message : String(error);
-  // Log notice instead of breaking the app
-  console.warn(`[Storage Fallback] ${operationType} on ${path || 'document'}: ${msg}`);
+  console.warn(`[Storage Notice] ${operationType} on ${path || "document"}: ${msg}`);
+}
+
+/**
+ * Helper to bind a Firestore listener strictly to Firebase Auth state,
+ * preventing unauthenticated permission-denied errors and cleanly detaching on logout.
+ */
+function bindAuthFirestoreListener(attachFn: () => Unsubscribe): Unsubscribe {
+  let firestoreUnsub: Unsubscribe | null = null;
+  let lastUid: string | null = null;
+
+  const detach = () => {
+    if (firestoreUnsub) {
+      try {
+        firestoreUnsub();
+      } catch {}
+      firestoreUnsub = null;
+    }
+  };
+
+  const authUnsub = onAuthStateChanged(auth, (usr) => {
+    const nextUid = usr?.uid || null;
+    if (nextUid !== lastUid) {
+      lastUid = nextUid;
+      detach();
+      if (nextUid) {
+        try {
+          firestoreUnsub = attachFn();
+        } catch (err) {
+          console.warn("[Firestore Listener] Failed to attach:", err);
+        }
+      }
+    }
+  });
+
+  if (auth.currentUser) {
+    lastUid = auth.currentUser.uid;
+    try {
+      firestoreUnsub = attachFn();
+    } catch (err) {
+      console.warn("[Firestore Listener] Failed initial attach:", err);
+    }
+  }
+
+  return () => {
+    authUnsub();
+    detach();
+  };
+}
+
+function bindDualListener(
+  firestoreAttachFn: () => Unsubscribe,
+  serverPullFn: () => Promise<void> | void
+): Unsubscribe {
+  const unsubFirestore = bindAuthFirestoreListener(firestoreAttachFn);
+
+  const onServerAuth = (e: any) => {
+    if (e?.detail?.active && hasServerToken()) {
+      Promise.resolve(serverPullFn()).catch(() => {});
+    }
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("sppd_server_auth_changed", onServerAuth);
+  }
+
+  if (hasServerToken()) {
+    Promise.resolve(serverPullFn()).catch(() => {});
+  }
+
+  return () => {
+    unsubFirestore();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("sppd_server_auth_changed", onServerAuth);
+    }
+  };
 }
 
 function stripUndefined<T>(value: T): T {
@@ -84,6 +186,27 @@ function stripUndefined<T>(value: T): T {
   return value;
 }
 
+function sanitizeDocId(rawId?: string, prefix: string = "doc"): string {
+  const cleaned = (rawId || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_\-]/g, "-")
+    .slice(0, 128);
+  if (cleaned && /^[a-zA-Z0-9_\-]+$/.test(cleaned)) return cleaned;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+}
+
+function sanitizeEmployeeForFirestore(emp: Partial<Employee> & { id?: string }): Employee {
+  return {
+    id: sanitizeDocId(emp.id, "emp"),
+    nama: (emp.nama || "Tanpa Nama").trim().slice(0, 200) || "Tanpa Nama",
+    nip: (emp.nip || "-").trim().slice(0, 100) || "-",
+    pangkat: (emp.pangkat || "-").trim().slice(0, 100) || "-",
+    golongan: (emp.golongan || "-").trim().slice(0, 100) || "-",
+    jabatan: (emp.jabatan || "Staff").trim().slice(0, 100) || "Staff",
+    bidang: (emp.bidang || "Sekretariat").trim().slice(0, 100) || "Sekretariat",
+  };
+}
+
 function computeHistoryTotalBiaya(item: HistoryItem): number {
   const biayaMap = item.biayaMap || {};
   const selected = item.selectedEmployees || [];
@@ -93,7 +216,9 @@ function computeHistoryTotalBiaya(item: HistoryItem): number {
       return sum + items.reduce((s: number, i: any) => s + (i?.jumlah || 0), 0);
     }, 0);
   }
-  return Object.values(biayaMap).flat().reduce((s: number, i: any) => s + (i?.jumlah || 0), 0);
+  return Object.values(biayaMap)
+    .flat()
+    .reduce((s: number, i: any) => s + (i?.jumlah || 0), 0);
 }
 
 // Local Storage Helper Functions
@@ -105,7 +230,6 @@ function getLocalEmployees(): Employee[] {
       const p = JSON.parse(saved);
       if (Array.isArray(p)) parsed = p;
     }
-    // Consolidate with history, drafts, legacy defaults, and official 90 roster without dropping any custom additions
     return consolidateAllEmployees(parsed);
   } catch (e) {
     return consolidateAllEmployees([]);
@@ -152,9 +276,7 @@ async function saveHistoryToIndexedDB(items: HistoryItem[]) {
         store.put(item);
       }
     }
-  } catch (e) {
-    // Graceful fallback
-  }
+  } catch (e) {}
 }
 
 async function deleteHistoryFromIndexedDB(id: string) {
@@ -163,6 +285,19 @@ async function deleteHistoryFromIndexedDB(id: string) {
     const tx = idb.transaction(HIST_STORE_NAME, "readwrite");
     const store = tx.objectStore(HIST_STORE_NAME);
     store.delete(id);
+  } catch (e) {}
+}
+
+async function clearHistoryIndexedDB() {
+  try {
+    const idb = await openHistoryIndexedDB();
+    await new Promise<void>((resolve) => {
+      const tx = idb.transaction(HIST_STORE_NAME, "readwrite");
+      const store = tx.objectStore(HIST_STORE_NAME);
+      const req = store.clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
   } catch (e) {}
 }
 
@@ -186,7 +321,6 @@ async function loadHistoryFromIndexedDB(): Promise<HistoryItem[]> {
 function getLocalHistory(): HistoryItem[] {
   const itemMap = new Map<string, HistoryItem>();
 
-  // 1. Read primary sppd_history
   try {
     const saved = localStorage.getItem("sppd_history");
     if (saved) {
@@ -199,7 +333,6 @@ function getLocalHistory(): HistoryItem[] {
     }
   } catch (e) {}
 
-  // 2. Read mirror backup sppd_history_backup
   try {
     const backup = localStorage.getItem("sppd_history_backup");
     if (backup) {
@@ -214,7 +347,6 @@ function getLocalHistory(): HistoryItem[] {
     }
   } catch (e) {}
 
-  // 3. Read isolated item-level keys (sppd_hist_item_*)
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -237,20 +369,25 @@ function getLocalHistory(): HistoryItem[] {
   return list;
 }
 
-function saveLocalHistory(data: HistoryItem[]) {
-  // 1. Primary list
+let lastSavedHistoryFingerprint = "";
+
+function saveLocalHistory(data: HistoryItem[], dispatchIfSame = false) {
+  const fingerprint = JSON.stringify(
+    data.map((d) => `${d.id}:${d.updatedBy?.timestamp || d.createdAt}:${d.title}:${d.selectedEmployees?.length || 0}`)
+  );
+  const changed = fingerprint !== lastSavedHistoryFingerprint;
+  lastSavedHistoryFingerprint = fingerprint;
+
   try {
     localStorage.setItem("sppd_history", JSON.stringify(data));
   } catch (e) {
     console.warn("Storage quota limit reached on sppd_history, relying on backup and IDB");
   }
 
-  // 2. Mirror backup
   try {
     localStorage.setItem("sppd_history_backup", JSON.stringify(data));
   } catch (e) {}
 
-  // 3. Isolated keys per item (quota-resistant item isolation)
   data.forEach((item) => {
     if (item && item.id) {
       try {
@@ -259,150 +396,258 @@ function saveLocalHistory(data: HistoryItem[]) {
     }
   });
 
-  // 4. Save to IndexedDB asynchronously
   saveHistoryToIndexedDB(data).catch(() => {});
 
-  // 5. Dispatch update notification
-  window.dispatchEvent(new CustomEvent("sppd_history_updated", { detail: data }));
+  if (changed || dispatchIfSame) {
+    window.dispatchEvent(new CustomEvent("sppd_history_updated", { detail: data }));
+  }
 }
 
-function getLocalRoles(): any[] {
+function getIdSetFromStorage(storageKey: string): Set<string> {
   try {
-    const saved = localStorage.getItem("sppd_user_roles");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter((v): v is string => typeof v === "string" && v.length > 0));
+      }
     }
   } catch (e) {}
-  const defaults = [
-    { id: "local-admin-abiem", email: "abiemputra1@gmail.com", role: "admin" },
-    { id: "local-admin-sppd", email: "admin@sppd.local", role: "admin" },
-    { id: "local-superadmin", email: "superadmin@sppd.local", role: "admin" }
-  ];
-  try {
-    localStorage.setItem("sppd_user_roles", JSON.stringify(defaults));
-  } catch (e) {}
-  return defaults;
+  return new Set();
 }
 
-function saveLocalRoles(roles: any[]) {
+function saveIdSetToStorage(storageKey: string, ids: Set<string>): void {
   try {
-    localStorage.setItem("sppd_user_roles", JSON.stringify(roles));
-    window.dispatchEvent(new CustomEvent("sppd_roles_updated", { detail: roles }));
+    localStorage.setItem(storageKey, JSON.stringify(Array.from(ids).slice(-1000)));
+  } catch (e) {}
+}
+
+function addIdToStorageSet(storageKey: string, id: string): void {
+  if (!id) return;
+  const set = getIdSetFromStorage(storageKey);
+  set.add(id);
+  saveIdSetToStorage(storageKey, set);
+}
+
+function removeIdFromStorageSet(storageKey: string, id: string): void {
+  if (!id) return;
+  const set = getIdSetFromStorage(storageKey);
+  if (set.delete(id)) {
+    saveIdSetToStorage(storageKey, set);
+  }
+}
+
+function pruneStaleLocalHistoryItems(validIds: Set<string>): void {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("sppd_hist_item_")) {
+        const itemId = key.slice("sppd_hist_item_".length);
+        if (!validIds.has(itemId)) {
+          keysToRemove.push(key);
+        }
+      }
+    }
+    keysToRemove.forEach((k) => {
+      const itemId = k.slice("sppd_hist_item_".length);
+      localStorage.removeItem(k);
+      deleteHistoryFromIndexedDB(itemId).catch(() => {});
+    });
   } catch (e) {}
 }
 
 export const RoleDB = {
-  getRole: async (): Promise<"admin" | "user"> => {
-    const userId = getUserId();
-    const stamp = getCurrentUserStamp();
-    if (stamp.email === 'abiemputra1@gmail.com' || stamp.email === 'admin@sppd.local' || stamp.email === 'superadmin@sppd.local') {
-      return "admin";
+  /**
+   * Resolves authentic access level against Firebase Firestore (never trusts localStorage).
+   * Bootstrapped admins, approved userRoles ('admin'/'user'), or verified pre-approved emails
+   * in allowedEmails get 'authorized'. New/unapproved users are recorded as 'viewer' and gated.
+   */
+  resolveUserAccess: async (
+    uid: string,
+    email: string,
+    emailVerified: boolean
+  ): Promise<ResolvedAccessResult> => {
+    const rawEmail = (email || "").trim();
+    const cleanEmail = rawEmail.toLowerCase();
+
+    const checkAllowedEmail = async (): Promise<"admin" | "user" | null> => {
+      if (!emailVerified || !rawEmail) return null;
+      const candidates = Array.from(new Set([rawEmail, cleanEmail].filter(Boolean)));
+      for (const candidate of candidates) {
+        try {
+          const allowRef = doc(db, "allowedEmails", candidate);
+          let allowSnap;
+          try {
+            allowSnap = await getDocFromServer(allowRef);
+          } catch {
+            allowSnap = await getDoc(allowRef);
+          }
+          if (allowSnap.exists()) {
+            const r = allowSnap.data()?.role;
+            if (r === "admin" || r === "user") return r;
+          }
+        } catch {
+          // Ignore missing / permission errors
+        }
+      }
+      return null;
+    };
+
+    // 1. Bootstrapped admin check
+    if (isBootstrappedAdminEmail(cleanEmail, emailVerified)) {
+      try {
+        const roleRef = doc(db, "userRoles", uid);
+        const snap = await getDoc(roleRef);
+        if (!snap.exists() || snap.data()?.role !== "admin") {
+          await setDoc(roleRef, { id: uid, email: rawEmail || cleanEmail, role: "admin" });
+        }
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `userRoles/${uid}`);
+      }
+      return { status: "authorized", role: "admin" };
     }
-    
-    // Check local roles
-    const localRoles = getLocalRoles();
-    const foundLocal = localRoles.find(r => r.id === userId || r.email === stamp.email);
-    if (foundLocal?.role) return foundLocal.role as "admin" | "user";
+
+    // 2. Check existing userRoles/{uid} document from server
+    const roleRef = doc(db, "userRoles", uid);
+    let existingRole: string | null = null;
+    let roleDocExists = false;
 
     try {
-      const docRef = doc(db, `userRoles/${userId}`);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        return docSnap.data().role as "admin" | "user";
+      let snap;
+      try {
+        snap = await getDocFromServer(roleRef);
+      } catch {
+        snap = await getDoc(roleRef);
+      }
+      if (snap.exists()) {
+        roleDocExists = true;
+        existingRole = snap.data()?.role || "viewer";
       }
     } catch (e) {
-      handleFirestoreError(e, OperationType.GET, `userRoles/${userId}`);
-    }
-    return "user";
-  },
-
-  ensureRoleExists: async (email: string) => {
-    const userId = getUserId();
-    const initialRole = (email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local') ? 'admin' : 'user';
-    
-    // Ensure in local roles
-    const current = getLocalRoles();
-    if (!current.some(r => r.id === userId || r.email === email)) {
-      const updated = [...current, { id: userId, email, role: initialRole }];
-      saveLocalRoles(updated);
+      handleFirestoreError(e, OperationType.GET, `userRoles/${uid}`);
+      throw e;
     }
 
-    try {
-      const docRef = doc(db, `userRoles/${userId}`);
-      const docSnap = await getDoc(docRef);
-      if (!docSnap.exists()) {
-        await setDoc(docRef, { id: userId, email, role: initialRole });
+    if (roleDocExists) {
+      if (existingRole === "admin" || existingRole === "user") {
+        return { status: "authorized", role: existingRole };
       }
-    } catch (e) {
-      handleFirestoreError(e, OperationType.WRITE, `userRoles/${userId}`);
+      // Check if user is in allowedEmails (instant pre-approval for Google Sign-In)
+      const preApproved = await checkAllowedEmail();
+      if (preApproved) {
+        return { status: "authorized", role: preApproved };
+      }
+      return { status: "pending", role: "viewer" };
     }
+
+    // 3. First-time user: check pre-approved allowlist, otherwise create as 'viewer' (pending)
+    const preApproved = await checkAllowedEmail();
+    const initialRole: "admin" | "user" | "viewer" = preApproved || "viewer";
+
+    await setDoc(roleRef, {
+      id: uid,
+      email: rawEmail || cleanEmail,
+      role: initialRole,
+    });
+
+    if (initialRole === "admin" || initialRole === "user") {
+      return { status: "authorized", role: initialRole };
+    }
+    return { status: "pending", role: "viewer" };
   },
 
   subscribeAll: (callback: (data: any[]) => void) => {
-    callback(getLocalRoles());
-
     const onUpdate = (e: any) => {
       if (e.detail) callback(e.detail);
     };
     window.addEventListener("sppd_roles_updated", onUpdate);
 
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `userRoles`));
-      unsub = onSnapshot(q, (snapshot) => {
-        const roles: any[] = [];
-        snapshot.forEach(doc => {
-          roles.push({ ...doc.data() });
-        });
-        if (roles.length > 0) {
-          saveLocalRoles(roles);
+    const unsubAuth = bindAuthFirestoreListener(() => {
+      const q = query(collection(db, "userRoles"));
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          const roles: any[] = [];
+          snapshot.forEach((d) => {
+            roles.push({ ...d.data() });
+          });
           callback(roles);
+          window.dispatchEvent(new CustomEvent("sppd_roles_updated", { detail: roles }));
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, "userRoles");
         }
-      }, (error) => {
-        handleFirestoreError(error, OperationType.LIST, `userRoles`);
-        callback(getLocalRoles());
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, `userRoles`);
-    }
+      );
+    });
 
     return () => {
       window.removeEventListener("sppd_roles_updated", onUpdate);
-      unsub();
+      unsubAuth();
     };
   },
 
   updateRole: async (userId: string, email: string, role: string) => {
-    const current = getLocalRoles();
-    const existingIdx = current.findIndex(r => r.id === userId || r.email === email);
-    let updated: any[];
-    if (existingIdx >= 0) {
-      updated = [...current];
-      updated[existingIdx] = { ...updated[existingIdx], role };
-    } else {
-      updated = [...current, { id: userId, email, role }];
-    }
-    saveLocalRoles(updated);
-
     try {
-      await setDoc(doc(db, `userRoles/${userId}`), { id: userId, email, role }, { merge: true });
+      const ref = doc(db, "userRoles", userId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, { role });
+      } else {
+        await setDoc(ref, { id: userId, email, role });
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `userRoles/${userId}`);
+      throw e;
     }
   },
 
   deleteRole: async (userId: string) => {
-    const current = getLocalRoles();
-    const updated = current.filter(r => r.id !== userId);
-    saveLocalRoles(updated);
-
     try {
-      await deleteDoc(doc(db, `userRoles/${userId}`));
+      await deleteDoc(doc(db, "userRoles", userId));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, `userRoles/${userId}`);
+      throw e;
     }
-  }
+  },
+
+  subscribeAllowedEmails: (callback: (data: AllowedEmailEntry[]) => void) => {
+    return bindAuthFirestoreListener(() => {
+      const q = query(collection(db, "allowedEmails"));
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          const list: AllowedEmailEntry[] = [];
+          snapshot.forEach((d) => {
+            list.push({ ...(d.data() as AllowedEmailEntry) });
+          });
+          list.sort((a, b) => (a.email || "").localeCompare(b.email || ""));
+          callback(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, "allowedEmails");
+        }
+      );
+    });
+  },
+
+  addAllowedEmail: async (email: string, role: "admin" | "user") => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || cleanEmail.length < 4 || cleanEmail.length > 200 || !cleanEmail.includes("@")) {
+      throw new Error("Format email tidak valid.");
+    }
+    const payload: AllowedEmailEntry = {
+      email: cleanEmail,
+      role,
+      addedBy: auth.currentUser?.email || "admin",
+      createdAt: new Date().toISOString(),
+    };
+    await setDoc(doc(db, "allowedEmails", cleanEmail), payload);
+  },
+
+  deleteAllowedEmail: async (emailId: string) => {
+    await deleteDoc(doc(db, "allowedEmails", emailId));
+  },
 };
 
 // Employees DB with Dual-Store Resiliency
@@ -415,101 +660,222 @@ export const EmployeeDB = {
     };
     window.addEventListener("sppd_employees_updated", onUpdate);
 
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `employees`));
-      unsub = onSnapshot(q, (snapshot) => {
-        const firestoreEmployees: Employee[] = [];
-        snapshot.forEach(doc => firestoreEmployees.push({ ...doc.data() } as Employee));
-        // Smart merge so cloud documents and local additions/edits complement each other
-        const consolidated = consolidateAllEmployees(getLocalEmployees(), firestoreEmployees);
-        callback(consolidated);
-      }, (error) => {
-        handleFirestoreError(error, OperationType.LIST, `employees`);
-        callback(getLocalEmployees());
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, `employees`);
-    }
+    const unsubDual = bindDualListener(
+      () => {
+        const q = query(collection(db, "employees"));
+        return onSnapshot(
+          q,
+          (snapshot) => {
+            const firestoreEmployees: Employee[] = [];
+            snapshot.forEach((d) => firestoreEmployees.push({ ...d.data() } as Employee));
+            const consolidated = consolidateAllEmployees(getLocalEmployees(), firestoreEmployees);
+            callback(consolidated);
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, "employees");
+            callback(getLocalEmployees());
+          }
+        );
+      },
+      async () => {
+        try {
+          const res = await ServerAPI.listEmployees();
+          const serverEmployees: Employee[] = Array.isArray(res.employees) ? res.employees : [];
+          const consolidated = consolidateAllEmployees(getLocalEmployees(), serverEmployees);
+          saveLocalEmployees(consolidated);
+          callback(consolidated);
+          if (serverEmployees.length === 0 && consolidated.length > 0 && getServerUser()?.role === "admin") {
+            ServerAPI.bulkSaveEmployees(consolidated).catch(() => {});
+          }
+        } catch (err) {
+          console.warn("[EmployeeDB] Server sync notice:", err);
+        }
+      }
+    );
 
     return () => {
       window.removeEventListener("sppd_employees_updated", onUpdate);
-      unsub();
+      unsubDual();
     };
   },
 
   add: async (emp: Employee) => {
-    unmarkEmployeeAsDeleted(emp);
+    const cleanEmp = sanitizeEmployeeForFirestore(emp);
+    unmarkEmployeeAsDeleted(cleanEmp);
     const current = getLocalEmployees();
-    const existingIdx = current.findIndex(e => e.id === emp.id);
+    const existingIdx = current.findIndex((e) => e.id === cleanEmp.id);
     let updated: Employee[];
     if (existingIdx >= 0) {
       updated = [...current];
-      updated[existingIdx] = emp;
+      updated[existingIdx] = cleanEmp;
     } else {
-      updated = [emp, ...current];
+      updated = [cleanEmp, ...current];
     }
     saveLocalEmployees(updated);
 
-    try {
-      await setDoc(doc(db, `employees/${emp.id}`), stripUndefined({ ...emp }));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, `employees/${emp.id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveEmployee(cleanEmp);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.CREATE, `api/employees/${cleanEmp.id}`);
+      }
+      return;
+    }
+
+    if (auth.currentUser) {
+      try {
+        await setDoc(doc(db, "employees", cleanEmp.id), stripUndefined(cleanEmp));
+      } catch (e) {
+        handleFirestoreError(e, OperationType.CREATE, `employees/${cleanEmp.id}`);
+      }
     }
   },
 
   update: async (id: string, newEmpData: Partial<Employee>) => {
-    unmarkEmployeeAsDeleted({ id, ...newEmpData });
     const current = getLocalEmployees();
-    const updated = current.map(e => e.id === id ? { ...e, ...newEmpData } : e);
+    const existing = current.find((e) => e.id === id) || { id };
+    const mergedClean = sanitizeEmployeeForFirestore({ ...existing, ...newEmpData, id });
+
+    unmarkEmployeeAsDeleted(mergedClean);
+    const updated = current.some((e) => e.id === id)
+      ? current.map((e) => (e.id === id ? mergedClean : e))
+      : [mergedClean, ...current];
     saveLocalEmployees(updated);
 
-    try {
-      await setDoc(doc(db, `employees/${id}`), stripUndefined(newEmpData), { merge: true });
-    } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, `employees/${id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveEmployee(mergedClean);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `api/employees/${mergedClean.id}`);
+      }
+      return;
+    }
+
+    if (auth.currentUser) {
+      try {
+        await setDoc(doc(db, "employees", mergedClean.id), stripUndefined(mergedClean), { merge: true });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `employees/${mergedClean.id}`);
+      }
     }
   },
 
   delete: async (id: string) => {
     const current = getLocalEmployees();
-    const empToDelete = current.find(e => e.id === id);
+    const empToDelete = current.find((e) => e.id === id);
     markEmployeeAsDeleted(id, empToDelete);
-    const updated = current.filter(e => e.id !== id);
+    const updated = current.filter((e) => e.id !== id);
     saveLocalEmployees(updated);
 
-    try {
-      await deleteDoc(doc(db, `employees/${id}`));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, `employees/${id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.deleteEmployee(id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `api/employees/${id}`);
+      }
+      return;
     }
+
+    if (auth.currentUser) {
+      try {
+        await deleteDoc(doc(db, "employees", id));
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `employees/${id}`);
+      }
+    }
+  },
+
+  bulkUpsert: async (employeesToUpsert: Employee[]): Promise<{ added: number; updated: number; total: number }> => {
+    if (!Array.isArray(employeesToUpsert) || employeesToUpsert.length === 0) {
+      return { added: 0, updated: 0, total: getLocalEmployees().length };
+    }
+
+    const current = getLocalEmployees();
+    const finalMap = new Map<string, Employee>();
+    for (const emp of current) {
+      if (emp?.id) finalMap.set(emp.id, emp);
+    }
+
+    const sanitizedToSync: Employee[] = [];
+    const newlyAdded: Employee[] = [];
+    const seenNewIds = new Set<string>();
+    let added = 0;
+    let updated = 0;
+
+    for (const raw of employeesToUpsert) {
+      if (!raw || !raw.nama || !raw.nama.trim()) continue;
+
+      const cleanEmp = sanitizeEmployeeForFirestore(raw);
+      unmarkEmployeeAsDeleted(cleanEmp);
+      sanitizedToSync.push(cleanEmp);
+
+      if (finalMap.has(cleanEmp.id)) {
+        finalMap.set(cleanEmp.id, cleanEmp);
+        if (!seenNewIds.has(cleanEmp.id)) {
+          updated++;
+        }
+      } else {
+        finalMap.set(cleanEmp.id, cleanEmp);
+        newlyAdded.push(cleanEmp);
+        seenNewIds.add(cleanEmp.id);
+        added++;
+      }
+    }
+
+    const updatedExisting = current.map((emp) =>
+      emp?.id && finalMap.has(emp.id) ? finalMap.get(emp.id)! : emp
+    );
+    const finalList = [...newlyAdded, ...updatedExisting];
+
+    saveLocalEmployees(finalList);
+
+    if (hasServerToken()) {
+      ServerAPI.bulkSaveEmployees(sanitizedToSync).catch(() => {});
+    } else if (auth.currentUser) {
+      Promise.allSettled(
+        sanitizedToSync.map((emp) =>
+          setDoc(doc(db, "employees", emp.id), stripUndefined(emp), { merge: true }).catch((err) => {
+            handleFirestoreError(err, OperationType.WRITE, `employees/${emp.id}`);
+          })
+        )
+      ).catch(() => {});
+    }
+
+    return {
+      added,
+      updated,
+      total: finalList.length,
+    };
   },
 
   syncAndRestoreAllEmployees: async () => {
     clearDeletedEmployeeKeys();
-    const cloudEmployees: Employee[] = [];
-    try {
-      const snap = await getDocs(collection(db, "employees"));
-      snap.forEach(d => cloudEmployees.push({ ...d.data() } as Employee));
-    } catch (e) {}
+    let cloudEmployees: Employee[] = [];
+    if (hasServerToken()) {
+      try {
+        const res = await ServerAPI.listEmployees();
+        cloudEmployees = Array.isArray(res.employees) ? res.employees : [];
+      } catch (e) {}
+    } else if (auth.currentUser) {
+      try {
+        const snap = await getDocs(collection(db, "employees"));
+        snap.forEach((d) => cloudEmployees.push({ ...d.data() } as Employee));
+      } catch (e) {}
+    }
 
     const consolidated = consolidateAllEmployees(getLocalEmployees(), cloudEmployees, true);
     saveLocalEmployees(consolidated);
 
-    // Background push missing entries to Firestore
-    try {
-      for (const emp of consolidated) {
-        setDoc(doc(db, `employees/${emp.id}`), {
-          id: emp.id,
-          nama: emp.nama,
-          nip: emp.nip,
-          pangkat: emp.pangkat,
-          golongan: emp.golongan || "-",
-          jabatan: emp.jabatan,
-          bidang: emp.bidang || "Sekretariat"
-        }, { merge: true }).catch(() => {});
-      }
-    } catch (e) {}
+    if (hasServerToken()) {
+      ServerAPI.bulkSaveEmployees(consolidated.map((emp) => sanitizeEmployeeForFirestore(emp))).catch(() => {});
+    } else if (auth.currentUser) {
+      Promise.allSettled(
+        consolidated.map((emp) => {
+          const clean = sanitizeEmployeeForFirestore(emp);
+          return setDoc(doc(db, "employees", clean.id), clean, { merge: true }).catch(() => {});
+        })
+      ).catch(() => {});
+    }
 
     return consolidated;
   },
@@ -522,6 +888,20 @@ export const EmployeeDB = {
       localStorage.setItem("sppd_employees_vercel_synced", "true");
       localStorage.setItem("sppd_employees_vercel_synced_v1", "true");
     } catch (e) {}
+
+    if (hasServerToken()) {
+      if (getServerUser()?.role === "admin") {
+        ServerAPI.bulkSaveEmployees(DEFAULT_EMPLOYEES.map((emp) => sanitizeEmployeeForFirestore(emp))).catch(() => {});
+      }
+    } else if (auth.currentUser) {
+      Promise.allSettled(
+        DEFAULT_EMPLOYEES.map((emp) => {
+          const clean = sanitizeEmployeeForFirestore(emp);
+          return setDoc(doc(db, "employees", clean.id), clean, { merge: true }).catch(() => {});
+        })
+      ).catch(() => {});
+    }
+
     return DEFAULT_EMPLOYEES;
   },
 
@@ -535,122 +915,209 @@ export const EmployeeDB = {
 
   verifyIntegrity: (autoHeal: boolean = false) => {
     return verifyAndLogEmployeeDatabaseIntegrity({ autoHealIfInconsistent: autoHeal });
-  }
+  },
 };
 
 // History DB with Dual-Store Resiliency
 export const HistoryDB = {
   subscribe: (callback: (data: HistoryItem[]) => void) => {
-    // 1. Immediate retrieval from multi-source local storage
     const initial = getLocalHistory();
     callback(initial);
 
-    // 2. Hydrate from IndexedDB in case browser localStorage was ever cleared
-    loadHistoryFromIndexedDB().then((idbItems) => {
-      if (idbItems && idbItems.length > 0) {
-        const currentLocal = getLocalHistory();
-        const mergedMap = new Map<string, HistoryItem>();
-        currentLocal.forEach(it => { if (it?.id) mergedMap.set(it.id, it); });
-        let hasNewFromIDB = false;
-        idbItems.forEach(it => {
-          if (it?.id && !mergedMap.has(it.id)) {
-            mergedMap.set(it.id, it);
-            hasNewFromIDB = true;
+    loadHistoryFromIndexedDB()
+      .then((idbItems) => {
+        if (idbItems && idbItems.length > 0) {
+          const currentLocal = getLocalHistory();
+          const mergedMap = new Map<string, HistoryItem>();
+          currentLocal.forEach((it) => {
+            if (it?.id) mergedMap.set(it.id, it);
+          });
+          let hasNewFromIDB = false;
+          idbItems.forEach((it) => {
+            if (it?.id && !mergedMap.has(it.id)) {
+              mergedMap.set(it.id, it);
+              hasNewFromIDB = true;
+            }
+          });
+          if (hasNewFromIDB) {
+            const merged = Array.from(mergedMap.values());
+            merged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+            saveLocalHistory(merged, true);
+            callback(merged);
           }
-        });
-        if (hasNewFromIDB) {
-          const merged = Array.from(mergedMap.values());
-          merged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-          saveLocalHistory(merged);
-          callback(merged);
         }
-      }
-    }).catch(() => {});
+      })
+      .catch(() => {});
 
     const onUpdate = (e: any) => {
       if (e.detail) callback(e.detail);
     };
     window.addEventListener("sppd_history_updated", onUpdate);
 
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `history`));
-      unsub = onSnapshot(q, (snapshot) => {
-        const remoteHistory: HistoryItem[] = [];
-        snapshot.forEach(doc => {
-          if (doc.id.startsWith("draft_") || doc.id.startsWith("auto-save-draft")) {
-            return;
+    const unsubDual = bindDualListener(
+      () => {
+        const q = query(collection(db, "history"));
+        return onSnapshot(
+          q,
+          (snapshot) => {
+            const remoteHistory: HistoryItem[] = [];
+            snapshot.forEach((d) => {
+              if (d.id.startsWith("draft_") || d.id.startsWith("auto-save-draft")) {
+                return;
+              }
+              const docData = d.data();
+              remoteHistory.push({
+                id: docData.id || d.id,
+                createdAt: docData.date || new Date().toISOString(),
+                title: docData.data?.title || "Draf Tanpa Judul",
+                suratData: docData.data?.suratData || {},
+                selectedEmployees: Array.isArray(docData.data?.selectedEmployees)
+                  ? docData.data.selectedEmployees
+                  : [],
+                biayaMap:
+                  docData.data?.biayaMap && typeof docData.data.biayaMap === "object"
+                    ? docData.data.biayaMap
+                    : {},
+                createdBy: docData.data?.createdBy || null,
+                updatedBy: docData.data?.updatedBy || null,
+                activityLogs: Array.isArray(docData.data?.activityLogs) ? docData.data.activityLogs : [],
+              } as HistoryItem);
+            });
+
+            const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
+            const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
+            const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
+            const isAuthoritativeSnapshot = !snapshot.metadata.fromCache;
+
+            const localNow = getLocalHistory();
+            const mergedMap = new Map<string, HistoryItem>();
+
+            localNow.forEach((item) => {
+              if (!item || !item.id) return;
+              if (deletedIds.has(item.id)) return;
+              if (isAuthoritativeSnapshot && prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
+                return;
+              }
+              mergedMap.set(item.id, item);
+            });
+
+            remoteHistory.forEach((item) => {
+              if (!item || !item.id) return;
+              if (deletedIds.has(item.id)) return;
+              const existing = mergedMap.get(item.id);
+              if (
+                !existing ||
+                new Date(item.updatedBy?.timestamp || item.createdAt || 0).getTime() >=
+                  new Date(existing.updatedBy?.timestamp || existing.createdAt || 0).getTime()
+              ) {
+                mergedMap.set(item.id, item);
+              }
+            });
+
+            const finalMerged = Array.from(mergedMap.values());
+            finalMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+            if (isAuthoritativeSnapshot) {
+              const validIds = new Set(finalMerged.map((f) => f.id));
+              pruneStaleLocalHistoryItems(validIds);
+              saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
+            }
+
+            saveLocalHistory(finalMerged, false);
+            callback(finalMerged);
+
+            if (isAuthoritativeSnapshot && auth.currentUser) {
+              finalMerged.forEach((localItem) => {
+                if (localItem && localItem.id && !remoteIds.has(localItem.id) && !prevSyncedIds.has(localItem.id)) {
+                  const safeId = sanitizeDocId(localItem.id, "sppd");
+                  setDoc(
+                    doc(db, "history", safeId),
+                    stripUndefined({
+                      id: safeId,
+                      date: (localItem.createdAt || new Date().toISOString()).slice(0, 50),
+                      data: {
+                        title: localItem.title,
+                        suratData: localItem.suratData,
+                        selectedEmployees: localItem.selectedEmployees,
+                        biayaMap: localItem.biayaMap,
+                        createdBy: localItem.createdBy,
+                        updatedBy: localItem.updatedBy,
+                        activityLogs: localItem.activityLogs,
+                      },
+                      type: "history",
+                    })
+                  )
+                    .then(() => addIdToStorageSet("sppd_synced_history_ids", safeId))
+                    .catch(() => {});
+                }
+              });
+            }
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, "history");
+            callback(getLocalHistory());
           }
-          const docData = doc.data();
-          remoteHistory.push({
-            id: docData.id || doc.id,
-            createdAt: docData.date || new Date().toISOString(),
-            title: docData.data?.title || "Draf Tanpa Judul",
-            suratData: docData.data?.suratData || {},
-            selectedEmployees: Array.isArray(docData.data?.selectedEmployees) ? docData.data.selectedEmployees : [],
-            biayaMap: docData.data?.biayaMap && typeof docData.data.biayaMap === "object" ? docData.data.biayaMap : {},
-            createdBy: docData.data?.createdBy || null,
-            updatedBy: docData.data?.updatedBy || null,
-            activityLogs: Array.isArray(docData.data?.activityLogs) ? docData.data.activityLogs : []
-          } as HistoryItem);
-        });
+        );
+      },
+      async () => {
+        try {
+          const res = await ServerAPI.listHistory();
+          const remoteHistory: HistoryItem[] = Array.isArray(res.history) ? res.history : [];
+          const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
+          const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
+          const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
 
-        // CRITICAL FIX: Merge remote and local! Never wipe local items!
-        const localNow = getLocalHistory();
-        const mergedMap = new Map<string, HistoryItem>();
+          const localNow = getLocalHistory();
+          const mergedMap = new Map<string, HistoryItem>();
 
-        // 1. Retain all local items
-        localNow.forEach(item => {
-          if (item && item.id) mergedMap.set(item.id, item);
-        });
+          localNow.forEach((item) => {
+            if (!item || !item.id) return;
+            if (deletedIds.has(item.id)) return;
+            if (prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
+              return;
+            }
+            mergedMap.set(item.id, item);
+          });
 
-        // 2. Merge with remote items
-        remoteHistory.forEach(item => {
-          if (item && item.id) {
+          remoteHistory.forEach((item) => {
+            if (!item || !item.id) return;
+            if (deletedIds.has(item.id)) return;
             const existing = mergedMap.get(item.id);
-            if (!existing || new Date(item.createdAt || 0).getTime() >= new Date(existing.createdAt || 0).getTime()) {
+            if (
+              !existing ||
+              new Date(item.updatedBy?.timestamp || item.createdAt || 0).getTime() >=
+                new Date(existing.updatedBy?.timestamp || existing.createdAt || 0).getTime()
+            ) {
               mergedMap.set(item.id, item);
             }
+          });
+
+          const finalMerged = Array.from(mergedMap.values());
+          finalMerged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+          const validIds = new Set(finalMerged.map((f) => f.id));
+          pruneStaleLocalHistoryItems(validIds);
+          saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
+
+          saveLocalHistory(finalMerged, false);
+          callback(finalMerged);
+
+          for (const localItem of finalMerged) {
+            if (localItem && localItem.id && !remoteIds.has(localItem.id) && !prevSyncedIds.has(localItem.id)) {
+              ServerAPI.saveHistory(stripUndefined(localItem))
+                .then(() => addIdToStorageSet("sppd_synced_history_ids", localItem.id))
+                .catch(() => {});
+            }
           }
-        });
-
-        const finalMerged = Array.from(mergedMap.values());
-        finalMerged.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-        // Save resiliently across all storage tiers
-        saveLocalHistory(finalMerged);
-        callback(finalMerged);
-
-        // Background push any local items missing from Firestore so they are safely backed up in the cloud as well
-        localNow.forEach(localItem => {
-          if (localItem && localItem.id && !remoteHistory.some(r => r.id === localItem.id)) {
-            setDoc(doc(db, `history/${localItem.id}`), stripUndefined({
-              id: localItem.id,
-              date: localItem.createdAt || new Date().toISOString(),
-              data: {
-                title: localItem.title,
-                suratData: localItem.suratData,
-                selectedEmployees: localItem.selectedEmployees,
-                biayaMap: localItem.biayaMap,
-                createdBy: localItem.createdBy,
-                updatedBy: localItem.updatedBy,
-                activityLogs: localItem.activityLogs
-              },
-              type: "history"
-            })).catch(() => {});
-          }
-        });
-      }, (error) => {
-        handleFirestoreError(error, OperationType.LIST, `history`);
-        callback(getLocalHistory());
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, `history`);
-    }
+        } catch (err) {
+          console.warn("[HistoryDB] Server sync notice:", err);
+        }
+      }
+    );
 
     return () => {
       window.removeEventListener("sppd_history_updated", onUpdate);
-      unsub();
+      unsubDual();
     };
   },
 
@@ -659,6 +1126,7 @@ export const HistoryDB = {
     const authorEmail = userEmail || stamp.email;
     const authorName = userName || stamp.name || authorEmail.split("@")[0];
     const now = new Date().toISOString();
+    const safeId = sanitizeDocId(item.id, "sppd");
 
     const initialLog: ActivityLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -666,16 +1134,16 @@ export const HistoryDB = {
       action: "create",
       userEmail: authorEmail,
       userName: authorName,
-      suratId: item.id,
+      suratId: safeId,
       noSurat: item.suratData?.noSurat || "",
-      title: item.title || "Draf Surat",
+      title: (item.title || "Draf Surat").slice(0, 300),
       description: `Surat dibuat oleh ${authorEmail}`,
       details: {
         totalBiaya: computeHistoryTotalBiaya(item),
         employeeCount: item.selectedEmployees?.length || 0,
         tujuan: item.suratData?.tempatTujuan || "",
-        tglBerangkat: item.suratData?.tglBerangkat || ""
-      }
+        tglBerangkat: item.suratData?.tglBerangkat || "",
+      },
     };
 
     const existingLogs = item.activityLogs || [];
@@ -684,24 +1152,24 @@ export const HistoryDB = {
     const createdBy: UserStamp = item.createdBy || {
       email: authorEmail,
       name: authorName,
-      timestamp: now
+      timestamp: now,
     };
     const updatedBy: UserStamp = {
       email: authorEmail,
       name: authorName,
-      timestamp: now
+      timestamp: now,
     };
 
     const preparedItem: HistoryItem = {
       ...item,
+      id: safeId,
       createdBy,
       updatedBy,
-      activityLogs: updatedLogs
+      activityLogs: updatedLogs,
     };
 
-    // Save to local storage immediately
     const current = getLocalHistory();
-    const existingIdx = current.findIndex(h => h.id === item.id);
+    const existingIdx = current.findIndex((h) => h.id === safeId);
     let updatedHistory: HistoryItem[];
     if (existingIdx >= 0) {
       updatedHistory = [...current];
@@ -709,35 +1177,58 @@ export const HistoryDB = {
     } else {
       updatedHistory = [preparedItem, ...current];
     }
-    saveLocalHistory(updatedHistory);
+    removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+    saveLocalHistory(updatedHistory, true);
 
-    try {
-      await setDoc(doc(db, `history/${item.id}`), stripUndefined({
-        id: item.id,
-        date: item.createdAt || now,
-        data: {
-          title: item.title,
-          suratData: item.suratData,
-          selectedEmployees: item.selectedEmployees,
-          biayaMap: item.biayaMap,
-          createdBy,
-          updatedBy,
-          activityLogs: updatedLogs
-        },
-        type: "history"
-      }));
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveHistory(stripUndefined(preparedItem));
+        addIdToStorageSet("sppd_synced_history_ids", safeId);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.CREATE, `api/history/${safeId}`);
+      }
+      return;
+    }
 
-      await setDoc(doc(db, `activity_logs/${initialLog.id}`), stripUndefined(initialLog)).catch(() => {});
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, `history/${item.id}`);
+    if (auth.currentUser) {
+      try {
+        await setDoc(
+          doc(db, "history", safeId),
+          stripUndefined({
+            id: safeId,
+            date: (item.createdAt || now).slice(0, 50),
+            data: {
+              title: item.title,
+              suratData: item.suratData,
+              selectedEmployees: item.selectedEmployees,
+              biayaMap: item.biayaMap,
+              createdBy,
+              updatedBy,
+              activityLogs: updatedLogs,
+            },
+            type: "history",
+          })
+        );
+
+        await setDoc(doc(db, "activity_logs", initialLog.id), stripUndefined(initialLog)).catch(() => {});
+      } catch (e) {
+        handleFirestoreError(e, OperationType.CREATE, `history/${safeId}`);
+      }
     }
   },
 
-  update: async (id: string, updatedItem: HistoryItem, userEmail?: string, userName?: string, changeDescription?: string) => {
+  update: async (
+    id: string,
+    updatedItem: HistoryItem,
+    userEmail?: string,
+    userName?: string,
+    changeDescription?: string
+  ) => {
     const stamp = getCurrentUserStamp();
     const authorEmail = userEmail || stamp.email;
     const authorName = userName || stamp.name || authorEmail.split("@")[0];
     const now = new Date().toISOString();
+    const safeId = sanitizeDocId(id, "sppd");
 
     const updateLog: ActivityLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -745,16 +1236,16 @@ export const HistoryDB = {
       action: "update",
       userEmail: authorEmail,
       userName: authorName,
-      suratId: id,
+      suratId: safeId,
       noSurat: updatedItem.suratData?.noSurat || "",
-      title: updatedItem.title || "Draf Surat",
+      title: (updatedItem.title || "Draf Surat").slice(0, 300),
       description: changeDescription || `Surat diubah dan diperbarui oleh ${authorEmail}`,
       details: {
         totalBiaya: computeHistoryTotalBiaya(updatedItem),
         employeeCount: updatedItem.selectedEmployees?.length || 0,
         tujuan: updatedItem.suratData?.tempatTujuan || "",
-        tglBerangkat: updatedItem.suratData?.tglBerangkat || ""
-      }
+        tglBerangkat: updatedItem.suratData?.tglBerangkat || "",
+      },
     };
 
     const existingLogs = updatedItem.activityLogs || [];
@@ -763,127 +1254,165 @@ export const HistoryDB = {
     const updatedBy: UserStamp = {
       email: authorEmail,
       name: authorName,
-      timestamp: now
+      timestamp: now,
     };
 
     const finalItem: HistoryItem = {
       ...updatedItem,
+      id: safeId,
       updatedBy,
-      activityLogs: updatedLogs
+      activityLogs: updatedLogs,
     };
 
-    // Save to local storage immediately (upsert so missing IDs are never silently dropped)
     const current = getLocalHistory();
-    const foundIndex = current.findIndex(h => h.id === id);
-    const updated = foundIndex >= 0
-      ? current.map(h => h.id === id ? finalItem : h)
-      : [finalItem, ...current];
-    saveLocalHistory(updated);
+    const foundIndex = current.findIndex((h) => h.id === safeId);
+    const updated =
+      foundIndex >= 0
+        ? current.map((h) => (h.id === safeId ? finalItem : h))
+        : [finalItem, ...current];
+    removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+    saveLocalHistory(updated, true);
 
-    try {
-      await setDoc(doc(db, `history/${id}`), stripUndefined({
-        id: updatedItem.id,
-        date: updatedItem.createdAt || now,
-        data: {
-          title: updatedItem.title,
-          suratData: updatedItem.suratData,
-          selectedEmployees: updatedItem.selectedEmployees,
-          biayaMap: updatedItem.biayaMap,
-          createdBy: updatedItem.createdBy || { email: authorEmail, name: authorName, timestamp: updatedItem.createdAt || now },
-          updatedBy,
-          activityLogs: updatedLogs
-        },
-        type: "history"
-      }), { merge: true });
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveHistory(stripUndefined(finalItem));
+        addIdToStorageSet("sppd_synced_history_ids", safeId);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `api/history/${safeId}`);
+      }
+      return;
+    }
 
-      await setDoc(doc(db, `activity_logs/${updateLog.id}`), stripUndefined(updateLog)).catch(() => {});
-    } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, `history/${id}`);
+    if (auth.currentUser) {
+      try {
+        await setDoc(
+          doc(db, "history", safeId),
+          stripUndefined({
+            id: safeId,
+            date: (updatedItem.createdAt || now).slice(0, 50),
+            data: {
+              title: updatedItem.title,
+              suratData: updatedItem.suratData,
+              selectedEmployees: updatedItem.selectedEmployees,
+              biayaMap: updatedItem.biayaMap,
+              createdBy: updatedItem.createdBy || {
+                email: authorEmail,
+                name: authorName,
+                timestamp: updatedItem.createdAt || now,
+              },
+              updatedBy,
+              activityLogs: updatedLogs,
+            },
+            type: "history",
+          }),
+          { merge: true }
+        );
+
+        await setDoc(doc(db, "activity_logs", updateLog.id), stripUndefined(updateLog)).catch(() => {});
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `history/${safeId}`);
+      }
     }
   },
 
   delete: async (id: string, userEmail?: string, title?: string) => {
     const current = getLocalHistory();
-    const updated = current.filter(h => h.id !== id);
+    const updated = current.filter((h) => h.id !== id);
 
-    // Remove from isolated per-item key
     try {
       localStorage.removeItem(`sppd_hist_item_${id}`);
     } catch (e) {}
 
-    // Remove from IndexedDB
     deleteHistoryFromIndexedDB(id).catch(() => {});
+    addIdToStorageSet("sppd_deleted_history_ids", id);
+    removeIdFromStorageSet("sppd_synced_history_ids", id);
 
-    saveLocalHistory(updated);
+    saveLocalHistory(updated, true);
 
-    try {
-      const stamp = getCurrentUserStamp();
-      const authorEmail = userEmail || stamp.email;
-      const authorName = stamp.name || authorEmail.split("@")[0];
-      const now = new Date().toISOString();
-
-      const deleteLog: ActivityLog = {
-        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        timestamp: now,
-        action: "delete",
-        userEmail: authorEmail,
-        userName: authorName,
-        suratId: id,
-        title: title || "Surat Dihapus",
-        description: `Riwayat surat "${title || id}" dihapus oleh ${authorEmail}`
-      };
-
-      await setDoc(doc(db, `activity_logs/${deleteLog.id}`), stripUndefined(deleteLog)).catch(() => {});
-      await deleteDoc(doc(db, `history/${id}`));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, `history/${id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.deleteHistory(id);
+        removeIdFromStorageSet("sppd_deleted_history_ids", id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `api/history/${id}`);
+      }
+      return;
     }
-  }
+
+    if (auth.currentUser) {
+      try {
+        const stamp = getCurrentUserStamp();
+        const authorEmail = userEmail || stamp.email;
+        const authorName = stamp.name || authorEmail.split("@")[0];
+        const now = new Date().toISOString();
+
+        const deleteLog: ActivityLog = {
+          id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          timestamp: now,
+          action: "delete",
+          userEmail: authorEmail,
+          userName: authorName,
+          suratId: id,
+          title: (title || "Surat Dihapus").slice(0, 300),
+          description: `Riwayat surat "${title || id}" dihapus oleh ${authorEmail}`,
+        };
+
+        await setDoc(doc(db, "activity_logs", deleteLog.id), stripUndefined(deleteLog)).catch(() => {});
+        await deleteDoc(doc(db, "history", id));
+        removeIdFromStorageSet("sppd_deleted_history_ids", id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `history/${id}`);
+      }
+    }
+  },
 };
 
 export const ActivityLogDB = {
   subscribe: (callback: (logs: ActivityLog[]) => void) => {
-    // Read from recent history logs
     const history = getLocalHistory();
-    const logs: ActivityLog[] = history.flatMap(h => h.activityLogs || []);
+    const logs: ActivityLog[] = history.flatMap((h) => h.activityLogs || []);
     logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     callback(logs);
 
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `activity_logs`), limit(100));
-      unsub = onSnapshot(q, (snapshot) => {
-        const remoteLogs: ActivityLog[] = [];
-        snapshot.forEach(doc => {
-          remoteLogs.push(doc.data() as ActivityLog);
-        });
-        remoteLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-        if (remoteLogs.length > 0) {
-          callback(remoteLogs);
-        }
-      }, () => {});
-    } catch (e) {}
-
-    return () => unsub();
+    return bindAuthFirestoreListener(() => {
+      const q = query(collection(db, "activity_logs"), limit(100));
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          const remoteLogs: ActivityLog[] = [];
+          snapshot.forEach((d) => {
+            remoteLogs.push(d.data() as ActivityLog);
+          });
+          remoteLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+          if (remoteLogs.length > 0) {
+            callback(remoteLogs);
+          }
+        },
+        () => {}
+      );
+    });
   },
   add: async (log: ActivityLog) => {
     try {
-      await setDoc(doc(db, `activity_logs/${log.id}`), stripUndefined(log));
+      await setDoc(doc(db, "activity_logs", sanitizeDocId(log.id, "log")), stripUndefined(log));
     } catch (e) {}
-  }
+  },
 };
 
 /**
  * Isolated user auto-save scratchpad manager.
  */
 export const DraftDB = {
-  saveUserDraft: async (userId: string, draft: {
-    suratData: any;
-    selectedEmployees: Employee[];
-    biayaMap: Record<string, any>;
-  }) => {
+  saveUserDraft: async (
+    userId: string,
+    draft: {
+      suratData: any;
+      selectedEmployees: Employee[];
+      biayaMap: Record<string, any>;
+    }
+  ) => {
     if (!userId) return;
-    const docId = `draft_${userId}`;
+    const docId = sanitizeDocId(`draft_${userId}`, "draft");
     const now = new Date().toISOString();
     const draftPayload = {
       id: docId,
@@ -894,20 +1423,25 @@ export const DraftDB = {
       biayaMap: draft.biayaMap || {},
       activeTemplateId: "default",
       createdAt: now,
-      lastModifiedBy: auth.currentUser?.email || "Pengguna"
+      lastModifiedBy: auth.currentUser?.email || "Pengguna",
     };
 
     try {
       localStorage.setItem(`sppd_draft_${userId}`, JSON.stringify(draftPayload));
     } catch (e) {}
 
+    if (!auth.currentUser) return;
+
     try {
-      await setDoc(doc(db, `history/${docId}`), stripUndefined({
-        id: docId,
-        date: now,
-        data: draftPayload,
-        type: "history"
-      }));
+      await setDoc(
+        doc(db, "history", docId),
+        stripUndefined({
+          id: docId,
+          date: now.slice(0, 50),
+          data: draftPayload,
+          type: "history",
+        })
+      );
     } catch (e) {}
   },
 
@@ -918,9 +1452,11 @@ export const DraftDB = {
       if (local) return JSON.parse(local);
     } catch (e) {}
 
+    if (!auth.currentUser) return null;
+
     try {
-      const docId = `draft_${userId}`;
-      const snap = await getDoc(doc(db, `history/${docId}`));
+      const docId = sanitizeDocId(`draft_${userId}`, "draft");
+      const snap = await getDoc(doc(db, "history", docId));
       if (snap.exists()) {
         const d = snap.data();
         return d.data || null;
@@ -934,32 +1470,55 @@ export const DraftDB = {
     try {
       localStorage.removeItem(`sppd_draft_${userId}`);
     } catch (e) {}
+    if (!auth.currentUser) return;
     try {
-      const docId = `draft_${userId}`;
-      await deleteDoc(doc(db, `history/${docId}`));
+      const docId = sanitizeDocId(`draft_${userId}`, "draft");
+      await deleteDoc(doc(db, "history", docId));
     } catch (e) {}
-  }
+  },
 };
 
 export const BackupDB = {
   exportAllData: async () => {
     try {
+      if (hasServerToken()) {
+        const [empRes, histRes, confRes] = await Promise.all([
+          ServerAPI.listEmployees().catch(() => null),
+          ServerAPI.listHistory().catch(() => null),
+          ServerAPI.listConfigs().catch(() => null),
+        ]);
+        const employees = empRes?.employees?.length ? empRes.employees : getLocalEmployees();
+        const history = histRes?.history?.length ? histRes.history : getLocalHistory();
+        const configs = confRes?.configs || getLocalConfigs();
+        return {
+          exportedAt: new Date().toISOString(),
+          version: "1.0",
+          employees,
+          history,
+          configs,
+        };
+      }
+
       const [empSnap, histSnap, confSnap] = await Promise.all([
-        getDocs(collection(db, 'employees')).catch(() => null),
-        getDocs(collection(db, 'history')).catch(() => null),
-        getDocs(collection(db, 'configs')).catch(() => null)
+        getDocs(collection(db, "employees")).catch(() => null),
+        getDocs(collection(db, "history")).catch(() => null),
+        getDocs(collection(db, "configs")).catch(() => null),
       ]);
 
-      const employees = empSnap ? empSnap.docs.map(d => d.data()) : getLocalEmployees();
-      const history = histSnap ? histSnap.docs.map(d => d.data()).filter(d => !d.id?.startsWith("draft_") && !d.id?.startsWith("auto-save-draft")) : getLocalHistory();
-      const configs = confSnap ? confSnap.docs.map(d => d.data()) : [];
+      const employees = empSnap ? empSnap.docs.map((d) => d.data()) : getLocalEmployees();
+      const history = histSnap
+        ? histSnap.docs
+            .map((d) => d.data())
+            .filter((d) => !d.id?.startsWith("draft_") && !d.id?.startsWith("auto-save-draft"))
+        : getLocalHistory();
+      const configs = confSnap ? confSnap.docs.map((d) => d.data()) : [];
 
       return {
         exportedAt: new Date().toISOString(),
         version: "1.0",
         employees: employees.length > 0 ? employees : getLocalEmployees(),
         history: history.length > 0 ? history : getLocalHistory(),
-        configs
+        configs,
       };
     } catch (e) {
       return {
@@ -967,10 +1526,10 @@ export const BackupDB = {
         version: "1.0",
         employees: getLocalEmployees(),
         history: getLocalHistory(),
-        configs: []
+        configs: [],
       };
     }
-  }
+  },
 };
 
 export interface SuratConfigItem {
@@ -1006,59 +1565,143 @@ export const ConfigDB = {
     };
     window.addEventListener("sppd_configs_updated", onUpdate);
 
-    let unsub = () => {};
-    try {
-      const q = query(collection(db, `configs`));
-      unsub = onSnapshot(q, (snapshot) => {
-        const remoteConfigs: SuratConfigItem[] = [];
-        snapshot.forEach(doc => remoteConfigs.push({ ...doc.data() } as SuratConfigItem));
-        if (remoteConfigs.length > 0) {
+    const unsubDual = bindDualListener(
+      () => {
+        const q = query(collection(db, "configs"));
+        return onSnapshot(
+          q,
+          (snapshot) => {
+            const remoteConfigs: SuratConfigItem[] = [];
+            snapshot.forEach((d) => remoteConfigs.push({ ...d.data() } as SuratConfigItem));
+            const isAuthoritative = !snapshot.metadata.fromCache;
+            if (isAuthoritative || remoteConfigs.length > 0) {
+              const deletedIds = getIdSetFromStorage("sppd_deleted_config_ids");
+              const prevSyncedIds = getIdSetFromStorage("sppd_synced_config_ids");
+              const remoteIds = new Set(remoteConfigs.map((r) => r.id).filter(Boolean));
+
+              const localNow = getLocalConfigs();
+              const mergedMap = new Map<string, SuratConfigItem>();
+              localNow.forEach((c) => {
+                if (!c?.id) return;
+                if (deletedIds.has(c.id)) return;
+                if (isAuthoritative && prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
+                mergedMap.set(c.id, c);
+              });
+              remoteConfigs.forEach((c) => {
+                if (c?.id && !deletedIds.has(c.id)) mergedMap.set(c.id, c);
+              });
+              const merged = Array.from(mergedMap.values());
+              if (isAuthoritative) {
+                saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
+              }
+              saveLocalConfigs(merged);
+              callback(merged);
+            }
+          },
+          () => {}
+        );
+      },
+      async () => {
+        try {
+          const res = await ServerAPI.listConfigs();
+          const remoteConfigs: SuratConfigItem[] = Array.isArray(res.configs) ? res.configs : [];
+          const deletedIds = getIdSetFromStorage("sppd_deleted_config_ids");
+          const prevSyncedIds = getIdSetFromStorage("sppd_synced_config_ids");
+          const remoteIds = new Set(remoteConfigs.map((r) => r.id).filter(Boolean));
+
           const localNow = getLocalConfigs();
           const mergedMap = new Map<string, SuratConfigItem>();
-          localNow.forEach(c => { if (c?.id) mergedMap.set(c.id, c); });
-          remoteConfigs.forEach(c => { if (c?.id) mergedMap.set(c.id, c); });
+          localNow.forEach((c) => {
+            if (!c?.id) return;
+            if (deletedIds.has(c.id)) return;
+            if (prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
+            mergedMap.set(c.id, c);
+          });
+          remoteConfigs.forEach((c) => {
+            if (c?.id && !deletedIds.has(c.id)) mergedMap.set(c.id, c);
+          });
           const merged = Array.from(mergedMap.values());
+          saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
           saveLocalConfigs(merged);
           callback(merged);
-        }
-      }, () => {});
-    } catch (e) {}
+
+          for (const loc of merged) {
+            if (loc?.id && !remoteIds.has(loc.id) && !prevSyncedIds.has(loc.id)) {
+              ServerAPI.saveConfig(stripUndefined(loc))
+                .then(() => addIdToStorageSet("sppd_synced_config_ids", loc.id))
+                .catch(() => {});
+            }
+          }
+        } catch {}
+      }
+    );
 
     return () => {
       window.removeEventListener("sppd_configs_updated", onUpdate);
-      unsub();
+      unsubDual();
     };
   },
   add: async (config: SuratConfigItem) => {
+    const safeConfig: SuratConfigItem = {
+      id: sanitizeDocId(config.id, "cfg"),
+      name: (config.name || "Konfigurasi").trim().slice(0, 200),
+      suratData: config.suratData || {},
+    };
     const current = getLocalConfigs();
-    const existingIdx = current.findIndex(c => c.id === config.id);
-    const updated = existingIdx >= 0
-      ? current.map(c => c.id === config.id ? config : c)
-      : [config, ...current];
+    const existingIdx = current.findIndex((c) => c.id === safeConfig.id);
+    const updated =
+      existingIdx >= 0
+        ? current.map((c) => (c.id === safeConfig.id ? safeConfig : c))
+        : [safeConfig, ...current];
+    removeIdFromStorageSet("sppd_deleted_config_ids", safeConfig.id);
     saveLocalConfigs(updated);
 
-    try {
-      await setDoc(doc(db, `configs/${config.id}`), stripUndefined({ ...config }));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.WRITE, `configs/${config.id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveConfig(stripUndefined(safeConfig));
+        addIdToStorageSet("sppd_synced_config_ids", safeConfig.id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `api/configs/${safeConfig.id}`);
+      }
+      return;
+    }
+
+    if (auth.currentUser) {
+      try {
+        await setDoc(doc(db, "configs", safeConfig.id), stripUndefined({ ...safeConfig }));
+        addIdToStorageSet("sppd_synced_config_ids", safeConfig.id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `configs/${safeConfig.id}`);
+      }
     }
   },
   delete: async (id: string) => {
     const current = getLocalConfigs();
-    const updated = current.filter(c => c.id !== id);
+    const updated = current.filter((c) => c.id !== id);
+    addIdToStorageSet("sppd_deleted_config_ids", id);
+    removeIdFromStorageSet("sppd_synced_config_ids", id);
     saveLocalConfigs(updated);
 
-    try {
-      await deleteDoc(doc(db, `configs/${id}`));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, `configs/${id}`);
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.deleteConfig(id);
+        removeIdFromStorageSet("sppd_deleted_config_ids", id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `api/configs/${id}`);
+      }
+      return;
     }
-  }
+
+    if (auth.currentUser) {
+      try {
+        await deleteDoc(doc(db, "configs", id));
+        removeIdFromStorageSet("sppd_deleted_config_ids", id);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `configs/${id}`);
+      }
+    }
+  },
 };
-
-import { TemplateStorage, TemplateItem } from './template-storage';
-
-export type { TemplateItem };
 
 export const TemplateDB = {
   subscribe: (callback: (data: TemplateItem[]) => void) => {
@@ -1067,10 +1710,68 @@ export const TemplateDB = {
   add: async (template: TemplateItem) => {
     await TemplateStorage.save(template);
   },
+  saveWithStatus: async (template: TemplateItem): Promise<SaveTemplateResult> => {
+    return TemplateStorage.saveWithStatus(template);
+  },
   update: async (id: string, name: string) => {
     await TemplateStorage.updateName(id, name);
   },
   delete: async (id: string) => {
     await TemplateStorage.delete(id);
-  }
+  },
+  syncWithCloud: async () => {
+    return TemplateStorage.syncWithCloud();
+  },
+  clearLocalCache: async () => {
+    return TemplateStorage.clearLocalCache();
+  },
 };
+
+/**
+ * Clears all sensitive browser-cached SPPD data, employee lists, drafts, history, and templates on logout
+ * so shared laptops/PCs never retain private data for the next visitor.
+ */
+export async function clearAllLocalSessionCaches(): Promise<void> {
+  lastSavedHistoryFingerprint = "";
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const exactKeys = [
+        "sppd_local_auth_user",
+        "sppd_employees",
+        "sppd_employees_backup",
+        "sppd_history",
+        "sppd_history_backup",
+        "sppd_configs",
+        "sppd_user_roles",
+        "sppd_suratData",
+        "sppd_selectedEmployees",
+        "sppd_biayaMap",
+        "sppd_activeHistoryId",
+        "sppd_show_master_menu",
+        "sppd_deleted_template_ids",
+        "sppd_deleted_history_ids",
+        "sppd_synced_history_ids",
+        "sppd_deleted_config_ids",
+        "sppd_synced_config_ids",
+      ];
+      exactKeys.forEach((k) => localStorage.removeItem(k));
+
+      const dynamicKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith("sppd_hist_item_") ||
+            key.startsWith("sppd_draft_") ||
+            key.startsWith("sppd_tpl_"))
+        ) {
+          dynamicKeys.push(key);
+        }
+      }
+      dynamicKeys.forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  await clearHistoryIndexedDB();
+  await TemplateStorage.clearLocalCache();
+}

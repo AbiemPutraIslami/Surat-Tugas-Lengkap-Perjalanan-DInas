@@ -5,13 +5,13 @@
       "description": "Employee details",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "nama": { "type": "string" },
-        "nip": { "type": "string" },
-        "pangkat": { "type": "string" },
-        "golongan": { "type": "string" },
-        "jabatan": { "type": "string" },
-        "bidang": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "maxLength": 200 },
+        "nip": { "type": "string", "maxLength": 100 },
+        "pangkat": { "type": "string", "maxLength": 100 },
+        "golongan": { "type": "string", "maxLength": 100 },
+        "jabatan": { "type": "string", "maxLength": 100 },
+        "bidang": { "type": "string", "maxLength": 100 }
       },
       "required": ["id", "nama", "nip", "pangkat", "jabatan"]
     },
@@ -20,34 +20,47 @@
       "description": "History of generated SPPD",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "date": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 50 },
         "data": { "type": "object" },
-        "type": { "type": "string" }
+        "type": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "date", "data", "type"]
     },
     "templateItem": {
       "title": "Template Item",
-      "description": "Word docx template content",
+      "description": "Word docx template content or chunked manifest",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "content": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 1000000 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" }
       },
       "required": ["id", "name", "content"]
+    },
+    "templateChunk": {
+      "title": "Template Chunk",
+      "description": "Chunked base64 segment for large Word templates",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 900000 }
+      },
+      "required": ["index", "data"]
     },
     "activityLog": {
       "title": "Activity Log",
       "description": "Log of user actions on letters and drafts",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "timestamp": { "type": "string" },
-        "action": { "type": "string" },
-        "userEmail": { "type": "string" },
-        "title": { "type": "string" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "action": { "type": "string", "maxLength": 50 },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "title": { "type": "string", "maxLength": 300 }
       },
       "required": ["id", "timestamp", "action", "userEmail", "title"]
     },
@@ -56,19 +69,31 @@
       "description": "Role of the user",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "email": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
         "role": { "type": "string", "enum": ["admin", "user", "viewer"] }
       },
       "required": ["id", "email", "role"]
+    },
+    "allowedEmail": {
+      "title": "Allowed Email",
+      "description": "Pre-authorized email allowlist managed by admin",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "addedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["email", "role"]
     },
     "configItem": {
       "title": "Config Item",
       "description": "Presets and saved surat settings",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
         "suratData": { "type": "object" }
       },
       "required": ["id", "name", "suratData"]
@@ -87,6 +112,10 @@
       "schema": { "$ref": "#/entities/templateItem" },
       "description": "Global template data"
     },
+    "/templates/{templateId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/templateChunk" },
+      "description": "Large template base64 chunks"
+    },
     "/configs/{configId}": {
       "schema": { "$ref": "#/entities/configItem" },
       "description": "Preset configuration settings"
@@ -98,6 +127,10 @@
     "/userRoles/{userId}": {
       "schema": { "$ref": "#/entities/userRole" },
       "description": "User role assignment"
+    },
+    "/allowedEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/allowedEmail" },
+      "description": "Pre-authorized user email allowlist"
     }
   }
 }

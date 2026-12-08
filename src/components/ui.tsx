@@ -78,24 +78,32 @@ export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttribute
 );
 Label.displayName = "Label";
 
-export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "outline" | "destructive" | "ghost" }>(
-  ({ className, variant = "default", ...props }, ref) => {
-    return (
-      <button
-        ref={ref}
-        className={cn(
-          "inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:focus-visible:ring-blue-400/30 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2",
-          variant === "default" && "bg-slate-900 dark:bg-white text-slate-50 dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-100",
-          variant === "outline" && "border border-slate-200/80 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 text-slate-700 dark:text-slate-300",
-          variant === "ghost" && "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
-          variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-600 dark:hover:bg-red-600",
-          className
-        )}
-        {...props}
-      />
-    );
+export const Button = React.forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: "default" | "outline" | "destructive" | "ghost";
+    size?: "default" | "sm" | "lg" | "icon";
   }
-);
+>(({ className, variant = "default", size = "default", ...props }, ref) => {
+  return (
+    <button
+      ref={ref}
+      className={cn(
+        "inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:focus-visible:ring-blue-400/30 disabled:pointer-events-none disabled:opacity-50",
+        size === "default" && "h-9 px-4 py-2",
+        size === "sm" && "h-8 px-3 text-xs",
+        size === "lg" && "h-10 px-6 text-sm",
+        size === "icon" && "h-9 w-9 p-0",
+        variant === "default" && "bg-slate-900 dark:bg-white text-slate-50 dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-100",
+        variant === "outline" && "border border-slate-200/80 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 text-slate-700 dark:text-slate-300",
+        variant === "ghost" && "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+        variant === "destructive" && "bg-red-500 text-slate-50 shadow-sm hover:bg-red-600 dark:hover:bg-red-600",
+        className
+      )}
+      {...props}
+    />
+  );
+});
 Button.displayName = "Button";
 
 export interface ConfirmDialogProps {

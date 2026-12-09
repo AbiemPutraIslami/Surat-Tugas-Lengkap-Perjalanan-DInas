@@ -379,6 +379,21 @@ export function TemplateGeneratorCard({
                   </div>
                 </div>
               </div>
+
+              <div className="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 rounded-md p-2.5">
+                <div className="font-semibold text-indigo-900 dark:text-indigo-200 mb-1">
+                  Tag Laporan Hasil Kunjungan Kerja (Paragraf Otomatis)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-indigo-800 dark:text-indigo-300 font-mono">
+                  <div>{"{hasil_kunjungan}"} : Hasil kunjungan</div>
+                  <div>{"{permasalahan}"} : Permasalahan</div>
+                  <div>{"{penyelesaian}"} : Penyelesaian</div>
+                  <div>{"{saran}"} : Saran-saran</div>
+                </div>
+                <div className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-1 font-sans">
+                  Tempel tag di atas langsung setelah tanda titik dua (:) pada template Laporan Hasil Kunjungan Kerja.
+                </div>
+              </div>
             </div>
           </div>
         </details>

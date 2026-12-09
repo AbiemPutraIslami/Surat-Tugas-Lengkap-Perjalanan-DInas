@@ -290,6 +290,11 @@ export const generateWord = async (
     }
 
     const ketuaPangkatGol = formatPangkatGol(ketua.pangkat, ketua.golongan);
+    const laporan = surat.laporan;
+    const hasilKunjungan = (laporan?.hasilKunjungan || "").trim();
+    const permasalahan = (laporan?.permasalahan || "").trim();
+    const penyelesaian = (laporan?.penyelesaian || "").trim();
+    const saran = (laporan?.saran || "").trim();
 
     const data: Record<string, any> = {
       nosurat: surat.noSurat || "........",
@@ -299,6 +304,16 @@ export const generateWord = async (
       tempat: surat.tempat || "........",
       tujuan: surat.tempatTujuan || "........",
       kode_rekening: kodeRekening,
+      hasil_kunjungan: hasilKunjungan,
+      hasilkunjungan: hasilKunjungan,
+      hasil: hasilKunjungan,
+      permasalahan: permasalahan,
+      masalah: permasalahan,
+      penyelesaian: penyelesaian,
+      solusi: penyelesaian,
+      saran: saran,
+      saran_saran: saran,
+      saransaran: saran,
       tgl_berangkat: formatTanggal(surat.tglBerangkat) || "........",
       tgl_kembali: formatTanggal(surat.tglKembali) || "........",
       tgl_kwitansi: formatTanggal(surat.tglKembali) || "........",

@@ -231,4 +231,29 @@ export const ServerAPI = {
     apiRequest<{ deleted: boolean }>(`/api/configs/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+
+  // AI Laporan Kunjungan Kerja
+  generateLaporan: (payload: {
+    maksudPerjalanan: string;
+    asalSurat?: string;
+    tempat?: string;
+    tempatTujuan?: string;
+    tglBerangkat?: string;
+    tglKembali?: string;
+    durasi?: number;
+    catatanTambahan?: string;
+    pegawai?: Array<{ nama: string; jabatan?: string; bidang?: string }>;
+  }) =>
+    apiRequest<{
+      laporan: {
+        hasilKunjungan: string;
+        permasalahan: string;
+        penyelesaian: string;
+        saran: string;
+      };
+      sources?: Array<{ title: string; uri: string }>;
+    }>("/api/generate-laporan", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

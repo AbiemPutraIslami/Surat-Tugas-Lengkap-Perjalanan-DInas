@@ -2,11 +2,13 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
-import { getPenggunaAnggaran, getPPTK, parseLocalDate } from "@/lib/utils";
+import { getPenggunaAnggaran, getPPTK, parseLocalDate, calculateDuration } from "@/lib/utils";
 import { isJawaTimurDestination, isJemberDestination } from "@/lib/rate-standards";
+import { ServerAPI } from "@/lib/server-api";
 import { PPTKSelector } from "./PPTKSelector";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
+import { LaporanKunjunganCard } from "./LaporanKunjunganCard";
 import { 
   FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
   Save, BookOpen, ArrowRight, Sparkles, 
@@ -62,6 +64,8 @@ export function TabSuratTugas({
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const [isSyncingTemplates, setIsSyncingTemplates] = useState(false);
+  const [isGeneratingLaporan, setIsGeneratingLaporan] = useState(false);
+  const [autoGenerateLaporanOnDownload, setAutoGenerateLaporanOnDownload] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
@@ -336,6 +340,65 @@ export function TabSuratTugas({
     setEditingTemplateId(null);
   };
 
+  const buildGeneratedLaporanSurat = async (sourceSurat: SuratData): Promise<SuratData> => {
+    const durasi = calculateDuration(sourceSurat.tglBerangkat, sourceSurat.tglKembali);
+    const res = await ServerAPI.generateLaporan({
+      maksudPerjalanan: sourceSurat.maksudPerjalanan || "",
+      asalSurat: sourceSurat.asalSurat || "",
+      tempat: sourceSurat.tempat || "",
+      tempatTujuan: sourceSurat.tempatTujuan || "",
+      tglBerangkat: sourceSurat.tglBerangkat || "",
+      tglKembali: sourceSurat.tglKembali || "",
+      durasi,
+      catatanTambahan: sourceSurat.laporan?.catatanTambahan || "",
+      pegawai: selectedEmployees.map((emp) => ({
+        nama: emp.nama,
+        jabatan: emp.jabatan,
+        bidang: emp.bidang,
+      })),
+    });
+
+    return {
+      ...sourceSurat,
+      laporan: {
+        hasilKunjungan: res.laporan.hasilKunjungan,
+        permasalahan: res.laporan.permasalahan,
+        penyelesaian: res.laporan.penyelesaian,
+        saran: res.laporan.saran,
+        catatanTambahan: sourceSurat.laporan?.catatanTambahan || "",
+        generatedAt: new Date().toISOString(),
+        sources: res.sources || [],
+      },
+    };
+  };
+
+  const handleGenerateLaporan = async () => {
+    if (!suratData.maksudPerjalanan?.trim() && !suratData.tempat?.trim() && !suratData.tempatTujuan?.trim()) {
+      toast.warning("Data Perjalanan Belum Lengkap", {
+        description: "Isi minimal Maksud Perjalanan Dinas atau Tempat Tujuan terlebih dahulu.",
+      });
+      return;
+    }
+
+    setIsGeneratingLaporan(true);
+    const toastId = toast.loading("Mencari acuan Google & menyusun Laporan Kunjungan...");
+    try {
+      const updatedSurat = await buildGeneratedLaporanSurat(suratData);
+      setSuratData(updatedSurat);
+      toast.success("Laporan Kunjungan Berhasil Disusun", {
+        id: toastId,
+        description: "Paragraf Hasil Kunjungan, Permasalahan, Penyelesaian, dan Saran siap digunakan.",
+      });
+    } catch (err: any) {
+      toast.error("Gagal Menyusun Laporan Otomatis", {
+        id: toastId,
+        description: err?.message || "Terjadi kendala saat menghubungi layanan AI.",
+      });
+    } finally {
+      setIsGeneratingLaporan(false);
+    }
+  };
+
   const handleGenerate = async () => {
     if (!templateFile) {
       toast.error("Template Word Belum Diunggah", {
@@ -368,17 +431,50 @@ export function TabSuratTugas({
     setIsGeneratingWord(true);
 
     try {
+      let suratToRender: SuratData = suratData;
+      const lap = suratData.laporan;
+      const isLaporanIncomplete =
+        !lap?.hasilKunjungan?.trim() ||
+        !lap?.permasalahan?.trim() ||
+        !lap?.penyelesaian?.trim() ||
+        !lap?.saran?.trim();
+      const hasTopicContext = Boolean(
+        suratData.maksudPerjalanan?.trim() || suratData.tempat?.trim() || suratData.tempatTujuan?.trim()
+      );
+
+      if (autoGenerateLaporanOnDownload && isLaporanIncomplete && hasTopicContext) {
+        toast.loading("Mencari acuan & melengkapi Laporan Kunjungan otomatis...", { id: toastId });
+        setIsGeneratingLaporan(true);
+        try {
+          const generatedSurat = await buildGeneratedLaporanSurat(suratData);
+          suratToRender = {
+            ...generatedSurat,
+            laporan: {
+              ...generatedSurat.laporan!,
+              hasilKunjungan: lap?.hasilKunjungan?.trim() || generatedSurat.laporan!.hasilKunjungan,
+              permasalahan: lap?.permasalahan?.trim() || generatedSurat.laporan!.permasalahan,
+              penyelesaian: lap?.penyelesaian?.trim() || generatedSurat.laporan!.penyelesaian,
+              saran: lap?.saran?.trim() || generatedSurat.laporan!.saran,
+            },
+          };
+          setSuratData(suratToRender);
+        } finally {
+          setIsGeneratingLaporan(false);
+        }
+      }
+
+      toast.loading("Menyusun file Word (.docx)...", { id: toastId });
       let buffer: ArrayBuffer;
       if (typeof templateFile.content === 'string') {
         buffer = base64ToArrayBuffer(templateFile.content);
       } else {
         buffer = templateFile.content;
       }
-      await generateWord(buffer, suratData, selectedEmployees);
+      await generateWord(buffer, suratToRender, selectedEmployees);
 
       // Auto-save generated document into HistoryDB (update existing if already active to avoid duplicates)
       try {
-        const title = `${suratData.maksudPerjalanan || "Surat Tugas"} - ${suratData.tempatTujuan || "Dinas"}`;
+        const title = `${suratToRender.maksudPerjalanan || "Surat Tugas"} - ${suratToRender.tempatTujuan || "Dinas"}`;
         const isExistingHistory = Boolean(
           activeHistoryId && !activeHistoryId.startsWith("auto-save-draft") && !activeHistoryId.startsWith("draft_")
         );
@@ -392,7 +488,7 @@ export function TabSuratTugas({
             id: activeHistoryId,
             createdAt: existingMeta?.createdAt || new Date().toISOString(),
             title,
-            suratData: { ...suratData },
+            suratData: { ...suratToRender },
             selectedEmployees: [...selectedEmployees],
             biayaMap: biayaMap || {},
             createdBy: existingMeta?.createdBy,
@@ -404,7 +500,7 @@ export function TabSuratTugas({
             id: historyId,
             createdAt: new Date().toISOString(),
             title: title,
-            suratData: { ...suratData },
+            suratData: { ...suratToRender },
             selectedEmployees: [...selectedEmployees],
             biayaMap: biayaMap || {}
           }, email);
@@ -416,7 +512,7 @@ export function TabSuratTugas({
 
       toast.success("Dokumen Berhasil Dibuat", {
         id: toastId,
-        description: "Surat tugas telah diproses, diunduh, dan dicatat di Riwayat."
+        description: "Surat tugas & laporan kunjungan telah diproses, diunduh, dan dicatat di Riwayat."
       });
     } catch (err: any) {
       toast.error("Generasi Dokumen Gagal", {
@@ -854,6 +950,16 @@ export function TabSuratTugas({
             )}
           </CardContent>
         </Card>
+
+        <LaporanKunjunganCard
+          suratData={suratData}
+          setSuratData={setSuratData}
+          isGeneratingLaporan={isGeneratingLaporan}
+          autoGenerateOnDownload={autoGenerateLaporanOnDownload}
+          setAutoGenerateOnDownload={setAutoGenerateLaporanOnDownload}
+          onGenerateLaporan={handleGenerateLaporan}
+          readOnly={isViewer}
+        />
       </div>
     </div>
 

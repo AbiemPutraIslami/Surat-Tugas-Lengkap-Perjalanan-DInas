@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import express, { Request, Response, NextFunction } from "express";
 import path from "path";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import {
   SessionPayload,
   UserRole,
@@ -631,6 +631,95 @@ async function startServer() {
     res.json({ deleted: true });
   });
 
+  function createGeminiClient(): GoogleGenAI | null {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return null;
+    return new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+  }
+
+  function cleanLaporanParagraph(raw: unknown): string {
+    if (typeof raw !== "string") return "";
+    return raw
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/__(.*?)__/g, "$1")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/^\s*[-*•]\s+/gm, "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function parseLaporanResponse(rawText: string): {
+    hasilKunjungan: string;
+    permasalahan: string;
+    penyelesaian: string;
+    saran: string;
+  } | null {
+    const cleaned = rawText
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      const hasilKunjungan = cleanLaporanParagraph(parsed?.hasilKunjungan);
+      const permasalahan = cleanLaporanParagraph(parsed?.permasalahan);
+      const penyelesaian = cleanLaporanParagraph(parsed?.penyelesaian);
+      const saran = cleanLaporanParagraph(parsed?.saran);
+      if (!hasilKunjungan && !permasalahan && !penyelesaian && !saran) {
+        return null;
+      }
+      return {
+        hasilKunjungan,
+        permasalahan,
+        penyelesaian,
+        saran,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function generateContentWithRetry(
+    ai: GoogleGenAI,
+    params: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
+    maxAttempts: number = 2
+  ) {
+    let lastError: any;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await ai.models.generateContent(params);
+      } catch (err: any) {
+        lastError = err;
+        const msg = String(err?.message || "");
+        const status = err?.status || err?.code;
+        const isTransient =
+          status === 429 ||
+          status === 500 ||
+          status === 503 ||
+          msg.includes("503") ||
+          msg.includes("429") ||
+          msg.includes("UNAVAILABLE");
+        if (!isTransient || attempt === maxAttempts) {
+          throw err;
+        }
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+      }
+    }
+    throw lastError;
+  }
+
   // AI Description Generation API Route (Server-side Gemini)
   app.post("/api/generate-description", requireAuthorized, async (req, res) => {
     try {
@@ -639,28 +728,162 @@ async function startServer() {
         return res.status(400).json({ error: "Parameter 'text' wajib diisi." });
       }
 
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
+      const ai = createGeminiClient();
+      if (!ai) {
         return res.status(500).json({
           error: "GEMINI_API_KEY belum dikonfigurasi pada server.",
-          fallback: text,
         });
       }
 
-      const ai = new GoogleGenAI({ apiKey });
-      const prompt = `Saya sedang membuat Surat Tugas perjalanan dinas. Judul singkat perjalanan dinas ini adalah: "${text}". Tolong kembangkan judul singkat ini menjadi deskripsi "Maksud Perjalanan Dinas" yang lebih resmi, formal, dan pantas untuk dokumen pemerintahan/perusahaan. Kembalikan HANYA teks hasilnya tanpa tanda kutip, maksimal 1 kalimat panjang atau 2 kalimat singkat.`;
+      const prompt = `Saya sedang membuat Surat Tugas perjalanan dinas. Judul singkat perjalanan dinas ini adalah: "${text.slice(0, 500)}". Tolong kembangkan judul singkat ini menjadi deskripsi "Maksud Perjalanan Dinas" yang lebih resmi, formal, dan pantas untuk dokumen pemerintahan/perusahaan. Kembalikan HANYA teks hasilnya tanpa tanda kutip, maksimal 1 kalimat panjang atau 2 kalimat singkat.`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+      const response = await generateContentWithRetry(ai, {
+        model: "gemini-4-hydrogen",
         contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
       });
 
-      const generatedText = response.text ? response.text.trim() : text;
+      const generatedText = response.text ? response.text.trim() : "";
+      if (!generatedText) {
+        return res.status(502).json({ error: "Model AI tidak mengembalikan teks deskripsi." });
+      }
       return res.json({ result: generatedText });
     } catch (err: any) {
-      console.error("Gemini API Error:", err);
+      console.error("Gemini Description API Error:", err);
       return res.status(500).json({
-        error: err.message || "Gagal mengembangkan deskripsi perjalanan dinas.",
+        error: err?.message || "Gagal mengembangkan deskripsi perjalanan dinas.",
+      });
+    }
+  });
+
+  // AI Travel Visit Report Generation API Route (Server-side Gemini + Google Search Grounding)
+  app.post("/api/generate-laporan", requireAuthorized, async (req, res) => {
+    try {
+      const body = req.body || {};
+      const maksudPerjalanan =
+        typeof body.maksudPerjalanan === "string" ? body.maksudPerjalanan.trim().slice(0, 1000) : "";
+      const asalSurat =
+        typeof body.asalSurat === "string" ? body.asalSurat.trim().slice(0, 300) : "";
+      const tempat =
+        typeof body.tempat === "string" ? body.tempat.trim().slice(0, 300) : "";
+      const tempatTujuan =
+        typeof body.tempatTujuan === "string" ? body.tempatTujuan.trim().slice(0, 200) : "";
+      const tglBerangkat =
+        typeof body.tglBerangkat === "string" ? body.tglBerangkat.trim().slice(0, 50) : "";
+      const tglKembali =
+        typeof body.tglKembali === "string" ? body.tglKembali.trim().slice(0, 50) : "";
+      const durasi =
+        typeof body.durasi === "number" && Number.isFinite(body.durasi) ? body.durasi : 1;
+      const catatanTambahan =
+        typeof body.catatanTambahan === "string" ? body.catatanTambahan.trim().slice(0, 800) : "";
+      const pegawaiList = Array.isArray(body.pegawai)
+        ? body.pegawai
+            .slice(0, 20)
+            .map((p: any) => ({
+              nama: typeof p?.nama === "string" ? p.nama.trim().slice(0, 150) : "",
+              jabatan: typeof p?.jabatan === "string" ? p.jabatan.trim().slice(0, 150) : "",
+              bidang: typeof p?.bidang === "string" ? p.bidang.trim().slice(0, 150) : "",
+            }))
+            .filter((p: any) => p.nama)
+        : [];
+
+      if (!maksudPerjalanan && !tempat && !tempatTujuan) {
+        return res.status(400).json({
+          error: "Isi minimal Maksud Perjalanan Dinas atau Tempat Tujuan sebelum menyusun laporan otomatis.",
+        });
+      }
+
+      const ai = createGeminiClient();
+      if (!ai) {
+        return res.status(500).json({
+          error: "GEMINI_API_KEY belum dikonfigurasi pada server. Silakan periksa pengaturan Secrets.",
+        });
+      }
+
+      const pelaksanaRingkas =
+        pegawaiList.length > 0
+          ? pegawaiList
+              .map((p: any, i: number) => `${i + 1}. ${p.nama} (${p.jabatan || "Staf"}${p.bidang ? `, ${p.bidang}` : ""})`)
+              .join("; ")
+          : "Tim Dinas Komunikasi dan Informatika Kabupaten Jember";
+
+      const systemInstruction = `Anda adalah ASN/Analis Kebijakan Ahli di Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Jember yang menyusun "LAPORAN HASIL KUNJUNGAN KERJA / PERJALANAN DINAS" resmi.
+
+ATURAN PENULISAN KETAT:
+1. Gunakan Pencarian Google (googleSearch) untuk mencari acuan faktual mengenai kegiatan, instansi penyelenggara, kota tujuan, serta regulasi/kebijakan/program pemerintah terkait (seperti SPBE, Satu Data Indonesia, CSIRT/Keamanan Informasi, infrastruktur TIK, PPID, KIM, transformasi digital daerah, dsb.) agar isi laporan substantif, akurat, dan relevan dengan konteks pemerintahan Indonesia.
+2. Seluruh isi keempat bagian HARUS ditulis dalam bentuk PARAGRAF NARATIF DESKRIPTIF BAHASA INDONESIA BAKU (tata naskah dinas pemerintahan).
+3. DILARANG KERAS menggunakan daftar poin (bullet '-', '*', '•'), penomoran daftar ('1.', '2.'), atau sintaks Markdown ('**', '__', '#', backtick). Tulis murni sebagai paragraf kalimat utuh yang mengalir rapi. Pisahkan antar paragraf dengan baris kosong (\\n\\n) bila lebih dari 1 paragraf.
+4. Jangan menuliskan kata "Hasil kunjungan:", "Permasalahan:", "Penyelesaian:", atau "Saran-saran:" di dalam nilai teks karena label tersebut sudah tercetak di template dokumen.
+5. Kembalikan HANYA 1 objek JSON valid tanpa teks pengantar dan tanpa blok markdown, dengan tepat 4 properti string berikut:
+{
+  "hasilKunjungan": "...",
+  "permasalahan": "...",
+  "penyelesaian": "...",
+  "saran": "..."
+}
+6. Panduan panjang & substansi tiap properti:
+   - hasilKunjungan: 2 paragraf padat (total ~90-150 kata) menjelaskan pelaksanaan kegiatan di lokasi tujuan bersama penyelenggara, substansi materi/kebijakan/koordinasi utama yang dibahas sesuai acuan kegiatan tersebut, serta manfaat/keluaran bagi Diskominfo Kab. Jember.
+   - permasalahan: 1 sampai 2 paragraf (~50-95 kata) menjelaskan kendala teknis, administratif, regulasi, SDM, atau sinkronisasi antarperangkat daerah yang teridentifikasi secara objektif dalam topik tersebut.
+   - penyelesaian: 1 sampai 2 paragraf (~50-95 kata) menjelaskan langkah penyelesaian, mekanisme koordinasi, penyesuaian standar teknis/SOP, atau tindak lanjut konkret yang dirumuskan bersama.
+   - saran: 1 sampai 2 paragraf (~50-95 kata) berisi rekomendasi strategis dan operasional yang konstruktif bagi pimpinan dan unit kerja terkait di Diskominfo Kabupaten Jember.`;
+
+      const prompt = `Susun laporan perjalanan dinas resmi berdasarkan data berikut:
+- Instansi Pengirim: Dinas Komunikasi dan Informatika Kabupaten Jember
+- Maksud Perjalanan: ${maksudPerjalanan || "-"}
+- Penyelenggara / Asal Surat: ${asalSurat || "-"}
+- Tempat / Lokasi Kegiatan: ${tempat || "-"}
+- Kota / Kabupaten Tujuan: ${tempatTujuan || "-"}
+- Tanggal Pelaksanaan: ${tglBerangkat || "-"} s/d ${tglKembali || "-"} (${durasi} hari)
+- Pelaksana Tugas: ${pelaksanaRingkas}
+${catatanTambahan ? `- Catatan / Fokus Tambahan dari Pelaksana: ${catatanTambahan}` : ""}
+
+Lakukan pencarian informasi acuan terkini terkait topik dan penyelenggara tersebut bila diperlukan, lalu kembalikan HANYA objek JSON dengan kunci "hasilKunjungan", "permasalahan", "penyelesaian", dan "saran".`;
+
+      const response = await generateContentWithRetry(ai, {
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          systemInstruction,
+          tools: [{ googleSearch: {} }],
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      const parsed = parseLaporanResponse(rawText);
+      if (!parsed) {
+        return res.status(502).json({
+          error: "Respons AI belum sesuai format laporan terstruktur. Silakan klik Buat Otomatis kembali.",
+        });
+      }
+
+      const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+      const sourceMap = new Map<string, { title: string; uri: string }>();
+      if (Array.isArray(chunks)) {
+        for (const ch of chunks) {
+          const uri = ch?.web?.uri;
+          const title = ch?.web?.title;
+          if (typeof uri === "string" && uri.startsWith("http") && !sourceMap.has(uri)) {
+            sourceMap.set(uri, {
+              uri,
+              title: typeof title === "string" && title.trim() ? title.trim() : uri,
+            });
+          }
+          if (sourceMap.size >= 6) break;
+        }
+      }
+
+      return res.json({
+        laporan: parsed,
+        sources: Array.from(sourceMap.values()),
+      });
+    } catch (err: any) {
+      console.error("Gemini Laporan API Error:", err);
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: err?.message || "Gagal menyusun laporan perjalanan dinas otomatis.",
       });
     }
   });

@@ -8,6 +8,21 @@ export interface Employee {
   bidang?: string;
 }
 
+export interface LaporanKunjunganSource {
+  title: string;
+  uri: string;
+}
+
+export interface LaporanKunjungan {
+  hasilKunjungan: string;
+  permasalahan: string;
+  penyelesaian: string;
+  saran: string;
+  catatanTambahan?: string;
+  generatedAt?: string;
+  sources?: LaporanKunjunganSource[];
+}
+
 export interface SuratData {
   noSurat: string;
   tglSurat: string; // YYYY-MM-DD
@@ -35,6 +50,7 @@ export interface SuratData {
     pangkat?: string;
     jabatan?: string;
   };
+  laporan?: LaporanKunjungan;
 }
 
 export interface BiayaItem {

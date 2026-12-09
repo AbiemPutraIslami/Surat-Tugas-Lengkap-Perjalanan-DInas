@@ -1,5 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { createServerApp } from "../server";
+// Node ESM requires explicit file extensions on relative imports.
+// Vercel keeps this function as ESM (package.json "type": "module"),
+// so "../server" would fail at runtime with ERR_MODULE_NOT_FOUND.
+import { createServerApp } from "../server.js";
 
 let cachedAppPromise: ReturnType<typeof createServerApp> | null = null;
 

@@ -28,7 +28,7 @@ import {
   toPublicUser,
   verifyPasswordHash,
   verifySessionToken,
-} from "./server-store";
+} from "./server-store.js";
 
 interface AuthenticatedRequest extends Request {
   authSession?: SessionPayload;

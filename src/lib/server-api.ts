@@ -17,6 +17,7 @@ export interface ServerAuthStatusResponse {
   needsAdminSetup: boolean;
   hasEnvAdmin: boolean;
   ephemeralStorage?: boolean;
+  googleClientId?: string;
 }
 
 export interface ServerAuthResponse {
@@ -150,6 +151,16 @@ export const ServerAPI = {
       false
     ),
 
+  loginWithGoogleToken: (payload: { idToken?: string; accessToken?: string }) =>
+    apiRequest<ServerAuthResponse>(
+      "/api/auth/google",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      false
+    ),
+
   getMe: () =>
     apiRequest<{ status: "authorized" | "pending"; user: ServerUserInfo }>(
       "/api/auth/me",
@@ -179,7 +190,7 @@ export const ServerAPI = {
 
   // Templates
   listTemplates: () =>
-    apiRequest<{ templates: any[] }>("/api/templates", { method: "GET" }),
+    apiRequest<{ templates: any[]; ephemeral?: boolean }>("/api/templates", { method: "GET" }),
 
   saveTemplate: (tpl: {
     id: string;
@@ -206,7 +217,7 @@ export const ServerAPI = {
 
   // Employees
   listEmployees: () =>
-    apiRequest<{ employees: any[] }>("/api/employees", { method: "GET" }),
+    apiRequest<{ employees: any[]; ephemeral?: boolean }>("/api/employees", { method: "GET" }),
 
   saveEmployee: (emp: any) =>
     apiRequest<{ employee: any }>("/api/employees", {
@@ -227,7 +238,7 @@ export const ServerAPI = {
 
   // History
   listHistory: () =>
-    apiRequest<{ history: any[] }>("/api/history", { method: "GET" }),
+    apiRequest<{ history: any[]; ephemeral?: boolean }>("/api/history", { method: "GET" }),
 
   saveHistory: (item: any) =>
     apiRequest<{ item: any }>("/api/history", {
@@ -242,7 +253,7 @@ export const ServerAPI = {
 
   // Configs
   listConfigs: () =>
-    apiRequest<{ configs: any[] }>("/api/configs", { method: "GET" }),
+    apiRequest<{ configs: any[]; ephemeral?: boolean }>("/api/configs", { method: "GET" }),
 
   saveConfig: (config: any) =>
     apiRequest<{ config: any }>("/api/configs", {

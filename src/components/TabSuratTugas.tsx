@@ -10,10 +10,8 @@ import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { LaporanKunjunganCard } from "./LaporanKunjunganCard";
 import { 
-  FileText, Download, CheckCircle, Upload, Trash2, Database, Loader2, Edit2, 
-  Save, BookOpen, ArrowRight, Sparkles, 
-  MapPin, Calendar, Users, CheckCircle2, ChevronRight, Check,
-  AlertCircle, Printer, Sliders, UserPlus, X
+  FileText, Trash2, BookOpen, ArrowUp,
+  Users, AlertCircle, UserPlus, X, Search
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -66,6 +64,7 @@ export function TabSuratTugas({
   const [isSyncingTemplates, setIsSyncingTemplates] = useState(false);
   const [isGeneratingLaporan, setIsGeneratingLaporan] = useState(false);
   const [autoGenerateLaporanOnDownload, setAutoGenerateLaporanOnDownload] = useState(true);
+  const [rightSubTab, setRightSubTab] = useState<"pegawai" | "laporan">("pegawai");
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
@@ -524,85 +523,250 @@ export function TabSuratTugas({
     }
   };
 
+  const travelDays = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+  const hasLaporanFilled = Boolean(
+    suratData.laporan?.hasilKunjungan?.trim() &&
+      suratData.laporan?.permasalahan?.trim() &&
+      suratData.laporan?.penyelesaian?.trim() &&
+      suratData.laporan?.saran?.trim()
+  );
+
+  const promoteToKetua = (index: number) => {
+    if (index <= 0 || index >= selectedEmployees.length) return;
+    const next = [...selectedEmployees];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    setSelectedEmployees(next);
+  };
+
   return (
-    <div className="space-y-4 pb-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="space-y-4">
-        <Card>
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800 mb-4 flex flex-row items-center justify-between">
-            <CardTitle>Data Surat Tugas</CardTitle>
+    <div className="space-y-3 pb-4">
+      {/* Top Docked Command Bar: Template & Primary Actions (Zero Scroll Required) */}
+      <TemplateGeneratorCard
+        templateFile={templateFile}
+        savedTemplates={savedTemplates}
+        editingTemplateId={editingTemplateId}
+        editingTemplateName={editingTemplateName}
+        isGeneratingWord={isGeneratingWord}
+        isSyncingTemplates={isSyncingTemplates}
+        isAdmin={isAdmin}
+        fileInputRef={fileInputRef}
+        selectTemplate={selectTemplate}
+        handleRenameTemplate={handleRenameTemplate}
+        handleDeleteTemplate={handleDeleteTemplate}
+        handleFileChange={handleFileChange}
+        onSyncTemplates={handleSyncTemplates}
+        setEditingTemplateId={setEditingTemplateId}
+        setEditingTemplateName={setEditingTemplateName}
+        handleGenerate={handleGenerate}
+        onNavigateToBiaya={onNavigateToBiaya}
+      />
+
+      {/* Balanced 2-Column Cockpit */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* LEFT: DATA SURAT TUGAS */}
+        <Card className="lg:col-span-6 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 flex flex-col">
+          <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">Data Surat Tugas</CardTitle>
             {!isViewer && (
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setConfigLoadOpen(!configLoadOpen)}>
-                    <BookOpen className="w-3.5 h-3.5 mr-1" /> Template Config
-                  </Button>
-                  {configLoadOpen && (
-                    <div className="absolute right-0 top-full mt-1 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl z-50 p-2">
-                      <div className="mb-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Simpan Config Saat Ini</div>
-                        <div className="flex gap-2">
-                          <Input 
-                            className="h-7 text-xs flex-1" 
-                            placeholder="Nama template baru..." 
-                            value={newConfigName} 
-                            onChange={(e) => setNewConfigName(e.target.value)} 
-                          />
-                          <Button size="sm" className="h-7 px-2 text-xs bg-blue-600 hover:bg-blue-700 text-white" onClick={handleSaveConfig}>
-                            Simpan
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Load Preset Config</div>
-                      <div className="max-h-48 overflow-y-auto space-y-1">
-                        {configs.length === 0 ? (
-                          <div className="text-xs text-slate-500 text-center py-2">Belum ada template konfigurasi</div>
-                        ) : (
-                          configs.map(c => (
-                            <div key={c.id} className="flex items-center justify-between group p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md transition-colors">
-                              <button 
-                                className="text-xs text-left font-medium text-slate-700 dark:text-slate-300 flex-1 px-1 overflow-hidden text-ellipsis whitespace-nowrap" 
-                                onClick={() => handleLoadConfig(c)}
-                              >
-                                {c.name}
-                              </button>
-                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteConfig(c.id, c.name)}>
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            </div>
-                          ))
-                        )}
+              <div className="relative">
+                <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1.5" onClick={() => setConfigLoadOpen(!configLoadOpen)}>
+                  <BookOpen className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Preset Config</span>
+                </Button>
+                {configLoadOpen && (
+                  <div className="absolute right-0 top-full mt-1 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl z-50 p-2.5">
+                    <div className="mb-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Simpan Config Saat Ini</div>
+                      <div className="flex gap-1.5">
+                        <Input 
+                          className="h-7 text-xs flex-1" 
+                          placeholder="Nama preset baru..." 
+                          value={newConfigName} 
+                          onChange={(e) => setNewConfigName(e.target.value)} 
+                        />
+                        <Button size="sm" className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white" onClick={handleSaveConfig}>
+                          Simpan
+                        </Button>
                       </div>
                     </div>
-                  )}
-                </div>
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Muat Preset Tersimpan</div>
+                    <div className="max-h-44 overflow-y-auto space-y-1">
+                      {configs.length === 0 ? (
+                        <div className="text-xs text-slate-500 text-center py-2">Belum ada preset tersimpan</div>
+                      ) : (
+                        configs.map(c => (
+                          <div key={c.id} className="flex items-center justify-between group p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md transition-colors">
+                            <button 
+                              className="text-xs text-left font-medium text-slate-700 dark:text-slate-300 flex-1 px-1 overflow-hidden text-ellipsis whitespace-nowrap cursor-pointer" 
+                              onClick={() => handleLoadConfig(c)}
+                            >
+                              {c.name}
+                            </button>
+                            <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-red-500" onClick={() => handleDeleteConfig(c.id, c.name)}>
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </CardHeader>
-          <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs" requiredIndicator>Nomor Surat</Label>
-                  <Tooltip content="Masukkan nomor urut surat, contoh: 090/123/2026" className="w-full">
-                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
-                  </Tooltip>
+
+          <CardContent className="p-4 space-y-2.5 flex-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs" requiredIndicator>Nomor Surat</Label>
+                <Input className="h-8 text-xs" readOnly={isViewer} value={suratData.noSurat} onChange={(e) => setSuratData({...suratData, noSurat: e.target.value})} placeholder="090/..../2026" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs" requiredIndicator>Tanggal Surat</Label>
+                <Input 
+                  className="h-8 text-xs" 
+                  readOnly={isViewer} 
+                  type="date" 
+                  value={suratData.tglSurat} 
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const updated: SuratData = {
+                      ...suratData,
+                      tglSurat: val,
+                    };
+
+                    if (!suratData.pptk?.nama && !suratData.tglKembali && !suratData.tglBerangkat) {
+                      const defaultPPTK = getPPTK(val);
+                      updated.pptk = {
+                        nama: defaultPPTK.nama,
+                        nip: defaultPPTK.nip,
+                        pangkat: defaultPPTK.pangkat,
+                        jabatan: defaultPPTK.jabatan
+                      };
+                    }
+
+                    setSuratData(updated);
+                  }} 
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs">Asal Surat</Label>
+                <Input className="h-8 text-xs" readOnly={isViewer} value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Nomor Surat Asal</Label>
+                <Input className="h-8 text-xs" readOnly={isViewer} value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs" requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
+              <Input className="h-8 text-xs w-full" readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs" requiredIndicator>Tempat / Instansi Tujuan</Label>
+                <Input className="h-8 text-xs" readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston / Kantor Pemprov" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
+                  {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
+                    const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+                    return (
+                      <span className={`text-[11px] font-medium tabular-nums truncate ${
+                        isJember 
+                          ? "text-amber-700 dark:text-amber-400"
+                          : "text-emerald-700 dark:text-emerald-400"
+                      }`}>
+                        {isJember ? "SBM Rp 160rb/hr" : "SBM Rp 410rb/hr"}
+                      </span>
+                    );
+                  })()}
                 </div>
+                <Input className="h-8 text-xs" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Surabaya / Jakarta" />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Tanggal</Label>
+                  <Label className="text-xs" requiredIndicator>Berangkat</Label>
                   <Input 
-                    className="h-8 text-[13px]" 
+                    className={`h-8 text-xs ${isDateRangeInvalid ? "border-amber-500/80 focus-visible:ring-amber-500" : ""}`} 
                     readOnly={isViewer} 
                     type="date" 
-                    value={suratData.tglSurat} 
+                    value={suratData.tglBerangkat} 
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const currentNama = suratData.pejabatPenandatangan?.nama;
+                      const isStandardPA = !currentNama || 
+                        currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
+                        currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
+                        currentNama === "Akhmad Helmi Luqman, S.Sos";
+
+                      const updated: SuratData = {
+                        ...suratData,
+                        tglBerangkat: val,
+                      };
+
+                      if (isStandardPA && val) {
+                        const defaultPA = getPenggunaAnggaran(val);
+                        updated.pejabatPenandatangan = {
+                          nama: defaultPA.nama,
+                          nip: defaultPA.nip,
+                          jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
+                        };
+                      }
+
+                      if (!suratData.pptk?.nama) {
+                        const refDate = suratData.tglKembali || val || suratData.tglSurat;
+                        const defaultPPTK = getPPTK(refDate);
+                        updated.pptk = {
+                          nama: defaultPPTK.nama,
+                          nip: defaultPPTK.nip,
+                          pangkat: defaultPPTK.pangkat,
+                          jabatan: defaultPPTK.jabatan
+                        };
+                      }
+
+                      setSuratData(updated);
+                    }} 
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs" requiredIndicator>Kembali</Label>
+                    {isDateRangeInvalid ? (
+                      <span className="text-[11px] text-red-600 dark:text-red-400 font-medium flex items-center gap-0.5">
+                        <AlertCircle className="w-3 h-3" />
+                        Tidak valid
+                      </span>
+                    ) : travelDays > 0 ? (
+                      <span className="text-[11px] text-slate-500 tabular-nums">{travelDays} hari</span>
+                    ) : null}
+                  </div>
+                  <Input 
+                    className={`h-8 text-xs ${isDateRangeInvalid ? "border-red-500 focus-visible:ring-red-500 bg-red-50/40 dark:bg-red-950/20 text-red-900 dark:text-red-200" : ""}`} 
+                    readOnly={isViewer} 
+                    type="date" 
+                    min={suratData.tglBerangkat || undefined}
+                    value={suratData.tglKembali} 
                     onChange={(e) => {
                       const val = e.target.value;
                       const updated: SuratData = {
                         ...suratData,
-                        tglSurat: val,
+                        tglKembali: val,
                       };
 
-                      if (!suratData.pptk?.nama && !suratData.tglKembali && !suratData.tglBerangkat) {
-                        const defaultPPTK = getPPTK(val);
+                      if (!suratData.pptk?.nama) {
+                        const refDate = val || suratData.tglBerangkat || suratData.tglSurat;
+                        const defaultPPTK = getPPTK(refDate);
                         updated.pptk = {
                           nama: defaultPPTK.nama,
                           nip: defaultPPTK.nip,
@@ -616,352 +780,238 @@ export function TabSuratTugas({
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">Asal Surat</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.asalSurat || ""} onChange={(e) => setSuratData({...suratData, asalSurat: e.target.value})} placeholder="Dinas Komunikasi..." />
+              {isDateRangeInvalid && (
+                <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-center gap-2 text-red-700 dark:text-red-300 text-xs">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tanggal Kembali harus sama atau sesudah Tanggal Berangkat.</span>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Nomor Surat Asal</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.noSuratAsal || ""} onChange={(e) => setSuratData({...suratData, noSuratAsal: e.target.value})} placeholder="100/..." />
+              )}
+              {isSuratDateInvalid && (
+                <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center gap-2 text-amber-800 dark:text-amber-300 text-xs">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tanggal Surat melebihi Tanggal Berangkat.</span>
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs" requiredIndicator>Maksud Perjalanan Dinas / Tentang</Label>
-                <Tooltip content="Tujuan rinci dari perjalanan dinas" className="w-full">
-                  <Input className="h-8 text-[13px] w-full" readOnly={isViewer} value={suratData.maksudPerjalanan} onChange={(e) => setSuratData({...suratData, maksudPerjalanan: e.target.value})} placeholder="Rapat Koordinasi Nasional..." />
-                </Tooltip>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs" requiredIndicator>Tempat / Instansi Tujuan</Label>
-                  <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempat || ""} onChange={(e) => setSuratData({...suratData, tempat: e.target.value})} placeholder="Hotel Aston" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
-                    {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
-                      const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
-                      return (
-                        <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border animate-in fade-in ${
-                          isJember 
-                            ? "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/60"
-                            : "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60"
-                        }`}>
-                          <Sparkles className={`w-3 h-3 ${isJember ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`} />
-                          {isJember ? "Jember • SBM Rp 160.000/hari" : "Jatim • SBM Rp 410.000/hari"}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <Tooltip content="Nama kota tempat instansi/hotel berada (Otomatis merekam SBM Rp 160.000 untuk Jember & Rp 410.000 untuk Jawa Timur)" className="w-full">
-                    <Input className="h-8 text-[13px]" readOnly={isViewer} value={suratData.tempatTujuan} onChange={(e) => setSuratData({...suratData, tempatTujuan: e.target.value})} placeholder="Surabaya / Jakarta" />
-                  </Tooltip>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs" requiredIndicator>Berangkat</Label>
-                    </div>
-                    <Input 
-                      className={`h-8 text-[13px] ${isDateRangeInvalid ? "border-amber-500/80 focus-visible:ring-amber-500" : ""}`} 
-                      readOnly={isViewer} 
-                      type="date" 
-                      value={suratData.tglBerangkat} 
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const currentNama = suratData.pejabatPenandatangan?.nama;
-                        const isStandardPA = !currentNama || 
-                          currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
-                          currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
-                          currentNama === "Akhmad Helmi Luqman, S.Sos";
-
-                        const updated: SuratData = {
-                          ...suratData,
-                          tglBerangkat: val,
-                        };
-
-                        if (isStandardPA && val) {
-                          const defaultPA = getPenggunaAnggaran(val);
-                          updated.pejabatPenandatangan = {
-                            nama: defaultPA.nama,
-                            nip: defaultPA.nip,
-                            jabatan: suratData.pejabatPenandatangan?.jabatan || "Pengguna Anggaran"
-                          };
-                        }
-
-                        if (!suratData.pptk?.nama) {
-                          const refDate = suratData.tglKembali || val || suratData.tglSurat;
-                          const defaultPPTK = getPPTK(refDate);
-                          updated.pptk = {
-                            nama: defaultPPTK.nama,
-                            nip: defaultPPTK.nip,
-                            pangkat: defaultPPTK.pangkat,
-                            jabatan: defaultPPTK.jabatan
-                          };
-                        }
-
-                        setSuratData(updated);
-                      }} 
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs" requiredIndicator>Kembali</Label>
-                      {isDateRangeInvalid && (
-                        <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold flex items-center gap-0.5">
-                          <AlertCircle className="w-3 h-3 text-red-500" />
-                          Tidak valid
-                        </span>
-                      )}
-                    </div>
-                    <Input 
-                      className={`h-8 text-[13px] ${isDateRangeInvalid ? "border-red-500 focus-visible:ring-red-500 bg-red-50/40 dark:bg-red-950/20 text-red-900 dark:text-red-200" : ""}`} 
-                      readOnly={isViewer} 
-                      type="date" 
-                      min={suratData.tglBerangkat || undefined}
-                      value={suratData.tglKembali} 
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const updated: SuratData = {
-                          ...suratData,
-                          tglKembali: val,
-                        };
-
-                        if (!suratData.pptk?.nama) {
-                          const refDate = val || suratData.tglBerangkat || suratData.tglSurat;
-                          const defaultPPTK = getPPTK(refDate);
-                          updated.pptk = {
-                            nama: defaultPPTK.nama,
-                            nip: defaultPPTK.nip,
-                            pangkat: defaultPPTK.pangkat,
-                            jabatan: defaultPPTK.jabatan
-                          };
-                        }
-
-                        setSuratData(updated);
-                      }} 
-                    />
-                  </div>
-                </div>
-                {isDateRangeInvalid && (
-                  <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-start gap-2 text-red-700 dark:text-red-300 text-xs mt-1">
-                    <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                    <div className="leading-snug">
-                      <span className="font-semibold">Kesalahan Rentang Tanggal:</span> Tanggal Kembali (
-                      {suratData.tglKembali}) harus sama dengan atau sesudah Tanggal Berangkat (
-                      {suratData.tglBerangkat}).
-                    </div>
-                  </div>
-                )}
-                {isSuratDateInvalid && (
-                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs mt-1">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="leading-snug">
-                      <span className="font-semibold">Periksa Tanggal Surat:</span> Tanggal Surat ({suratData.tglSurat}) melebihi Tanggal Berangkat ({suratData.tglBerangkat}).
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* MENU PEMILIHAN PPTK */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <PPTKSelector suratData={suratData} setSuratData={setSuratData} />
-              </div>
+            {/* Compact PPTK Selector */}
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <PPTKSelector suratData={suratData} setSuratData={setSuratData} />
+            </div>
           </CardContent>
         </Card>
 
-        <TemplateGeneratorCard
-          templateFile={templateFile}
-          savedTemplates={savedTemplates}
-          editingTemplateId={editingTemplateId}
-          editingTemplateName={editingTemplateName}
-          isGeneratingWord={isGeneratingWord}
-          isSyncingTemplates={isSyncingTemplates}
-          isAdmin={isAdmin}
-          fileInputRef={fileInputRef}
-          selectTemplate={selectTemplate}
-          handleRenameTemplate={handleRenameTemplate}
-          handleDeleteTemplate={handleDeleteTemplate}
-          handleFileChange={handleFileChange}
-          onSyncTemplates={handleSyncTemplates}
-          setEditingTemplateId={setEditingTemplateId}
-          setEditingTemplateName={setEditingTemplateName}
-          handleGenerate={handleGenerate}
-          onNavigateToBiaya={onNavigateToBiaya}
-        />
-      </div>
+        {/* RIGHT: SEGMENTED PANEL (PEGAWAI DITUGASKAN | LAPORAN KUNJUNGAN) */}
+        <Card className="lg:col-span-6 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 flex flex-col">
+          <CardHeader className="py-2 px-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setRightSubTab("pegawai")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  rightSubTab === "pegawai"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
+              >
+                Pegawai Ditugaskan ({selectedEmployees.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightSubTab("laporan")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  rightSubTab === "laporan"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
+              >
+                Laporan Kunjungan · {hasLaporanFilled ? "Siap" : "Auto AI"}
+              </button>
+            </div>
 
-      <div className="space-y-4">
-        <Card className="shadow-2xs border-slate-200/80 dark:border-slate-800">
-          <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                <CardTitle className="text-sm font-semibold flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-                  <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Pegawai Ditugaskan</span>
-                </CardTitle>
-                {selectedEmployees.length > 0 && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
-                    {selectedEmployees.length} Terpilih
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                {isAdmin && (
-                  <Button 
-                    type="button"
-                    variant="outline" 
-                    size="sm" 
-                    className="h-8 text-xs gap-1.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-300 dark:bg-blue-950/40 shrink-0"
-                    onClick={() => setIsQuickAddOpen(true)}
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Tambah Pegawai</span>
-                  </Button>
-                )}
-                <div className="relative w-full sm:w-48">
-                  <Input 
-                    placeholder="Cari pegawai..." 
-                    className="pl-7 h-8 text-xs" 
-                    value={searchPegawai} 
-                    onChange={e => setSearchPegawai(e.target.value)} 
-                  />
-                  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </div>
-              </div>
-            </div>
+            {rightSubTab === "pegawai" && isAdmin && (
+              <Button 
+                type="button"
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-2.5 text-xs gap-1 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-300 dark:bg-blue-950/40 shrink-0 whitespace-nowrap"
+                onClick={() => setIsQuickAddOpen(true)}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Pegawai Baru</span>
+              </Button>
+            )}
           </CardHeader>
-          <CardContent className="p-4 space-y-3">
-            <div className="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1 bg-white dark:bg-slate-900">
-              {filteredDbEmployees.length === 0 ? (
-                <div className="text-sm p-6 text-center text-slate-500 dark:text-slate-400 space-y-2">
-                  <p>{searchPegawai ? "Tidak ada pegawai yang sesuai dengan pencarian." : "Belum ada data pegawai yang terdaftar."}</p>
-                  {isAdmin && (
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-8 text-xs gap-1.5 border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400"
-                      onClick={() => setIsQuickAddOpen(true)}
-                    >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      + Tambah Pegawai Baru Sekarang
-                    </Button>
-                  )}
-                </div>
-              ) : filteredDbEmployees.map(emp => {
-                const isSelected = selectedEmployees.some(e => e.id === emp.id || e.nama === emp.nama);
-                // The first selected is "Ketua"
-                const isKetua = selectedEmployees.length > 0 && (selectedEmployees[0].id === emp.id || selectedEmployees[0].nama === emp.nama);
-                
-                return (
-                  <label key={emp.id} className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer border transition-colors ${isSelected ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-200 dark:border-blue-800/60' : 'hover:bg-slate-50 dark:hover:bg-slate-800 border-transparent border-b-slate-100 last:border-b-transparent'}`}>
-                    <input type="checkbox" checked={isSelected} onChange={(e) => handleCheckboxChange(emp, e.target.checked)} className="w-4 h-4 accent-blue-600 border-slate-300 dark:border-slate-700 rounded" />
-                    <div className="flex-1">
-                      <div className="font-medium text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        {emp.nama}
-                        {isKetua && <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua Tim</span>}
-                      </div>
-                      <div className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {emp.jabatan || "-"} {emp.bidang ? `• ${emp.bidang}` : ""}
-                      </div>
+
+          <CardContent className="p-3.5 flex-1 flex flex-col min-h-0">
+            {rightSubTab === "pegawai" ? (
+              <div className="space-y-2.5 flex-1 flex flex-col min-h-0">
+                {/* Compact Selected Team Strip (Replaces Duplicate Large Card) */}
+                {selectedEmployees.length > 0 && (
+                  <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 rounded-lg p-2 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        Tim Terpilih ({selectedEmployees.length} orang)
+                      </span>
+                      <span>Urutan #1 otomatis menjadi Ketua Tim</span>
                     </div>
-                  </label>
-                )
-              })}
-            </div>
-            
-            {selectedEmployees.length > 0 && (
-              <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 text-sm rounded-lg border border-slate-200 dark:border-slate-800">
-                <div className="font-semibold mb-3 flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                  <CheckCircle className="w-4 h-4 text-green-600" />
-                  Struktur Tim Pilihan ({selectedEmployees.length} Orang)
-                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400 ml-auto">Tarik & lepas untuk ubah urutan</span>
-                </div>
-                <div className="space-y-2">
-                  {selectedEmployees.map((emp, index) => (
-                    <div 
-                      key={`selected-${emp.id}`}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData("text/plain", index.toString());
-                        e.currentTarget.classList.add("opacity-50");
-                      }}
-                      onDragEnd={(e) => {
-                        e.currentTarget.classList.remove("opacity-50");
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const draggedIdx = parseInt(e.dataTransfer.getData("text/plain"));
-                        if (isNaN(draggedIdx) || draggedIdx === index) return;
-                        
-                        const newSelected = [...selectedEmployees];
-                        const temp = newSelected[draggedIdx];
-                        newSelected.splice(draggedIdx, 1);
-                        newSelected.splice(index, 0, temp);
-                        setSelectedEmployees(newSelected);
-                      }}
-                      className="flex items-center gap-3 bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-800 hover:border-blue-300 hover:shadow-sm cursor-grab active:cursor-grabbing transition-all"
-                    >
-                      <div className="w-5 text-center font-medium text-slate-400 dark:text-slate-400 select-none">
-                        {index + 1}.
-                      </div>
-                      <div className="flex-1 font-medium text-slate-900 dark:text-slate-100">
-                        {emp.nama}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-16">
-                          {index === 0 ? (
-                            <span className="bg-blue-600 shadow-sm text-white text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Ketua</span>
-                          ) : (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Anggota</span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedEmployees.map((emp, index) => (
+                        <div
+                          key={`selected-${emp.id}`}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("text/plain", index.toString());
+                            e.currentTarget.classList.add("opacity-50");
+                          }}
+                          onDragEnd={(e) => {
+                            e.currentTarget.classList.remove("opacity-50");
+                          }}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const draggedIdx = parseInt(e.dataTransfer.getData("text/plain"));
+                            if (isNaN(draggedIdx) || draggedIdx === index) return;
                             const newSelected = [...selectedEmployees];
-                            newSelected.splice(index, 1);
+                            const temp = newSelected[draggedIdx];
+                            newSelected.splice(draggedIdx, 1);
+                            newSelected.splice(index, 0, temp);
                             setSelectedEmployees(newSelected);
                           }}
-                          className="p-1 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-400 dark:text-slate-400 hover:text-red-500 rounded transition-colors"
-                          title="Hapus dari tim"
+                          className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-md border text-xs cursor-grab active:cursor-grabbing ${
+                            index === 0
+                              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-900 dark:text-blue-100"
+                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                          }`}
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                          <span className="font-mono text-[11px] text-slate-400 tabular-nums">#{index + 1}</span>
+                          <span className="font-medium truncate max-w-[140px]" title={emp.nama}>
+                            {emp.nama.split(",")[0]}
+                          </span>
+                          {index === 0 ? (
+                            <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300">· Ketua</span>
+                          ) : (
+                            <Tooltip content="Jadikan Ketua Tim">
+                              <button
+                                type="button"
+                                onClick={() => promoteToKetua(index)}
+                                className="p-0.5 text-slate-400 hover:text-blue-600 rounded cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                            </Tooltip>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = [...selectedEmployees];
+                              next.splice(index, 1);
+                              setSelectedEmployees(next);
+                            }}
+                            className="p-0.5 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                            title="Hapus dari tim"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  </div>
+                )}
+
+                {/* Search Input */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Input
+                    placeholder="Cari nama, NIP, jabatan, atau bidang..."
+                    className="pl-8 pr-8 h-8 text-xs"
+                    value={searchPegawai}
+                    onChange={(e) => setSearchPegawai(e.target.value)}
+                  />
+                  {searchPegawai && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchPegawai("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Employee Checklist */}
+                <div className="flex-1 min-h-[250px] max-h-[340px] overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  {filteredDbEmployees.length === 0 ? (
+                    <div className="text-xs p-6 text-center text-slate-500 dark:text-slate-400 space-y-2">
+                      <p>{searchPegawai ? "Tidak ada pegawai yang cocok." : "Belum ada data pegawai."}</p>
+                      {isAdmin && (
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm" 
+                          className="h-8 text-xs gap-1.5 border-blue-200 text-blue-600"
+                          onClick={() => setIsQuickAddOpen(true)}
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          Tambah Pegawai Baru
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    filteredDbEmployees.map((emp) => {
+                      const isSelected = selectedEmployees.some((e) => e.id === emp.id || e.nama === emp.nama);
+                      const isKetua = selectedEmployees.length > 0 && (selectedEmployees[0].id === emp.id || selectedEmployees[0].nama === emp.nama);
+
+                      return (
+                        <label
+                          key={emp.id}
+                          className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
+                            isSelected
+                              ? "bg-blue-50/70 dark:bg-blue-950/30"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => handleCheckboxChange(emp, e.target.checked)}
+                            className="w-4 h-4 accent-blue-600 border-slate-300 dark:border-slate-700 rounded shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                {emp.nama}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {emp.jabatan || "-"}{emp.bidang ? ` · ${emp.bidang}` : ""}
+                              </div>
+                            </div>
+                            {isKetua && (
+                              <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
+                                Ketua Tim
+                              </span>
+                            )}
+                          </div>
+                        </label>
+                      );
+                    })
+                  )}
                 </div>
               </div>
+            ) : (
+              <LaporanKunjunganCard
+                suratData={suratData}
+                setSuratData={setSuratData}
+                isGeneratingLaporan={isGeneratingLaporan}
+                autoGenerateOnDownload={autoGenerateLaporanOnDownload}
+                setAutoGenerateOnDownload={setAutoGenerateLaporanOnDownload}
+                onGenerateLaporan={handleGenerateLaporan}
+                readOnly={isViewer}
+              />
             )}
           </CardContent>
         </Card>
-
-        <LaporanKunjunganCard
-          suratData={suratData}
-          setSuratData={setSuratData}
-          isGeneratingLaporan={isGeneratingLaporan}
-          autoGenerateOnDownload={autoGenerateLaporanOnDownload}
-          setAutoGenerateOnDownload={setAutoGenerateLaporanOnDownload}
-          onGenerateLaporan={handleGenerateLaporan}
-          readOnly={isViewer}
-        />
       </div>
-    </div>
 
     {/* Quick Add Employee Modal */}
     <Dialog open={isQuickAddOpen} onOpenChange={setIsQuickAddOpen}>

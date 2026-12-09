@@ -6,8 +6,7 @@ import React, { useState, useEffect } from "react";
 import { 
   Users, FileText, Banknote, History, RefreshCw, AlertTriangle, 
   ShieldCheck, LogOut, Calculator, 
-  PanelLeftClose, PanelLeftOpen, Sparkles,
-  Lock, Eye, EyeOff
+  PanelLeftClose, PanelLeftOpen, Save
 } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
@@ -23,7 +22,6 @@ import { Button, ConfirmDialog, Tooltip } from "./components/ui";
 import { EmployeeDB, HistoryDB, DraftDB } from "@/lib/database";
 import { verifyAndLogEmployeeDatabaseIntegrity } from "./lib/employee-integrity";
 import { useAuth } from "./lib/AuthContext";
-import { motion, AnimatePresence } from "motion/react";
 import { CalculatorModal } from "./components/CalculatorModal";
 
 function createEmptySuratData(): SuratData {
@@ -108,24 +106,8 @@ function createEmptySuratData(): SuratData {
 
   const isBootstrappedAdmin = user?.email === 'abiemputra1@gmail.com' || user?.email === 'admin@sppd.local' || user?.email === 'superadmin@sppd.local';
   const isAdminUI = role === "admin" || isBootstrappedAdmin;
-  
-  // Safe Mode: Hide master data edit menu by default to prevent accidental data modifications
-  const [showMasterDataMenu, setShowMasterDataMenu] = useState<boolean>(() => {
-    return localStorage.getItem("sppd_show_master_menu") === "true";
-  });
 
-  const toggleMasterDataMenu = () => {
-    setShowMasterDataMenu(prev => {
-      const next = !prev;
-      localStorage.setItem("sppd_show_master_menu", String(next));
-      if (!next && (activeTab === "pegawai" || activeTab === "users")) {
-        setActiveTab("surat");
-      }
-      return next;
-    });
-  };
-
-  // Ensure unauthorized or hidden menu users cannot stay on access restricted tabs
+  // Ensure unauthorized users cannot stay on restricted tabs
   useEffect(() => {
     if (!isAdminUI && (activeTab === "users" || activeTab === "pegawai")) {
       setActiveTab("surat");
@@ -442,17 +424,21 @@ function createEmptySuratData(): SuratData {
     <div className="fixed inset-0 flex flex-col md:flex-row bg-slate-100/70 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       
       {/* MOBILE TOP HEADER */}
-      <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-40 px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shadow-xs shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
+      <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-40 px-3 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
             <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Dinas Komunikasi & Informatika</p>
-          </div>
+          <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate whitespace-nowrap">SPPD Kominfo</h1>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-600 border-slate-200" title="Kalkulator">
+            <Calculator className="w-3.5 h-3.5" />
+          </Button>
+          <Button onClick={handleManualSave} variant="outline" size="sm" className="h-8 px-2.5 text-xs text-slate-700 border-slate-200 whitespace-nowrap" title="Simpan Draf">
+            <Save className="w-3.5 h-3.5 mr-1" />
+            Simpan
+          </Button>
           <Button onClick={logout} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-slate-200 hover:text-red-600" title="Keluar Akun">
             <LogOut className="w-3.5 h-3.5" />
           </Button>
@@ -461,61 +447,50 @@ function createEmptySuratData(): SuratData {
 
       {/* DESKTOP SIDEBAR */}
       {isSidebarOpen ? (
-        <aside className="hidden md:flex flex-col w-[270px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 z-40 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.06)] dark:shadow-none transition-all duration-300">
+        <aside className="hidden md:flex flex-col w-[240px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 z-40">
           {/* Header Brand */}
-          <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 relative">
-            <div className="flex items-center justify-between mb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl overflow-hidden bg-white shadow-xs shrink-0 flex items-center justify-center p-1 border border-slate-200 ring-4 ring-blue-50 dark:ring-blue-900/20">
-                  <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
-                </div>
-                <div>
-                  <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">SPPD Kominfo</h1>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Diskominfo Kab. Jember</p>
-                </div>
+          <div className="px-3.5 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
+                <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
               </div>
-              <Button onClick={() => setIsSidebarOpen(false)} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                <PanelLeftClose className="w-4 h-4" />
-              </Button>
+              <div className="min-w-0">
+                <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Diskominfo Kab. Jember</p>
+              </div>
             </div>
-
-            <Button 
-              onClick={() => setResetConfirmOpen(true)} 
-              variant="outline" 
-              className="w-full justify-start gap-2 h-9 text-xs border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 hover:bg-blue-50/50 hover:text-blue-600 hover:border-blue-300 dark:hover:bg-slate-800 transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-              <span className="font-semibold text-slate-700 dark:text-slate-300">Buat Surat Baru</span>
+            <Button onClick={() => setIsSidebarOpen(false)} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 shrink-0" title="Tutup Sidebar">
+              <PanelLeftClose className="w-4 h-4" />
             </Button>
           </div>
 
           {/* Nav items */}
-          <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+          <nav className="flex-1 overflow-y-auto p-2.5 space-y-4">
             {/* Group 1: Alur Kerja Utama */}
             <div className="space-y-1">
-              <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-2.5 mb-1.5">
+              <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 px-2.5 mb-1">
                 Alur Kerja Dinas
               </div>
               
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-all duration-150 text-left",
+                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-colors text-left cursor-pointer",
                   activeTab === "surat"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-blue-600 text-white"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <FileText className="w-4 h-4 shrink-0" />
-                  <span className="truncate">1. Surat Tugas</span>
+                  <span className="truncate whitespace-nowrap">1. Surat Tugas</span>
                 </div>
                 {selectedEmployees.length > 0 && (
                   <span className={cn(
-                    "text-[10px] px-1.5 py-0.2 rounded font-semibold shrink-0",
-                    activeTab === "surat" ? "bg-blue-500 text-white" : "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
+                    "text-[11px] font-mono tabular-nums shrink-0",
+                    activeTab === "surat" ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
                   )}>
-                    {selectedEmployees.length} Pegawai
+                    {selectedEmployees.length} org
                   </span>
                 )}
               </button>
@@ -523,20 +498,20 @@ function createEmptySuratData(): SuratData {
               <button
                 onClick={() => setActiveTab("biaya")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-all duration-150 text-left",
+                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-colors text-left cursor-pointer",
                   activeTab === "biaya"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-blue-600 text-white"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <Banknote className="w-4 h-4 shrink-0" />
-                  <span className="truncate">2. Rincian Biaya</span>
+                  <span className="truncate whitespace-nowrap">2. Rincian Biaya</span>
                 </div>
                 {grandTotalBiaya > 0 && (
                   <span className={cn(
-                    "text-[10px] px-1.5 py-0.2 rounded font-semibold shrink-0",
-                    activeTab === "biaya" ? "bg-blue-500 text-white" : "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                    "text-[11px] font-mono tabular-nums shrink-0",
+                    activeTab === "biaya" ? "text-blue-100" : "text-emerald-700 dark:text-emerald-400"
                   )}>
                     {grandTotalBiaya >= 1000000 ? `${(grandTotalBiaya / 1000000).toFixed(1)}jt` : `${(grandTotalBiaya / 1000).toFixed(0)}rb`}
                   </span>
@@ -546,176 +521,95 @@ function createEmptySuratData(): SuratData {
               <button
                 onClick={() => setActiveTab("riwayat")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2.5 rounded-lg transition-all duration-150 text-left",
+                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
                   activeTab === "riwayat"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-blue-600 text-white"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
                 <History className="w-4 h-4 shrink-0" />
-                <span className="truncate">3. Riwayat & Arsip</span>
+                <span className="truncate whitespace-nowrap">3. Riwayat & Arsip</span>
               </button>
             </div>
 
-            {/* Group 2: Master Data & Admin (Dapat disembunyikan agar data tidak teredit secara tidak sengaja) */}
+            {/* Group 2: Master Data & Admin (Direct 1-Click Access) */}
             {isAdminUI && (
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                <div className="flex items-center justify-between px-2.5 mb-1.5">
-                  <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                    Master Data & Akun
-                  </div>
-                  <Tooltip content={showMasterDataMenu ? "Sembunyikan menu ini agar tidak terjadi pengeditan data" : "Tampilkan menu master data"}>
-                    <button
-                      onClick={toggleMasterDataMenu}
-                      className="text-[10px] text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 transition-colors px-1 py-0.5 rounded cursor-pointer"
-                    >
-                      {showMasterDataMenu ? (
-                        <>
-                          <EyeOff className="w-3 h-3 text-slate-400" />
-                          <span>Sembunyikan</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3 h-3 text-blue-500" />
-                          <span className="text-blue-600 dark:text-blue-400 font-medium">Buka Menu</span>
-                        </>
-                      )}
-                    </button>
-                  </Tooltip>
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+                <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 px-2.5 mb-1">
+                  Master & Pengaturan
                 </div>
-
-                {showMasterDataMenu ? (
-                  <div className="space-y-1">
-                    <button
-                      onClick={() => setActiveTab("pegawai")}
-                      className={cn(
-                        "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2.5 rounded-lg transition-all duration-150 text-left",
-                        activeTab === "pegawai"
-                          ? "bg-blue-600 text-white shadow-xs"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-                      )}
-                    >
-                      <Users className="w-4 h-4 shrink-0" />
-                      <span className="truncate">Database Pegawai</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab("users")}
-                      className={cn(
-                        "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2.5 rounded-lg transition-all duration-150 text-left",
-                        activeTab === "users"
-                          ? "bg-blue-600 text-white shadow-xs"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-                      )}
-                    >
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span className="truncate">Manajemen Pengguna</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="truncate">Menu diedit disembunyikan</span>
-                    </span>
-                    <button
-                      onClick={toggleMasterDataMenu}
-                      className="text-blue-600 dark:text-blue-400 font-semibold hover:underline text-[10px] shrink-0 ml-1"
-                    >
-                      Buka
-                    </button>
-                  </div>
-                )}
+                <button
+                  onClick={() => setActiveTab("pegawai")}
+                  className={cn(
+                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
+                    activeTab === "pegawai"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span className="truncate whitespace-nowrap">Database Pegawai</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab("users")}
+                  className={cn(
+                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
+                    activeTab === "users"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span className="truncate whitespace-nowrap">Manajemen Pengguna</span>
+                </button>
               </div>
             )}
 
             {/* Group 3: Alat Bantu */}
-            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-2.5 mb-1.5">
-                Alat Cepat
-              </div>
+            <div className="space-y-1 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
               <button
                 onClick={() => setGlobalCalcOpen(true)}
-                className="w-full px-2.5 py-2 text-xs font-medium flex items-center justify-between rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                className="w-full px-2.5 py-2 text-xs font-medium flex items-center justify-between rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2.5">
-                  <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Kalkulator SPPD</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span className="truncate whitespace-nowrap">Kalkulator SPPD</span>
                 </div>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-slate-500">Alt+C</span>
+                <span className="text-[10px] font-mono text-slate-400 shrink-0">Alt+C</span>
+              </button>
+              <button
+                onClick={() => setResetConfirmOpen(true)}
+                className="w-full px-2.5 py-2 text-xs font-medium flex items-center gap-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4 text-slate-500 shrink-0" />
+                <span className="truncate whitespace-nowrap">Buat Surat Baru</span>
               </button>
             </div>
-
-            {/* Live Draft Summary Widget in Sidebar */}
-            {(suratData.maksudPerjalanan || suratData.tempatTujuan || selectedEmployees.length > 0) && (
-              <div className="pt-2">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 text-xs space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Draf Berjalan</span>
-                    </span>
-                    {activeHistoryId ? (
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Tersimpan</span>
-                    ) : (
-                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Baru</span>
-                    )}
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate" title={suratData.maksudPerjalanan || "Surat Baru"}>
-                    {suratData.maksudPerjalanan || "Draf Surat Tugas"}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/60 text-[10px]">
-                    <div>
-                      <span className="text-slate-400 dark:text-slate-500 block">Tujuan:</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300 truncate block">
-                        {suratData.tempatTujuan || "-"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 dark:text-slate-500 block">Pegawai:</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                        {selectedEmployees.length} orang
-                      </span>
-                    </div>
-                  </div>
-                  {grandTotalBiaya > 0 && (
-                    <div className="pt-1 flex items-center justify-between text-[11px] font-semibold border-t border-slate-200/40 dark:border-slate-700/40">
-                      <span className="text-slate-500">Estimasi Biaya:</span>
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        Rp {grandTotalBiaya.toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </nav>
           
           {/* User Footer Card */}
-          <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
-            <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
-              <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-bold overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs shadow-inner">
-                {(user?.username || user?.email || "U")[0].toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{user?.username || user?.email}</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 capitalize">{role || 'User'}</div>
-              </div>
+          <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-bold bg-blue-600 text-white text-xs">
+              {(user?.username || user?.email || "U")[0].toUpperCase()}
             </div>
-            <div className="flex items-center">
-              <Button onClick={logout} variant="outline" size="sm" className="w-full justify-center h-8 text-xs border-slate-200 bg-white text-slate-600 hover:text-red-600 hover:bg-red-50">
-                <LogOut className="w-3.5 h-3.5 mr-1.5" />
-                <span>Keluar Akun</span>
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{user?.username || user?.email}</div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 capitalize truncate">{role || 'User'}</div>
+            </div>
+            <Tooltip content="Keluar Akun">
+              <Button onClick={logout} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0">
+                <LogOut className="w-3.5 h-3.5" />
               </Button>
-            </div>
+            </Tooltip>
           </div>
         </aside>
       ) : null}
 
       {/* MOBILE BOTTOM NAVIGATION */}
-      <div className="md:hidden flex items-center justify-around border-t border-slate-200 dark:border-slate-800 py-2 px-2 bg-white dark:bg-slate-900 shrink-0 z-40 order-last shadow-lg">
+      <div className="md:hidden flex items-center justify-around border-t border-slate-200 dark:border-slate-800 py-1.5 px-1 bg-white dark:bg-slate-900 shrink-0 z-40 order-last">
         <button 
           onClick={() => setActiveTab("surat")} 
-          className={cn("flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-semibold transition-colors", 
+          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
             activeTab === "surat" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
         >
           <FileText className="w-4 h-4" />
@@ -723,7 +617,7 @@ function createEmptySuratData(): SuratData {
         </button>
         <button 
           onClick={() => setActiveTab("biaya")} 
-          className={cn("flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-semibold transition-colors", 
+          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
             activeTab === "biaya" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
         >
           <Banknote className="w-4 h-4" />
@@ -731,7 +625,7 @@ function createEmptySuratData(): SuratData {
         </button>
         <button 
           onClick={() => setActiveTab("riwayat")} 
-          className={cn("flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-semibold transition-colors", 
+          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
             activeTab === "riwayat" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
         >
           <History className="w-4 h-4" />
@@ -740,7 +634,7 @@ function createEmptySuratData(): SuratData {
         {isAdminUI && (
           <button 
             onClick={() => setActiveTab("pegawai")} 
-            className={cn("flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-semibold transition-colors", 
+            className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
               activeTab === "pegawai" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
           >
             <Users className="w-4 h-4" />
@@ -750,7 +644,7 @@ function createEmptySuratData(): SuratData {
         {isAdminUI && (
           <button 
             onClick={() => setActiveTab("users")} 
-            className={cn("flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-semibold transition-colors", 
+            className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
               activeTab === "users" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
           >
             <ShieldCheck className="w-4 h-4" />
@@ -762,96 +656,143 @@ function createEmptySuratData(): SuratData {
       {/* MAIN CONTENT AREA */}
       <main className="w-full flex-1 min-h-0 flex flex-col bg-slate-50 dark:bg-slate-950 overflow-hidden">
         {/* DESKTOP TOP BAR */}
-        <header className="hidden md:flex h-14 px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 items-center justify-between shrink-0 z-30 shadow-2xs">
-          <div className="flex items-center gap-3">
+        <header className="hidden md:flex h-12 px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 items-center justify-between gap-6 shrink-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title={isSidebarOpen ? "Sembunyikan Menu Sidebar" : "Buka Menu Sidebar"}
+              className="flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              title={isSidebarOpen ? "Sembunyikan Sidebar" : "Tampilkan Sidebar"}
             >
               {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
             </button>
 
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            <div className="flex items-center gap-2 min-w-0 text-sm">
+              <h2 className="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0">
                 {activeTab === "surat" && "Surat Perintah Tugas"}
                 {activeTab === "biaya" && "Rincian Biaya & Kuitansi SPPD"}
                 {activeTab === "riwayat" && "Riwayat & Arsip Dokumen"}
-                {activeTab === "pegawai" && "Data Master Pegawai"}
+                {activeTab === "pegawai" && "Database Pegawai"}
                 {activeTab === "users" && "Manajemen Pengguna"}
               </h2>
-              {suratData.tempatTujuan && activeTab === "surat" && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
-                  {suratData.tempatTujuan}
-                </span>
+              {(activeTab === "surat" || activeTab === "biaya") && (
+                <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {suratData.tempatTujuan && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate max-w-[180px]">{suratData.tempatTujuan}</span>
+                    </>
+                  )}
+                  {travelDays > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums whitespace-nowrap">{travelDays} hari</span>
+                    </>
+                  )}
+                  {selectedEmployees.length > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums whitespace-nowrap">{selectedEmployees.length} pegawai</span>
+                    </>
+                  )}
+                  {activeHistoryId && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-medium whitespace-nowrap">Tersimpan</span>
+                    </>
+                  )}
+                </div>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setGlobalCalcOpen(true)}
+              className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
+            >
+              <Calculator className="w-3.5 h-3.5 mr-1.5" />
+              Kalkulator
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleManualSave}
+              className="h-8 px-3 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              title="Simpan Draf (Ctrl+S)"
+            >
+              <Save className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+              Simpan Draf
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setResetConfirmOpen(true)}
+              className="h-8 px-3 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+              Surat Baru
+            </Button>
           </div>
         </header>
 
         {/* VIEW CONTAINER */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 pb-20 md:pb-6">
-          <div className="w-full h-full max-w-7xl mx-auto flex flex-col min-h-0 relative">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className={`flex-1 min-h-0 flex flex-col w-full h-full ${activeTab === "pegawai" || activeTab === "riwayat" ? "overflow-hidden" : "overflow-y-auto"}`}
-              >
-                {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
-                
-                {activeTab === "surat" && (
-                  <TabSuratTugas 
-                    suratData={suratData} 
-                    setSuratData={setSuratData} 
-                    selectedEmployees={selectedEmployees} 
-                    setSelectedEmployees={setSelectedEmployees} 
-                    biayaMap={biayaMap}
-                    logoUrl={logoUrl}
-                    role={role}
-                    email={user?.email || ""}
-                    activeHistoryId={activeHistoryId}
-                    setActiveHistoryId={setActiveHistoryId}
-                    onNavigateToBiaya={() => setActiveTab("biaya")}
-                  />
-                )}
-                
-                {activeTab === "biaya" && (
-                  <TabRincianBiaya 
-                    suratData={suratData} 
-                    setSuratData={setSuratData}
-                    selectedEmployees={selectedEmployees} 
-                    biayaMap={biayaMap} 
-                    setBiayaMap={setBiayaMap}
-                    logoUrl={logoUrl}
-                    setLogoUrl={setLogoUrl}
-                    role={role}
-                    email={user?.email || ""}
-                    activeHistoryId={activeHistoryId}
-                    setActiveHistoryId={setActiveHistoryId}
-                    onNavigateToSurat={() => setActiveTab("surat")}
-                  />
-                )}
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 pb-16 md:pb-4">
+          <div className="w-full h-full max-w-[1380px] mx-auto flex flex-col min-h-0 relative">
+            <div
+              className={`flex-1 min-h-0 flex flex-col w-full h-full ${activeTab === "pegawai" || activeTab === "riwayat" ? "overflow-hidden" : "overflow-y-auto"}`}
+            >
+              {activeTab === "pegawai" && isAdminUI && <TabPegawai role={role} email={user?.email || ""} />}
+              
+              {activeTab === "surat" && (
+                <TabSuratTugas 
+                  suratData={suratData} 
+                  setSuratData={setSuratData} 
+                  selectedEmployees={selectedEmployees} 
+                  setSelectedEmployees={setSelectedEmployees} 
+                  biayaMap={biayaMap}
+                  logoUrl={logoUrl}
+                  role={role}
+                  email={user?.email || ""}
+                  activeHistoryId={activeHistoryId}
+                  setActiveHistoryId={setActiveHistoryId}
+                  onNavigateToBiaya={() => setActiveTab("biaya")}
+                />
+              )}
+              
+              {activeTab === "biaya" && (
+                <TabRincianBiaya 
+                  suratData={suratData} 
+                  setSuratData={setSuratData}
+                  selectedEmployees={selectedEmployees} 
+                  biayaMap={biayaMap} 
+                  setBiayaMap={setBiayaMap}
+                  logoUrl={logoUrl}
+                  setLogoUrl={setLogoUrl}
+                  role={role}
+                  email={user?.email || ""}
+                  activeHistoryId={activeHistoryId}
+                  setActiveHistoryId={setActiveHistoryId}
+                  onNavigateToSurat={() => setActiveTab("surat")}
+                />
+              )}
 
-                {activeTab === "riwayat" && (
-                  <TabRiwayat 
-                    onLoadHistory={handleLoadHistory} 
-                    role={role}
-                    email={user?.email || ""}
-                  />
-                )}
+              {activeTab === "riwayat" && (
+                <TabRiwayat 
+                  onLoadHistory={handleLoadHistory} 
+                  role={role}
+                  email={user?.email || ""}
+                />
+              )}
 
-                {activeTab === "users" && isAdminUI && (
-                  <TabManajemenUser currentUserEmail={user?.email || ""} />
-                )}
-              </motion.div>
-            </AnimatePresence>
+              {activeTab === "users" && isAdminUI && (
+                <TabManajemenUser currentUserEmail={user?.email || ""} />
+              )}
+            </div>
           </div>
         </div>
       </main>

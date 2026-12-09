@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
-import { HistoryDB } from "@/lib/database";
+import { BackupDB, ConfigDB, EmployeeDB, HistoryDB } from "@/lib/database";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
-import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2 } from "lucide-react";
+import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2, Upload, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal, parseLocalDate, cn } from "@/lib/utils";
 import {
@@ -41,6 +41,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [sortOrder, setSortOrder] = useState<"waktu_desc" | "waktu_asc" | "tujuan_asc" | "tujuan_desc">("waktu_desc");
   const [selectedItemForLog, setSelectedItemForLog] = useState<HistoryItem | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
   const isAdmin = role === "admin" || isBootstrappedAdmin;
@@ -217,6 +219,82 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     }
   };
 
+  const handleBackupJSON = async () => {
+    try {
+      const payload = await BackupDB.exportAllData();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sppd-backup-${new Date().toISOString().split("T")[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Cadangan JSON Berhasil Diunduh", {
+        description: `${payload.history?.length || 0} riwayat surat & ${payload.employees?.length || 0} pegawai tersimpan aman.`,
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal mengunduh cadangan JSON");
+    }
+  };
+
+  const handleRestoreJSONFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("Ukuran file cadangan melebihi batas 20 MB.");
+      return;
+    }
+
+    setIsRestoringBackup(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawHistory = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.history)
+        ? parsed.history
+        : [];
+      const rawEmployees = Array.isArray(parsed?.employees) ? parsed.employees : [];
+      const rawConfigs = Array.isArray(parsed?.configs) ? parsed.configs : [];
+
+      const histRes = await HistoryDB.importItems(rawHistory, email);
+      let restoredEmps = 0;
+      if (isAdmin && rawEmployees.length > 0) {
+        const empRes = await EmployeeDB.bulkUpsert(rawEmployees);
+        restoredEmps = empRes.added + empRes.updated;
+      }
+      for (const cfg of rawConfigs) {
+        if (cfg?.id && cfg?.name && cfg?.suratData) {
+          await ConfigDB.add(cfg);
+        }
+      }
+
+      if (histRes.imported === 0 && restoredEmps === 0 && rawConfigs.length === 0) {
+        toast.warning("Tidak ada data riwayat valid yang ditemukan di file tersebut.");
+      } else {
+        toast.success("Data Riwayat & Arsip Dipulihkan!", {
+          description: `${histRes.imported} riwayat perjalanan berhasil dipulihkan${
+            restoredEmps > 0 ? ` bersama ${restoredEmps} data pegawai` : ""
+          }.`,
+        });
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error("File cadangan JSON tidak valid atau rusak.", {
+        description: err?.message,
+      });
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
+
   const handleDelete = (id: string, title: string) => {
     toast.warning(`Hapus riwayat "${title}"?`, {
       description: "Tindakan ini tidak dapat dibatalkan dan akan dicatat di log.",
@@ -265,41 +343,38 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   }, [history]);
 
   return (
-    <div className="space-y-6 flex-1 flex flex-col min-h-0 pb-2">
-      {/* Top Banner & Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 shrink-0">
-        <div className="flex flex-col justify-between gap-4 bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-5 lg:p-6 rounded-2xl border shadow-sm md:col-span-1">
+    <div className="space-y-3 flex-1 flex flex-col min-h-0 pb-2">
+      {/* Compact Top Summary & 6-Month Chart */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-4 py-3 rounded-xl md:col-span-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Riwayat & Log Aktivitas</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Audit pembuatan, revisi surat, dan data perjalanan dinas.</p>
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Arsip Surat Tugas</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">{history.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Riwayat & rekap biaya</div>
           </div>
-          <div className="p-4 bg-blue-50/80 dark:bg-blue-900/20 rounded-xl border border-blue-100/50 dark:border-blue-800/50 flex items-center justify-between">
-             <div>
-               <div className="text-sm text-blue-600 dark:text-blue-400 font-bold tracking-wide">Total Perjalanan</div>
-               <div className="text-3xl font-black text-blue-700 dark:text-blue-300 mt-1">{history.length}</div>
-             </div>
-             <div className="h-12 w-12 bg-blue-100 dark:bg-blue-800/50 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 shrink-0">
-               <Clock className="w-6 h-6" />
-             </div>
+          <div className="h-10 w-10 bg-blue-50 dark:bg-blue-900/30 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <Clock className="w-5 h-5" />
           </div>
         </div>
-        <div className="bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm p-5 rounded-2xl border shadow-sm md:col-span-2 flex flex-col justify-center min-h-[160px]">
-          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-blue-500" />
-            Statistik 6 Bulan Terakhir
-          </h3>
-          <div className="h-[120px] w-full mt-2">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-4 py-2.5 rounded-xl md:col-span-8 flex flex-col justify-center">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5 text-blue-500" />
+              Statistik 6 Bulan Terakhir
+            </span>
+          </div>
+          <div className="h-[74px] w-full">
             {monthlyStats.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyStats} margin={{ top: 0, right: 10, left: -25, bottom: 0 }}>
+                <BarChart data={monthlyStats} margin={{ top: 4, right: 8, left: -28, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} allowDecimals={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                   <RechartsTooltip 
                     cursor={{fill: 'var(--color-slate-100, #f1f5f9)'}}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}
                   />
-                  <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={40} name="Jumlah Perjalanan">
+                  <Bar dataKey="total" radius={[3, 3, 0, 0]} maxBarSize={32} name="Jumlah Perjalanan">
                     {monthlyStats.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={index === monthlyStats.length - 1 ? "#3b82f6" : "#cbd5e1"} />
                     ))}
@@ -307,76 +382,104 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full w-full flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                Belum ada data cukup untuk menampilkan statistik
+              <div className="h-full w-full flex items-center justify-center text-xs text-slate-400">
+                Belum ada data statistik bulanan
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Sub-tab Navigation (Daftar Riwayat vs Log Aktivitas) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 shrink-0 pb-0">
-        <div className="flex items-center gap-2">
+      {/* Sub-tab Navigation & Backup Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex items-center gap-4">
           <button
             onClick={() => setActiveSubTab("surat")}
             className={cn(
-              "flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all",
+              "flex items-center gap-1.5 px-1 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer",
               activeSubTab === "surat"
                 ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
             )}
           >
-            <FileText className="w-4 h-4" />
-            <span>Daftar Surat Disimpan</span>
-            <span className="ml-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold">
-              {history.length}
-            </span>
+            <FileText className="w-3.5 h-3.5" />
+            <span>Daftar Surat Disimpan ({history.length})</span>
           </button>
 
           <button
             onClick={() => setActiveSubTab("logs")}
             className={cn(
-              "flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all",
+              "flex items-center gap-1.5 px-1 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer",
               activeSubTab === "logs"
                 ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
             )}
           >
-            <Activity className="w-4 h-4" />
-            <span>Log Aktivitas Pengguna</span>
-            <span className="ml-1.5 px-2 py-0.5 rounded-full text-[11px] bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 font-bold">
-              Audit
-            </span>
+            <Activity className="w-3.5 h-3.5" />
+            <span>Log Aktivitas Audit</span>
           </button>
         </div>
 
         {activeSubTab === "surat" && isAdmin && (
-          <div className="flex items-center gap-2 pb-2 sm:pb-1">
+          <div className="flex flex-wrap items-center gap-1.5 pb-1.5">
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleRestoreJSONFile}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleBackupJSON}
+              className="h-7 px-2.5 text-xs gap-1 border-slate-200 dark:border-slate-700 whitespace-nowrap"
+              title="Unduh file cadangan lengkap (JSON)"
+            >
+              <ArchiveRestore className="w-3.5 h-3.5 text-blue-600" />
+              <span>Cadangkan JSON</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isRestoringBackup}
+              onClick={() => restoreInputRef.current?.click()}
+              className="h-7 px-2.5 text-xs gap-1 border-slate-200 dark:border-slate-700 whitespace-nowrap"
+              title="Pulihkan riwayat & arsip dari file cadangan JSON"
+            >
+              {isRestoringBackup ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              ) : (
+                <Upload className="w-3.5 h-3.5 text-blue-600" />
+              )}
+              <span>Pulihkan JSON</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
               disabled={filteredHistory.length === 0}
-              className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-7 px-2.5 text-xs gap-1 border-slate-200 dark:border-slate-700 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-              <span>Ekspor CSV</span>
+              <Download className="w-3.5 h-3.5 text-slate-600" />
+              <span>CSV</span>
             </Button>
             <Button
               type="button"
               size="sm"
               onClick={handleExportExcel}
               disabled={filteredHistory.length === 0 || isExportingExcel}
-              className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white dark:bg-emerald-600 dark:hover:bg-emerald-700 dark:text-white"
+              className="h-7 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
             >
               {isExportingExcel ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <FileSpreadsheet className="w-3.5 h-3.5" />
               )}
-              <span>{isExportingExcel ? "Menyiapkan..." : "Rekap Excel (.xlsx)"}</span>
+              <span>{isExportingExcel ? "Menyiapkan..." : "Rekap Excel"}</span>
             </Button>
           </div>
         )}
@@ -392,132 +495,109 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       ) : (
         /* View 2: Daftar Surat Disimpan */
         <>
-          {/* Filter & Search Bar */}
-          <div className="bg-white/60 border-slate-200/70 dark:bg-slate-900/60 dark:border-slate-800/70 backdrop-blur-sm p-4 rounded-2xl border shadow-sm shrink-0 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-              {/* Search Bar */}
+          {/* Compact Filter & Search Bar */}
+          <div className="bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 p-3 rounded-xl border shrink-0 space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
               <div className="relative sm:col-span-2 lg:col-span-4">
-                <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input
                   placeholder="Cari judul, no. surat, pembuat, maksud..."
-                  className="pl-9 h-9.5 text-xs bg-white dark:bg-slate-900 rounded-lg"
+                  className="pl-8 pr-7 h-8 text-xs bg-white dark:bg-slate-900 rounded-lg"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
                 {search && (
                   <button
                     onClick={() => setSearch("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              {/* Filter: Tujuan */}
               <div className="relative sm:col-span-1 lg:col-span-3">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                </div>
+                <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
-                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 pl-8 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-7 pr-6 text-xs cursor-pointer"
                   value={selectedDestination}
                   onChange={(e) => setSelectedDestination(e.target.value)}
                 >
-                  <option value="">Semua Tempat Tujuan</option>
+                  <option value="">Semua Tujuan</option>
                   {uniqueDestinations.map((dest) => (
-                    <option key={dest} value={dest}>
-                      {dest}
-                    </option>
+                    <option key={dest} value={dest}>{dest}</option>
                   ))}
                 </select>
               </div>
 
-              {/* Filter: Pegawai */}
               <div className="relative sm:col-span-1 lg:col-span-3">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                  <User className="w-3.5 h-3.5 text-slate-400" />
-                </div>
+                <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
-                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 pl-8 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-7 pr-6 text-xs cursor-pointer"
                   value={selectedEmployeeName}
                   onChange={(e) => setSelectedEmployeeName(e.target.value)}
                 >
                   <option value="">Semua Pegawai</option>
                   {uniqueEmployees.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
+                    <option key={name} value={name}>{name}</option>
                   ))}
                 </select>
               </div>
 
-              {/* Sort Order */}
               <div className="sm:col-span-2 lg:col-span-2">
                 <select
-                  className="flex h-9.5 w-full rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-3 pr-8 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.5rem_center] bg-[size:14px_14px] appearance-none cursor-pointer"
+                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs cursor-pointer"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as any)}
                 >
-                  <option value="waktu_desc">Waktu (Terbaru)</option>
-                  <option value="waktu_asc">Waktu (Terlama)</option>
+                  <option value="waktu_desc">Terbaru</option>
+                  <option value="waktu_asc">Terlama</option>
                   <option value="tujuan_asc">Tujuan (A-Z)</option>
                   <option value="tujuan_desc">Tujuan (Z-A)</option>
                 </select>
               </div>
             </div>
 
-            {/* Month Filter, Date Range & Reset Filters row */}
-            <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Rekap Bulan:</span>
-                  <select
-                    className="flex h-8 rounded-md border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-2.5 pr-7 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 bg-no-repeat bg-[url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"/></svg>')] bg-[position:right_0.45rem_center] bg-[size:13px_13px] appearance-none cursor-pointer"
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                  >
-                    <option value="">Semua Bulan</option>
-                    {uniqueMonths.map((monthKey) => (
-                      <option key={monthKey} value={monthKey}>
-                        {formatMonthKeyLabel(monthKey)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  className="h-7 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 text-xs cursor-pointer"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                >
+                  <option value="">Semua Bulan</option>
+                  {uniqueMonths.map((monthKey) => (
+                    <option key={monthKey} value={monthKey}>
+                      {formatMonthKeyLabel(monthKey)}
+                    </option>
+                  ))}
+                </select>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Rentang Tanggal:</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      type="date"
-                      className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      placeholder="Dari tanggal"
-                    />
-                    <span className="text-slate-400 text-xs">s/d</span>
-                    <Input
-                      type="date"
-                      className="h-8 text-xs px-2 py-0.5 bg-white dark:bg-slate-900 w-36 rounded-md"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      placeholder="Sampai tanggal"
-                    />
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <Input
+                    type="date"
+                    className="h-7 text-xs px-2 py-0 bg-white dark:bg-slate-900 w-32 rounded-md"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                  <span className="text-slate-400 text-[11px]">s/d</span>
+                  <Input
+                    type="date"
+                    className="h-7 text-xs px-2 py-0 bg-white dark:bg-slate-900 w-32 rounded-md"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Menampilkan <strong className="text-slate-800 dark:text-slate-200">{filteredHistory.length}</strong> dari {history.length} surat
+              <div className="flex items-center gap-2.5">
+                <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                  <strong className="text-slate-800 dark:text-slate-200">{filteredHistory.length}</strong> surat
                   {filteredHistory.length > 0 && (
                     <>
-                      {" "}• Total:{" "}
-                      <strong className="text-emerald-700 dark:text-emerald-400">
+                      {" · Total "}
+                      <strong className="font-mono text-emerald-700 dark:text-emerald-400">
                         Rp {filteredTotalBiaya.toLocaleString("id-ID")}
                       </strong>
                     </>
@@ -527,10 +607,10 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors cursor-pointer border border-red-200 dark:border-red-900/40"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    Reset Filter
+                    Reset
                   </button>
                 )}
               </div>
@@ -551,10 +631,10 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                     Coba sesuaikan kata kunci pencarian, filter tujuan, atau rentang tanggal perjalanan Anda.
                   </>
                 ) : (
-                  "Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya."
+                  "Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya. Jika Anda memiliki file cadangan (.json), Anda dapat memulihkannya di sini."
                 )}
               </p>
-              {hasActiveFilters && (
+              {hasActiveFilters ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -564,6 +644,20 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                   Reset Semua Filter
                 </Button>
+              ) : (
+                isAdmin && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRestoringBackup}
+                    onClick={() => restoreInputRef.current?.click()}
+                    className="mt-4 text-xs h-8 gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Pulihkan dari Cadangan JSON</span>
+                  </Button>
+                )
               )}
             </div>
           ) : (

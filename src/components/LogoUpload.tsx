@@ -1,14 +1,15 @@
 import React from "react";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon, Upload } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent, Tooltip } from "./ui";
 import { fileToBase64 } from "@/lib/excel-generator";
 
 interface LogoUploadProps {
   logoUrl: string;
   setLogoUrl: (url: string) => void;
+  compact?: boolean;
 }
 
-export function LogoUpload({ logoUrl, setLogoUrl }: LogoUploadProps) {
+export function LogoUpload({ logoUrl, setLogoUrl, compact = false }: LogoUploadProps) {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       try {
@@ -19,6 +20,39 @@ export function LogoUpload({ logoUrl, setLogoUrl }: LogoUploadProps) {
       }
     }
   };
+
+  if (compact) {
+    return (
+      <Tooltip content="Ganti logo / kop pada Excel & PDF (opsional)">
+        <div className="inline-flex">
+          <input
+            type="file"
+            accept="image/png, image/jpeg"
+            onChange={handleLogoUpload}
+            id="logo-upload-compact"
+            className="hidden"
+          />
+          <label
+            htmlFor="logo-upload-compact"
+            className="cursor-pointer inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+          >
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt="Logo"
+                className="w-4 h-4 object-contain shrink-0"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <ImageIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            )}
+            <span>Logo Kop</span>
+            <Upload className="w-3 h-3 text-slate-400 shrink-0" />
+          </label>
+        </div>
+      </Tooltip>
+    );
+  }
 
   return (
     <Card>
@@ -49,7 +83,7 @@ export function LogoUpload({ logoUrl, setLogoUrl }: LogoUploadProps) {
               ) : (
                 <ImageIcon className="w-8 h-8 mb-2 text-slate-300" />
               )}
-              <span className="text-xs font-bold text-center">✅ Logo Kominfo Tertanam</span>
+              <span className="text-xs font-bold text-center">Logo Kominfo Tertanam</span>
               <span className="text-[10px] text-center mt-1 text-green-600 font-medium">
                 Otomatis dilampirkan pada Excel. Klik untuk ganti (opsional).
               </span>

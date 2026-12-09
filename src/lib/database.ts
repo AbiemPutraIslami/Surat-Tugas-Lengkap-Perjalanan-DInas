@@ -177,6 +177,7 @@ function stripUndefined<T>(value: T): T {
   if (value !== null && typeof value === "object") {
     const result: Record<string, any> = {};
     Object.entries(value as Record<string, any>).forEach(([k, v]) => {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") return;
       if (v !== undefined) {
         result[k] = stripUndefined(v);
       }
@@ -288,19 +289,6 @@ async function deleteHistoryFromIndexedDB(id: string) {
   } catch (e) {}
 }
 
-async function clearHistoryIndexedDB() {
-  try {
-    const idb = await openHistoryIndexedDB();
-    await new Promise<void>((resolve) => {
-      const tx = idb.transaction(HIST_STORE_NAME, "readwrite");
-      const store = tx.objectStore(HIST_STORE_NAME);
-      const req = store.clear();
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-    });
-  } catch (e) {}
-}
-
 async function loadHistoryFromIndexedDB(): Promise<HistoryItem[]> {
   try {
     const idb = await openHistoryIndexedDB();
@@ -321,31 +309,23 @@ async function loadHistoryFromIndexedDB(): Promise<HistoryItem[]> {
 function getLocalHistory(): HistoryItem[] {
   const itemMap = new Map<string, HistoryItem>();
 
-  try {
-    const saved = localStorage.getItem("sppd_history");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        parsed.forEach((it) => {
-          if (it && it.id) itemMap.set(it.id, it);
-        });
+  const ingestList = (storageKey: string) => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((it) => {
+            if (it && it.id && !itemMap.has(it.id)) itemMap.set(it.id, it);
+          });
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  };
 
-  try {
-    const backup = localStorage.getItem("sppd_history_backup");
-    if (backup) {
-      const parsed = JSON.parse(backup);
-      if (Array.isArray(parsed)) {
-        parsed.forEach((it) => {
-          if (it && it.id && !itemMap.has(it.id)) {
-            itemMap.set(it.id, it);
-          }
-        });
-      }
-    }
-  } catch (e) {}
+  ingestList("sppd_history");
+  ingestList("sppd_history_backup");
+  ingestList("sppd_history_archive_v1");
 
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -386,6 +366,12 @@ function saveLocalHistory(data: HistoryItem[], dispatchIfSame = false) {
 
   try {
     localStorage.setItem("sppd_history_backup", JSON.stringify(data));
+  } catch (e) {}
+
+  try {
+    if (data.length > 0) {
+      localStorage.setItem("sppd_history_archive_v1", JSON.stringify(data));
+    }
   } catch (e) {}
 
   data.forEach((item) => {
@@ -1063,6 +1049,7 @@ export const HistoryDB = {
         try {
           const res = await ServerAPI.listHistory();
           const remoteHistory: HistoryItem[] = Array.isArray(res.history) ? res.history : [];
+          const isEphemeralServer = Boolean(res.ephemeral);
           const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
           const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
           const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
@@ -1073,7 +1060,8 @@ export const HistoryDB = {
           localNow.forEach((item) => {
             if (!item || !item.id) return;
             if (deletedIds.has(item.id)) return;
-            if (prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
+            // Never wipe local items if server is running on ephemeral storage (e.g. Vercel /tmp) or returned empty
+            if (!isEphemeralServer && remoteHistory.length > 0 && prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
               return;
             }
             mergedMap.set(item.id, item);
@@ -1095,15 +1083,26 @@ export const HistoryDB = {
           const finalMerged = Array.from(mergedMap.values());
           finalMerged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
-          const validIds = new Set(finalMerged.map((f) => f.id));
-          pruneStaleLocalHistoryItems(validIds);
-          saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
+          if (!isEphemeralServer && remoteHistory.length > 0) {
+            const validIds = new Set(finalMerged.map((f) => f.id));
+            pruneStaleLocalHistoryItems(validIds);
+            saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
+          } else if (remoteIds.size > 0) {
+            const combined = new Set([...prevSyncedIds, ...remoteIds]);
+            saveIdSetToStorage("sppd_synced_history_ids", combined);
+          }
 
           saveLocalHistory(finalMerged, false);
           callback(finalMerged);
 
           for (const localItem of finalMerged) {
-            if (localItem && localItem.id && !remoteIds.has(localItem.id) && !prevSyncedIds.has(localItem.id)) {
+            if (
+              localItem &&
+              localItem.id &&
+              !remoteIds.has(localItem.id) &&
+              !deletedIds.has(localItem.id) &&
+              (isEphemeralServer || remoteHistory.length === 0 || !prevSyncedIds.has(localItem.id))
+            ) {
               ServerAPI.saveHistory(stripUndefined(localItem))
                 .then(() => addIdToStorageSet("sppd_synced_history_ids", localItem.id))
                 .catch(() => {});
@@ -1365,6 +1364,108 @@ export const HistoryDB = {
       }
     }
   },
+
+  importItems: async (rawItems: any[], userEmail?: string): Promise<{ imported: number; skipped: number }> => {
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return { imported: 0, skipped: 0 };
+    }
+
+    const stamp = getCurrentUserStamp();
+    const authorEmail = userEmail || stamp.email;
+    const current = getLocalHistory();
+    const mergedMap = new Map<string, HistoryItem>();
+    current.forEach((h) => {
+      if (h?.id) mergedMap.set(h.id, h);
+    });
+
+    let imported = 0;
+    let skipped = 0;
+    const itemsToSync: HistoryItem[] = [];
+
+    for (const raw of rawItems) {
+      if (!raw || typeof raw !== "object") {
+        skipped++;
+        continue;
+      }
+
+      // Support both flat HistoryItem shape and Firestore-exported { id, date, data: { ... } } shape
+      const sourceData = raw.data && typeof raw.data === "object" && !raw.suratData ? raw.data : raw;
+      const suratData = sourceData?.suratData && typeof sourceData.suratData === "object" ? sourceData.suratData : null;
+      if (!suratData) {
+        skipped++;
+        continue;
+      }
+
+      const safeId = sanitizeDocId(raw.id || sourceData.id, "restored");
+      const createdAt =
+        typeof raw.createdAt === "string"
+          ? raw.createdAt
+          : typeof raw.date === "string"
+          ? raw.date
+          : new Date().toISOString();
+
+      const prepared: HistoryItem = stripUndefined({
+        id: safeId,
+        createdAt,
+        title:
+          typeof sourceData.title === "string" && sourceData.title.trim()
+            ? sourceData.title.trim().slice(0, 300)
+            : `${suratData.maksudPerjalanan || "Riwayat Dipulihkan"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`.slice(0, 300),
+        suratData,
+        selectedEmployees: Array.isArray(sourceData.selectedEmployees) ? sourceData.selectedEmployees : [],
+        biayaMap: sourceData.biayaMap && typeof sourceData.biayaMap === "object" ? sourceData.biayaMap : {},
+        createdBy: sourceData.createdBy || { email: authorEmail, name: authorEmail.split("@")[0], timestamp: createdAt },
+        updatedBy: sourceData.updatedBy || { email: authorEmail, name: authorEmail.split("@")[0], timestamp: new Date().toISOString() },
+        activityLogs: Array.isArray(sourceData.activityLogs) ? sourceData.activityLogs : [],
+      });
+
+      removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+      mergedMap.set(safeId, prepared);
+      itemsToSync.push(prepared);
+      imported++;
+    }
+
+    if (imported > 0) {
+      const nextList = Array.from(mergedMap.values());
+      nextList.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      saveLocalHistory(nextList, true);
+
+      if (hasServerToken()) {
+        Promise.allSettled(
+          itemsToSync.map((it) =>
+            ServerAPI.saveHistory(stripUndefined(it))
+              .then(() => addIdToStorageSet("sppd_synced_history_ids", it.id))
+              .catch(() => {})
+          )
+        ).catch(() => {});
+      } else if (auth.currentUser) {
+        Promise.allSettled(
+          itemsToSync.map((it) =>
+            setDoc(
+              doc(db, "history", it.id),
+              stripUndefined({
+                id: it.id,
+                date: (it.createdAt || new Date().toISOString()).slice(0, 50),
+                data: {
+                  title: it.title,
+                  suratData: it.suratData,
+                  selectedEmployees: it.selectedEmployees,
+                  biayaMap: it.biayaMap,
+                  createdBy: it.createdBy,
+                  updatedBy: it.updatedBy,
+                  activityLogs: it.activityLogs,
+                },
+                type: "history",
+              }),
+              { merge: true }
+            ).catch(() => {})
+          )
+        ).catch(() => {});
+      }
+    }
+
+    return { imported, skipped };
+  },
 };
 
 export const ActivityLogDB = {
@@ -1605,6 +1706,7 @@ export const ConfigDB = {
         try {
           const res = await ServerAPI.listConfigs();
           const remoteConfigs: SuratConfigItem[] = Array.isArray(res.configs) ? res.configs : [];
+          const isEphemeralServer = Boolean(res.ephemeral);
           const deletedIds = getIdSetFromStorage("sppd_deleted_config_ids");
           const prevSyncedIds = getIdSetFromStorage("sppd_synced_config_ids");
           const remoteIds = new Set(remoteConfigs.map((r) => r.id).filter(Boolean));
@@ -1614,19 +1716,26 @@ export const ConfigDB = {
           localNow.forEach((c) => {
             if (!c?.id) return;
             if (deletedIds.has(c.id)) return;
-            if (prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
+            if (!isEphemeralServer && remoteConfigs.length > 0 && prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
             mergedMap.set(c.id, c);
           });
           remoteConfigs.forEach((c) => {
             if (c?.id && !deletedIds.has(c.id)) mergedMap.set(c.id, c);
           });
           const merged = Array.from(mergedMap.values());
-          saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
+          if (!isEphemeralServer && remoteConfigs.length > 0) {
+            saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
+          }
           saveLocalConfigs(merged);
           callback(merged);
 
           for (const loc of merged) {
-            if (loc?.id && !remoteIds.has(loc.id) && !prevSyncedIds.has(loc.id)) {
+            if (
+              loc?.id &&
+              !remoteIds.has(loc.id) &&
+              !deletedIds.has(loc.id) &&
+              (isEphemeralServer || remoteConfigs.length === 0 || !prevSyncedIds.has(loc.id))
+            ) {
               ServerAPI.saveConfig(stripUndefined(loc))
                 .then(() => addIdToStorageSet("sppd_synced_config_ids", loc.id))
                 .catch(() => {});
@@ -1728,50 +1837,29 @@ export const TemplateDB = {
 };
 
 /**
- * Clears all sensitive browser-cached SPPD data, employee lists, drafts, history, and templates on logout
- * so shared laptops/PCs never retain private data for the next visitor.
+ * Clears volatile auth/draft session keys on logout while preserving saved local
+ * travel history, employee database, configs, and Word templates so ephemeral hosts
+ * (like Vercel serverless) or offline browsers never lose user archives.
  */
 export async function clearAllLocalSessionCaches(): Promise<void> {
   lastSavedHistoryFingerprint = "";
   if (typeof window !== "undefined" && window.localStorage) {
     try {
-      const exactKeys = [
+      const volatileSessionKeys = [
         "sppd_local_auth_user",
-        "sppd_employees",
-        "sppd_employees_backup",
-        "sppd_history",
-        "sppd_history_backup",
-        "sppd_configs",
         "sppd_user_roles",
-        "sppd_suratData",
-        "sppd_selectedEmployees",
-        "sppd_biayaMap",
         "sppd_activeHistoryId",
-        "sppd_show_master_menu",
-        "sppd_deleted_template_ids",
-        "sppd_deleted_history_ids",
-        "sppd_synced_history_ids",
-        "sppd_deleted_config_ids",
-        "sppd_synced_config_ids",
       ];
-      exactKeys.forEach((k) => localStorage.removeItem(k));
+      volatileSessionKeys.forEach((k) => localStorage.removeItem(k));
 
-      const dynamicKeys: string[] = [];
+      const draftKeys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (
-          key &&
-          (key.startsWith("sppd_hist_item_") ||
-            key.startsWith("sppd_draft_") ||
-            key.startsWith("sppd_tpl_"))
-        ) {
-          dynamicKeys.push(key);
+        if (key && key.startsWith("sppd_draft_")) {
+          draftKeys.push(key);
         }
       }
-      dynamicKeys.forEach((k) => localStorage.removeItem(k));
+      draftKeys.forEach((k) => localStorage.removeItem(k));
     } catch (e) {}
   }
-
-  await clearHistoryIndexedDB();
-  await TemplateStorage.clearLocalCache();
 }

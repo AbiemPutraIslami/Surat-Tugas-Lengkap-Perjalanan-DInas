@@ -5,7 +5,7 @@ import { generateBiayaPDF } from "@/lib/pdf-generator";
 import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
-import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowRightLeft, ArrowLeft, Printer, Sparkles, MapPin } from "lucide-react";
+import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowLeft, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
@@ -217,13 +217,13 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     return `${kota} ${hari} hari`;
   };
 
-  const addBiaya = (empId: string) => {
+  const addBiaya = (empId: string, forcedCategory?: string) => {
     const map = { ...biayaMap };
     if (!map[empId]) map[empId] = [];
     
     const usedKategori = map[empId].map(b => b.keterangan);
     const available = KATEGORI_OPTIONS.find(opt => opt.value === 'Lainnya' || !usedKategori.includes(opt.value));
-    const newVal = available ? available.value : 'Lainnya';
+    const newVal = forcedCategory || (available ? available.value : 'Lainnya');
 
     let detail = "";
     let jumlah = 0;
@@ -562,29 +562,84 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     return sum + arr.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
   }, 0);
 
+  const quickAddCategories = KATEGORI_OPTIONS.filter(
+    (opt) => opt.value === "Lainnya" || !usedKategoriSet.has(opt.value)
+  ).slice(0, 7);
+
   return (
-    <div className="space-y-4">
-      {onNavigateToSurat && (
-        <div className="flex items-center justify-between pb-1">
-          <button
-            type="button"
-            onClick={onNavigateToSurat}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Surat Tugas ({suratData.noSurat || "Draf"})</span>
-          </button>
-          <div className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-            Tujuan: <span className="font-semibold text-slate-700 dark:text-slate-200">{suratData.tempatTujuan || "Belum ditentukan"}</span> ({selectedEmployees.length} Pegawai)
-          </div>
+    <div className="space-y-3 pb-4">
+      {/* Top Unified Command & Action Bar (Zero Scroll Required) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {onNavigateToSurat && (
+            <button
+              type="button"
+              onClick={onNavigateToSurat}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Surat Tugas</span>
+            </button>
+          )}
+          <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+          {setSuratData && (
+            <PPTKSelector suratData={suratData} setSuratData={setSuratData} compact />
+          )}
+          <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} compact />
         </div>
-      )}
 
-      {/* QUICK PPTK SELECTOR MENU */}
-      {setSuratData && (
-        <PPTKSelector suratData={suratData} setSuratData={setSuratData} compact />
-      )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            type="button"
+            onClick={() => setShowPreviewModal(true)}
+            variant="outline"
+            size="sm"
+            className="h-8 px-3 text-xs border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0"
+          >
+            <Eye className="w-3.5 h-3.5 mr-1.5" />
+            Ringkasan
+          </Button>
+          {!isViewer && (
+            <Button
+              type="button"
+              onClick={() => handleSaveToHistory(false)}
+              variant="outline"
+              size="sm"
+              className="h-8 px-3 text-xs border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 whitespace-nowrap shrink-0"
+              disabled={hasInvalidBiaya}
+            >
+              <Save className="w-3.5 h-3.5 mr-1.5" />
+              Simpan
+            </Button>
+          )}
+          <Button
+            type="button"
+            onClick={handleDownloadExcel}
+            size="sm"
+            className={`h-8 px-3 text-xs text-white whitespace-nowrap shrink-0 ${
+              hasInvalidBiaya ? "bg-slate-300 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700"
+            }`}
+            disabled={isGeneratingExcel || hasInvalidBiaya}
+          >
+            {isGeneratingExcel ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1.5" />}
+            {isGeneratingExcel ? "Memproses..." : "Excel (.xlsx)"}
+          </Button>
+          <Button
+            type="button"
+            onClick={handleDownloadPDF}
+            size="sm"
+            className={`h-8 px-3.5 text-xs text-white whitespace-nowrap shrink-0 ${
+              hasInvalidBiaya ? "bg-slate-300 cursor-not-allowed" : "bg-red-600 hover:bg-red-700"
+            }`}
+            disabled={isGeneratingPDF || hasInvalidBiaya}
+          >
+            {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-1.5" />}
+            {isGeneratingPDF ? "Memproses..." : "Unduh PDF (A4)"}
+          </Button>
+        </div>
+      </div>
 
+      {/* Compact 1-Line SBM Strip */}
       {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
         const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
         const ratePerHari = isJember ? STANDARD_RATE_JEMBER : STANDARD_RATE_JAWA_TIMUR;
@@ -593,444 +648,325 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
         const totalPerPerson = ratePerHari * days;
 
         return (
-          <div className={`p-3.5 border rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs ${
+          <div className={`px-3.5 py-2 border rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs ${
             isJember 
-              ? "bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60" 
-              : "bg-blue-50/90 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60"
+              ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-100" 
+              : "bg-blue-50/80 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-blue-100"
           }`}>
-            <div className="flex items-center gap-2.5">
-              <div className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 shadow-xs ${
-                isJember ? "bg-amber-600" : "bg-blue-600"
-              }`}>
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div>
-                <div className={`text-xs font-bold flex items-center gap-1.5 flex-wrap ${
-                  isJember ? "text-amber-900 dark:text-amber-100" : "text-blue-900 dark:text-blue-100"
-                }`}>
-                  <span>
-                    {isJember 
-                      ? `Tujuan Dalam Daerah (Jember) Terdeteksi` 
-                      : `Tujuan Wilayah Jawa Timur Terdeteksi (${suratData.tempatTujuan || "Surabaya/Jatim"})`}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                    isJember 
-                      ? "bg-amber-200/80 dark:bg-amber-800/80 text-amber-800 dark:text-amber-200" 
-                      : "bg-blue-200/80 dark:bg-blue-800/80 text-blue-800 dark:text-blue-200"
-                  }`}>
-                    SBM Rp {ratePerHari.toLocaleString("id-ID")} / hari
-                  </span>
-                </div>
-                <div className={`text-[11px] mt-0.5 ${
-                  isJember ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"
-                }`}>
-                  Uang Harian otomatis terekam Rp {ratePerHari.toLocaleString("id-ID")} per hari ({days} hari = Rp {totalPerPerson.toLocaleString("id-ID")} per personil).
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span className="font-semibold">
+                {isJember ? "SBM Dalam Daerah (Jember)" : `SBM Jawa Timur (${suratData.tempatTujuan || "Jatim"})`}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums font-semibold">
+                Rp {ratePerHari.toLocaleString("id-ID")}/hari × {days} hr = Rp {totalPerPerson.toLocaleString("id-ID")}
+              </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                className={`h-7 px-3 text-xs bg-white dark:bg-slate-900 font-semibold shadow-2xs ${
-                  isJember 
-                    ? "border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800" 
-                    : "border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800"
-                }`}
-                onClick={handleApplyStandardJatimToAll}
-              >
-                Terapkan SBM ke Semua ({selectedEmployees.length})
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs bg-white dark:bg-slate-900 font-semibold whitespace-nowrap shrink-0"
+              onClick={handleApplyStandardJatimToAll}
+            >
+              Terapkan ke Semua ({selectedEmployees.length})
+            </Button>
           </div>
         );
       })()}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 relative">
-      {/* Quick horizontal employee selector on mobile */}
-      <div className="lg:hidden col-span-1">
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {selectedEmployees.map((emp, i) => {
-            const hasData = (biayaMap[emp.id] || []).length > 0 && (biayaMap[emp.id] || []).some(b => b.jumlah > 0);
-            const isSelected = activeEmpId === emp.id || (activeEmpId === null && i === 0);
-            return (
-              <button
-                key={emp.id}
-                onClick={() => setActiveEmpId(emp.id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all border ${
-                  isSelected
-                    ? "bg-slate-900 border-slate-900 text-white shadow-sm"
-                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${hasData ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                <span>{emp.nama.split(',')[0]}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded ${isSelected ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
-                  #{i + 1}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      {/* 1-Click Horizontal Employee Switcher Strip */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+        {selectedEmployees.map((emp, i) => {
+          const empItems = biayaMap[emp.id] || [];
+          const empTotal = empItems.reduce((sum, b) => sum + (b.jumlah || 0), 0);
+          const hasData = empItems.length > 0 && empTotal > 0;
+          const isSelected = activeEmpId === emp.id || (activeEmpId === null && i === 0);
+          return (
+            <button
+              key={emp.id}
+              type="button"
+              onClick={() => setActiveEmpId(emp.id)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
+                isSelected
+                  ? "bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              }`}
+            >
+              <span className="font-mono text-[11px] opacity-70 tabular-nums">#{i + 1}</span>
+              <span>{emp.nama.split(',')[0]}</span>
+              <span className={`font-mono text-[11px] tabular-nums ${isSelected ? "text-slate-200" : hasData ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>
+                {hasData ? `· Rp ${empTotal.toLocaleString("id-ID")}` : "· Kosong"}
+              </span>
+              {hasData ? (
+                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-emerald-300" : "text-emerald-600"}`} />
+              ) : (
+                <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-amber-300" : "text-amber-500"}`} />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="lg:col-span-1 space-y-4">
-        <Card className="hidden lg:block">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Pegawai Tersinkron</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {selectedEmployees.map((emp, i) => {
-              const hasData = (biayaMap[emp.id] || []).length > 0 && (biayaMap[emp.id] || []).some(b => b.jumlah > 0);
-              return (
-                <button
-                  key={emp.id}
-                  onClick={() => setActiveEmpId(emp.id)}
-                  className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border group ${
-                    activeEmpId === emp.id || (activeEmpId===null && i===0) 
-                    ? "bg-slate-900 border-slate-900 text-white" 
-                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
-                >
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium truncate">{emp.nama}</div>
-                      <div className={activeEmpId === emp.id ? "text-slate-300 text-xs mt-0.5" : "text-slate-500 dark:text-slate-400 text-xs mt-0.5"}>
-                        Tab {i + 1}
-                      </div>
-                    </div>
-                    <Tooltip content={hasData ? "Rincian Terisi" : "Rincian Kosong"}>
-                      <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full mt-0.5 transition-colors ${
-                        activeEmpId === emp.id 
-                          ? (hasData ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300')
-                          : (hasData ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400')
-                      }`}>
-                        {hasData ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                      </span>
-                    </Tooltip>
-                  </div>
-                </button>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <LogoUpload logoUrl={logoUrl} setLogoUrl={setLogoUrl} />
-
-        <div className="space-y-3 mt-4">
-          <Button onClick={() => setShowPreviewModal(true)} variant="outline" className={`w-full text-xs h-10 shadow-xs transition-colors border-slate-300 dark:border-slate-700`}>
-            <Eye className="w-3.5 h-3.5 mr-2" />
-            Lihat Ringkasan Biaya
-          </Button>
-
-          <Tooltip content="Mulai Proses Unduh File PDF Resmi (Ukuran A4)" className="w-full">
-            <Button onClick={handleDownloadPDF} className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`} disabled={isGeneratingPDF || hasInvalidBiaya}>
-              {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-2" />}
-              {isGeneratingPDF ? "Mempersiapkan File..." : "Unduh PDF (A4)"}
-            </Button>
-          </Tooltip>
-          <Tooltip content="Mulai Proses Unduh File Microsoft Excel (.xlsx)" className="w-full">
-            <Button onClick={handleDownloadExcel} className={`w-full text-xs h-10 text-white shadow-xs transition-colors ${hasInvalidBiaya ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`} disabled={isGeneratingExcel || hasInvalidBiaya}>
-              {isGeneratingExcel ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-2" />}
-              {isGeneratingExcel ? "Mempersiapkan File..." : "Unduh Excel"}
-            </Button>
-          </Tooltip>
-          {!isViewer && (
-          <div className="flex gap-3">
-            <Tooltip content="Simpan Data Rincian Sebagai Draft Di Riwayat" className="w-full flex-1">
-              <Button onClick={() => handleSaveToHistory(false)} variant="outline" className={`w-full flex-1 text-xs h-10 transition-colors ${hasInvalidBiaya ? 'border-slate-200 text-slate-400 dark:border-slate-800 cursor-not-allowed' : 'border-blue-200 dark:border-blue-800/60 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/40'}`} disabled={hasInvalidBiaya}>
-                <Save className="w-3.5 h-3.5 mr-2" />
-                Simpan Riwayat
-              </Button>
-            </Tooltip>
+      {/* Full-Width Cost Detail Card */}
+      <Card className="bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 overflow-hidden">
+        <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 space-y-0">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="text-sm font-bold truncate">
+              {activeEmp.nama}
+              <span className="font-normal text-xs text-slate-500 ml-2">
+                {activeEmp.jabatan}{activeEmp.bidang ? ` · ${activeEmp.bidang}` : ""} · No. {suratData.noSurat || "-"}
+              </span>
+            </CardTitle>
           </div>
-          )}
-        </div>
-      </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button 
+              type="button"
+              size="sm" 
+              variant="outline" 
+              className="border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 text-xs h-7.5 px-2.5 whitespace-nowrap"
+              onClick={() => {
+                const firstItem = currentBiaya[0];
+                setCalcTarget({
+                  empId: activeEmp.id,
+                  itemId: firstItem ? firstItem.id : '',
+                  itemKeterangan: firstItem ? (firstItem.keterangan || 'Biaya') : 'Kalkulator Cepat Biaya',
+                  itemDetail: firstItem ? firstItem.detail : activeEmp.nama,
+                  empNama: activeEmp.nama,
+                  initialValue: firstItem ? (firstItem.jumlah || 0) : 0
+                });
+              }}
+            >
+              <Calculator className="w-3.5 h-3.5 mr-1" />
+              Kalkulator
+            </Button>
+            <Button type="button" size="sm" className="text-xs h-7.5 px-3 bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap" onClick={() => addBiaya(activeEmp.id)}>
+              <Plus className="w-3.5 h-3.5 mr-1" />
+              Tambah Baris
+            </Button>
+          </div>
+        </CardHeader>
 
-      <div className="lg:col-span-3">
-        <Card className="min-h-[500px] overflow-hidden">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-            <div className="min-w-0 flex-1">
-              <CardTitle className="text-base sm:text-lg truncate">Rincian Biaya: {activeEmp.nama}</CardTitle>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                {activeEmp.jabatan}{activeEmp.bidang ? ` (${activeEmp.bidang})` : ""} | Lampiran: {suratData.noSurat || "-"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="border-slate-300 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs h-8"
-                onClick={() => {
-                  const firstItem = currentBiaya[0];
-                  setCalcTarget({
-                    empId: activeEmp.id,
-                    itemId: firstItem ? firstItem.id : '',
-                    itemKeterangan: firstItem ? (firstItem.keterangan || 'Biaya') : 'Kalkulator Cepat Biaya',
-                    itemDetail: firstItem ? firstItem.detail : activeEmp.nama,
-                    empNama: activeEmp.nama,
-                    initialValue: firstItem ? (firstItem.jumlah || 0) : 0
-                  });
-                }}
+        <CardContent className="p-3.5 space-y-3">
+          {/* 1-Click Quick-Add Category Chips */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] font-medium text-slate-500 mr-1">Tambah Cepat:</span>
+            {quickAddCategories.map((cat) => (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() => addBiaya(activeEmp.id, cat.value)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Calculator className="w-3.5 h-3.5 mr-1.5" />
-                Kalkulator
-              </Button>
-              <Button size="sm" className="text-xs h-8" onClick={() => addBiaya(activeEmp.id)}>
-                <Plus className="w-3.5 h-3.5 mr-1.5" />
-                Tambah Biaya Baru
-              </Button>
+                <Plus className="w-3 h-3" />
+                <span>{cat.value}</span>
+              </button>
+            ))}
+          </div>
+
+          {currentBiaya.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg border-dashed">
+              Belum ada rincian biaya. Klik salah satu tombol <strong>Tambah Cepat</strong> di atas atau <strong>Tambah Baris</strong>.
             </div>
-          </CardHeader>
-
-          <CardContent className="pt-4 sm:pt-6">
-            {currentBiaya.length === 0 ? (
-              <div className="text-center py-10 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg border-dashed">
-                Belum ada rincian biaya. Klik <strong>"Tambah Biaya Baru"</strong> untuk mulai.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Responsive horizontal scroll table wrapper */}
-                <div className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-                  {/* Mobile helper indicator */}
-                  <div className="sm:hidden flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 animate-pulse" />
-                      Geser tabel ke samping untuk rincian lengkap
-                    </span>
-                    <span className="font-mono text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300 shrink-0">
-                      {currentBiaya.length} baris
-                    </span>
-                  </div>
-
-                  <div className="overflow-x-auto w-full">
-                    <table className="w-full text-sm min-w-[650px]">
-                      <thead className="text-slate-500 dark:text-slate-400 font-medium border-b uppercase text-[11px] tracking-wider bg-slate-50 dark:bg-slate-800/50">
-                        <tr>
-                          <th className="py-2.5 px-3 text-left w-[170px]">Kategori Biaya</th>
-                          <th className="py-2.5 px-3 text-left min-w-[210px]">Detail Perjalanan / Keterangan</th>
-                          <th className="py-2.5 px-3 text-right w-[190px]">Jumlah (Rp)</th>
-                          <th className="py-2.5 px-2 text-center w-12">Hapus</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {currentBiaya.map((item) => (
-                          <tr key={item.id} className="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                            <td className="py-2.5 px-3">
-                              <select 
-                                className="flex h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent cursor-pointer shadow-sm"
-                                value={item.keterangan || "Lainnya"} 
-                                onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
+          ) : (
+            <div className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              <div className="overflow-x-auto w-full">
+                <table className="w-full text-sm min-w-[640px]">
+                  <thead className="text-slate-500 dark:text-slate-400 font-semibold border-b text-[11px] bg-slate-50 dark:bg-slate-800/50">
+                    <tr>
+                      <th className="py-2 px-3 text-left w-[170px]">Kategori Biaya</th>
+                      <th className="py-2 px-3 text-left min-w-[220px]">Detail Perjalanan / Keterangan</th>
+                      <th className="py-2 px-3 text-right w-[200px]">Jumlah (Rp)</th>
+                      <th className="py-2 px-2 text-center w-11">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {currentBiaya.map((item) => (
+                      <tr key={item.id} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="py-2 px-3">
+                          <select 
+                            className="flex h-8 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+                            value={item.keterangan || "Lainnya"} 
+                            onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
+                          >
+                            {KATEGORI_OPTIONS.map(opt => {
+                              const isUsed = usedKategoriSet.has(opt.value);
+                              const isCurrent = item.keterangan === opt.value;
+                              if (!isCurrent && isUsed && opt.value !== "Lainnya") {
+                                return null;
+                              }
+                              return <option key={opt.value} value={opt.value}>{opt.label}</option>;
+                            })}
+                          </select>
+                        </td>
+                        <td className="py-2 px-3">
+                          {item.keterangan === 'Uang Harian' ? (
+                            <div className="flex items-center gap-2">
+                              <Input 
+                                className="h-8 text-xs bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
+                                placeholder='Cth: Surabaya 2 hari' 
+                                value={item.detail || ""} 
+                                onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
+                              />
+                              <div 
+                                className={`flex items-center gap-1.5 border rounded-md px-2 h-8 w-[155px] shrink-0 ${
+                                  isJemberDestination(suratData.tempatTujuan, suratData.tempat)
+                                    ? "border-amber-300 dark:border-amber-700 bg-amber-50/70 text-amber-900"
+                                    : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                    ? "border-blue-300 dark:border-blue-700 bg-blue-50/70 text-blue-900"
+                                    : "border-slate-200 dark:border-slate-700 bg-slate-50"
+                                }`}
                               >
-                                {KATEGORI_OPTIONS.map(opt => {
-                                  const isUsed = usedKategoriSet.has(opt.value);
-                                  const isCurrent = item.keterangan === opt.value;
-                                  if (!isCurrent && isUsed && opt.value !== "Lainnya") {
-                                    return null;
-                                  }
-                                  return <option key={opt.value} value={opt.value}>{opt.label}</option>;
-                                })}
-                              </select>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              {item.keterangan === 'Uang Harian' ? (
-                                <div className="flex items-center gap-2">
-                                  <Input 
-                                    className="h-8 text-xs bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
-                                    placeholder='Opsional (Cth: Jakarta 2 hari)' 
-                                    value={item.detail || ""} 
-                                    onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
-                                  />
-                                  <div 
-                                    className={`flex items-center gap-1.5 border rounded-md px-2 h-8 w-[160px] shrink-0 shadow-2xs transition-colors ${
-                                      isJemberDestination(suratData.tempatTujuan, suratData.tempat)
-                                        ? "border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100"
-                                        : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
-                                        ? "border-blue-300 dark:border-blue-700 bg-blue-50/80 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100"
-                                        : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50"
-                                    }`}
-                                    title={`Field Input Biaya Harian (Otomatis ${isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "Rp 160.000 untuk tujuan Jember" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "Rp 410.000 untuk tujuan Jawa Timur" : "manual"})`}
-                                  >
-                                    <Label className="text-[9px] font-bold whitespace-nowrap opacity-85">Biaya Harian:</Label>
-                                    <Input
-                                      type="text"
-                                      inputMode="numeric"
-                                      className={`h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono font-bold px-1.5 border w-full ${
-                                        isJemberDestination(suratData.tempatTujuan, suratData.tempat)
-                                          ? "border-amber-300 dark:border-amber-600 text-amber-900 dark:text-amber-100"
-                                          : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
-                                          ? "border-blue-300 dark:border-blue-600 text-blue-900 dark:text-blue-100"
-                                          : "border-slate-300 dark:border-slate-600"
-                                      }`}
-                                      placeholder={isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "160.000" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "410.000" : "0"}
-                                      value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
-                                      onChange={e => {
-                                        const val = e.target.value.replace(/\D/g, "");
-                                        const numVal = val ? Number(val) : 0;
-                                        const map = { ...biayaMap };
-                                        const idx = map[activeEmp.id].findIndex(i => i.id === item.id);
-                                        if (idx > -1) {
-                                          const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
-                                          const effectiveDays = durasi > 0 ? durasi : 1;
-                                          const jumlah = numVal * effectiveDays;
-                                          const isKetua = selectedEmployees.length > 0 && activeEmp.id === selectedEmployees[0].id;
-                                          
-                                          // Bersihkan embel-embel (@Rp ...) jika ada
-                                          let updatedDetail = (item.detail || "").replace(/\s*\(@\s*Rp[^\)]*\)/gi, "").trim();
-
-                                          map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah, detail: updatedDetail };
-
-                                          // Sinkronisasi otomatis ke seluruh anggota jika diubah pada Ketua
-                                          if (isKetua) {
-                                            selectedEmployees.slice(1).forEach(emp => {
-                                              if (map[emp.id]) {
-                                                const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');
-                                                if (uhIdx > -1) {
-                                                  map[emp.id][uhIdx] = {
-                                                    ...map[emp.id][uhIdx],
-                                                    dailyRate: numVal,
-                                                    jumlah,
-                                                    detail: updatedDetail
-                                                  };
-                                                }
-                                              }
-                                            });
-                                          }
-
-                                          setBiayaMap(map);
-                                        }
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              ) : (
-                                <Input 
-                                  className="h-8 text-xs bg-white dark:bg-slate-900"
-                                  placeholder='Opsional (Cth: Jakarta 2 hari)' 
-                                  value={item.detail || ""} 
-                                  onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
-                                />
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="flex items-center gap-1.5 justify-end">
-                                <Input 
-                                  type="text" 
+                                <Label className="text-[10px] font-semibold whitespace-nowrap opacity-85">Harian:</Label>
+                                <Input
+                                  type="text"
                                   inputMode="numeric"
-                                  className={`text-right font-mono font-bold text-[13px] h-8 w-full ${item.jumlah < 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-600 focus:ring-red-500' : 'bg-white dark:bg-slate-900'}`} 
-                                  value={item.jumlah === 0 ? "" : (item.jumlah < 0 ? `-Rp ${Math.abs(item.jumlah).toLocaleString("id-ID")}` : `Rp ${item.jumlah.toLocaleString("id-ID")}`)} 
+                                  className="h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono tabular-nums font-bold px-1.5 border border-slate-200 w-full"
+                                  placeholder={isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "160.000" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "410.000" : "0"}
+                                  value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
                                   onChange={e => {
-                                    let val = e.target.value.replace(/[^\d-]/g, "");
-                                    const isNegative = val.startsWith('-');
-                                    val = val.replace(/-/g, '');
-                                    if (isNegative) val = '-' + val;
-                                    
-                                    const numVal = (val === '-' || val === '') ? 0 : Number(val);
-                                    
-                                    if (isNegative) {
-                                      toast.error("Validasi Error", { description: "Jumlah biaya seharusnya tidak negatif.", id: 'negative-input' });
-                                    }
-                                    
-                                    updateBiaya(activeEmp.id, item.id, 'jumlah', numVal);
-                                  }} 
-                                  onKeyPress={(e) => {
-                                    if (!/[0-9\-]/.test(e.key)) {
-                                      e.preventDefault();
+                                    const val = e.target.value.replace(/\D/g, "");
+                                    const numVal = val ? Number(val) : 0;
+                                    const map = { ...biayaMap };
+                                    const idx = map[activeEmp.id].findIndex(i => i.id === item.id);
+                                    if (idx > -1) {
+                                      const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+                                      const effectiveDays = durasi > 0 ? durasi : 1;
+                                      const jumlah = numVal * effectiveDays;
+                                      const isKetua = selectedEmployees.length > 0 && activeEmp.id === selectedEmployees[0].id;
+                                      let updatedDetail = (item.detail || "").replace(/\s*\(@\s*Rp[^\)]*\)/gi, "").trim();
+
+                                      map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah, detail: updatedDetail };
+
+                                      if (isKetua) {
+                                        selectedEmployees.slice(1).forEach(emp => {
+                                          if (map[emp.id]) {
+                                            const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');
+                                            if (uhIdx > -1) {
+                                              map[emp.id][uhIdx] = {
+                                                ...map[emp.id][uhIdx],
+                                                dailyRate: numVal,
+                                                jumlah,
+                                                detail: updatedDetail
+                                              };
+                                            }
+                                          }
+                                        });
+                                      }
+
+                                      setBiayaMap(map);
                                     }
                                   }}
                                 />
-                                <Tooltip content="Buka Kalkulator untuk baris ini">
-                                  <Button 
-                                    variant="outline" 
-                                    className={`p-0 h-8 w-9 flex-shrink-0 border-slate-300 dark:border-slate-700 transition-colors ${calcTarget?.itemId === item.id ? "bg-blue-100 dark:bg-blue-900/60 border-blue-400 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/20" : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-50 dark:hover:bg-slate-800"}`} 
-                                    onClick={() => {
-                                      setCalcTarget({
-                                        empId: activeEmp.id,
-                                        itemId: item.id,
-                                        itemKeterangan: item.keterangan || "Biaya",
-                                        itemDetail: item.detail,
-                                        empNama: activeEmp.nama,
-                                        initialValue: item.jumlah || 0
-                                      });
-                                    }}
-                                  >
-                                    <Calculator className="w-3.5 h-3.5" />
-                                  </Button>
-                                </Tooltip>
                               </div>
-                            </td>
-                            <td className="py-2.5 px-2 text-center align-middle">
-                              <Tooltip content="Hapus baris biaya ini" className="inline-flex">
-                                <Button variant="ghost" className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" onClick={() => removeBiaya(activeEmp.id, item.id)}>
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </Tooltip>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colSpan={4} className="p-2">
-                            <Button 
-                              variant="ghost" 
-                              className="w-full h-8 text-xs border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
-                              onClick={() => addBiaya(activeEmp.id)}
-                            >
-                              <Plus className="w-4 h-4 mr-2" />
-                              Tambah Baris Biaya
-                            </Button>
-                          </td>
-                        </tr>
-                        <tr className="border-t-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 font-semibold">
-                          <td colSpan={2} className="py-3.5 px-3 text-right text-slate-700 dark:text-slate-300 uppercase text-xs tracking-wider">
-                            Total Biaya ({activeEmp.nama.split(',')[0]}):
-                          </td>
-                          <td className="py-3.5 px-3 text-right font-bold font-mono text-base sm:text-lg text-blue-700 dark:text-blue-400 whitespace-nowrap">
-                            Rp {totalBiaya.toLocaleString("id-ID")}
-                          </td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                </div>
+                            </div>
+                          ) : (
+                            <Input 
+                              className="h-8 text-xs bg-white dark:bg-slate-900"
+                              placeholder='Opsional (Cth: KAI Eksekutif PP)' 
+                              value={item.detail || ""} 
+                              onChange={e => updateBiaya(activeEmp.id, item.id, 'detail', e.target.value)} 
+                            />
+                          )}
+                        </td>
+                        <td className="py-2 px-3">
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <Input 
+                              type="text"
+                              inputMode="numeric"
+                              className={`text-right font-mono tabular-nums font-bold text-xs h-8 w-full ${item.jumlah < 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-500 text-red-600 focus:ring-red-500' : 'bg-white dark:bg-slate-900'}`} 
+                              value={item.jumlah === 0 ? "" : (item.jumlah < 0 ? `-Rp ${Math.abs(item.jumlah).toLocaleString("id-ID")}` : `Rp ${item.jumlah.toLocaleString("id-ID")}`)} 
+                              onChange={e => {
+                                let val = e.target.value.replace(/[^\d-]/g, "");
+                                const isNegative = val.startsWith('-');
+                                val = val.replace(/-/g, '');
+                                if (isNegative) val = '-' + val;
+                                const numVal = (val === '-' || val === '') ? 0 : Number(val);
+                                if (isNegative) {
+                                  toast.error("Validasi Error", { description: "Jumlah biaya seharusnya tidak negatif.", id: 'negative-input' });
+                                }
+                                updateBiaya(activeEmp.id, item.id, 'jumlah', numVal);
+                              }} 
+                              onKeyPress={(e) => {
+                                if (!/[0-9\-]/.test(e.key)) {
+                                  e.preventDefault();
+                                }
+                              }}
+                            />
+                            <Tooltip content="Hitung dengan Kalkulator">
+                              <Button 
+                                type="button"
+                                variant="outline" 
+                                className={`p-0 h-8 w-8 shrink-0 border-slate-200 dark:border-slate-700 ${calcTarget?.itemId === item.id ? "bg-blue-100 border-blue-400 text-blue-700" : "bg-white text-slate-500 hover:text-blue-600"}`} 
+                                onClick={() => {
+                                  setCalcTarget({
+                                    empId: activeEmp.id,
+                                    itemId: item.id,
+                                    itemKeterangan: item.keterangan || "Biaya",
+                                    itemDetail: item.detail,
+                                    empNama: activeEmp.nama,
+                                    initialValue: item.jumlah || 0
+                                  });
+                                }}
+                              >
+                                <Calculator className="w-3.5 h-3.5" />
+                              </Button>
+                            </Tooltip>
+                          </div>
+                        </td>
+                        <td className="py-2 px-2 text-center align-middle">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
+                            onClick={() => removeBiaya(activeEmp.id, item.id)}
+                            title="Hapus baris"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-            
-            {/* Show Grand Total & Terbilang */}
-            {grandTotalSemuaPegawai > 0 && (
-              <div className="mt-6 space-y-3">
-                {/* Grand Total All */}
-                <div className="p-4 bg-green-50 dark:bg-emerald-950/30 flex flex-col sm:flex-row justify-between sm:items-center gap-3 border border-green-200 dark:border-emerald-800/50 rounded-lg shadow-sm">
-                  <div>
-                    <div className="text-[12px] uppercase text-green-700 dark:text-emerald-400 font-bold tracking-wider">
-                      💵 Total Dana Keseluruhan (Semua Pegawai)
-                    </div>
-                    <div className="text-xs text-green-600 dark:text-emerald-500 mt-0.5 font-medium">Akumulasi total rincian biaya dari seluruh pegawai</div>
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold font-mono text-green-700 dark:text-emerald-400">
-                    Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
-                  </div>
+            </div>
+          )}
+          
+          {/* Compact Side-by-Side Total & Terbilang Footer */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Total {activeEmp.nama.split(',')[0]}
                 </div>
-
-                {/* Terbilang Individual */}
                 {totalBiaya > 0 && (
-                  <div className="p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-800/50 rounded-lg">
-                    <div className="text-[11px] uppercase text-blue-600 dark:text-blue-400 font-bold mb-1 tracking-wider flex items-center gap-1.5">
-                      ✨ Terbilang Otomatis ({activeEmp.nama.split(',')[0]})
-                    </div>
-                    <div className="font-medium text-slate-800 dark:text-slate-200 italic text-[14px] sm:text-[15px] leading-relaxed">
-                      "{terbilang(totalBiaya)} Rupiah"
-                    </div>
+                  <div className="text-xs text-slate-700 dark:text-slate-300 italic truncate mt-0.5" title={`${terbilang(totalBiaya)} Rupiah`}>
+                    "{terbilang(totalBiaya)} Rupiah"
                   </div>
                 )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-blue-700 dark:text-blue-400 whitespace-nowrap shrink-0">
+                Rp {totalBiaya.toLocaleString("id-ID")}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                  Total Dana Keseluruhan ({selectedEmployees.length} Pegawai)
+                </div>
+                <div className="text-[11px] text-emerald-700/80 dark:text-emerald-400">
+                  Akumulasi seluruh personil
+                </div>
+              </div>
+              <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                Rp {grandTotalSemuaPegawai.toLocaleString("id-ID")}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {showPreviewModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" onClick={() => setShowPreviewModal(false)}>
@@ -1576,7 +1512,6 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
         subtitle={`${calcTarget?.empNama || activeEmp.nama}${calcTarget?.itemDetail ? ` • ${calcTarget.itemDetail}` : ''}`}
         travelDuration={calculateDuration(suratData.tglBerangkat, suratData.tglKembali)}
       />
-      </div>
     </div>
   );
 }

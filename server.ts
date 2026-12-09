@@ -38,23 +38,48 @@ interface FirebasePublicConfig {
   projectId?: string;
   apiKey?: string;
   firestoreDatabaseId?: string;
+  oAuthClientId?: string;
+}
+
+function getConfiguredGoogleClientId(): string {
+  return (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 }
 
 let cachedFirebaseConfig: FirebasePublicConfig | null | undefined;
 function getFirebasePublicConfig(): FirebasePublicConfig | null {
   if (cachedFirebaseConfig !== undefined) return cachedFirebaseConfig;
+  let base: FirebasePublicConfig = {};
   try {
     const cfgPath = path.resolve(process.cwd(), "firebase-applet-config.json");
-    if (!fs.existsSync(cfgPath)) {
-      cachedFirebaseConfig = null;
-      return null;
+    if (fs.existsSync(cfgPath)) {
+      base = JSON.parse(fs.readFileSync(cfgPath, "utf8")) as FirebasePublicConfig;
     }
-    cachedFirebaseConfig = JSON.parse(fs.readFileSync(cfgPath, "utf8")) as FirebasePublicConfig;
-    return cachedFirebaseConfig;
   } catch {
+    base = {};
+  }
+
+  const projectId = (process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || base.projectId || "").trim();
+  const apiKey = (process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || base.apiKey || "").trim();
+  const firestoreDatabaseId = (
+    process.env.FIREBASE_DATABASE_ID ||
+    process.env.VITE_FIREBASE_DATABASE_ID ||
+    base.firestoreDatabaseId ||
+    ""
+  ).trim();
+  const oAuthClientId = (getConfiguredGoogleClientId() || base.oAuthClientId || "").trim();
+
+  if (!projectId && !apiKey && !oAuthClientId) {
     cachedFirebaseConfig = null;
     return null;
   }
+
+  cachedFirebaseConfig = {
+    ...(projectId ? { projectId } : {}),
+    ...(apiKey ? { apiKey } : {}),
+    ...(firestoreDatabaseId ? { firestoreDatabaseId } : {}),
+    ...(oAuthClientId ? { oAuthClientId } : {}),
+  };
+  return cachedFirebaseConfig;
 }
 
 const verifiedFirebaseCache = new Map<string, { session: SessionPayload; expiresAt: number }>();
@@ -293,6 +318,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       needsAdminSetup: !hasEnvAdmin && !claimed,
       hasEnvAdmin,
       ephemeralStorage: isEphemeralStorage(),
+      googleClientId: getConfiguredGoogleClientId() || undefined,
     });
   });
 
@@ -501,6 +527,137 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     });
   });
 
+  app.post("/api/auth/google", async (req, res) => {
+    if (!checkAuthRateLimit(req, res)) return;
+
+    const idToken = typeof req.body?.idToken === "string" ? req.body.idToken.trim() : "";
+    const accessToken = typeof req.body?.accessToken === "string" ? req.body.accessToken.trim() : "";
+    if (!idToken && !accessToken) {
+      return res.status(400).json({ error: "Token autentikasi Google diperlukan." });
+    }
+
+    const fbCfg = getFirebasePublicConfig();
+    const allowedAudiences = Array.from(
+      new Set([getConfiguredGoogleClientId(), fbCfg?.oAuthClientId || ""].filter(Boolean))
+    );
+    if (allowedAudiences.length === 0) {
+      return res.status(503).json({
+        error: "Google OAuth Client ID belum dikonfigurasi pada server.",
+      });
+    }
+
+    try {
+      let email = "";
+      let emailVerified = false;
+      let displayName = "";
+
+      if (idToken) {
+        const infoRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
+        if (!infoRes.ok) {
+          return res.status(401).json({ error: "Token ID Google tidak valid atau kedaluwarsa." });
+        }
+        const info = (await infoRes.json()) as any;
+        const aud = typeof info.aud === "string" ? info.aud : "";
+        if (!allowedAudiences.includes(aud)) {
+          return res.status(401).json({
+            error: "Token Google tidak sesuai dengan Client ID aplikasi ini.",
+          });
+        }
+        email = typeof info.email === "string" ? info.email.trim().toLowerCase() : "";
+        emailVerified = info.email_verified === true || info.email_verified === "true";
+        displayName = typeof info.name === "string" ? info.name.trim() : "";
+      } else {
+        const tokenInfoRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+        );
+        if (!tokenInfoRes.ok) {
+          return res.status(401).json({ error: "Token akses Google tidak valid atau kedaluwarsa." });
+        }
+        const tokenInfo = (await tokenInfoRes.json()) as any;
+        const aud = typeof tokenInfo.aud === "string" ? tokenInfo.aud : "";
+        if (!allowedAudiences.includes(aud)) {
+          return res.status(401).json({
+            error: "Token akses Google tidak sesuai dengan Client ID aplikasi ini.",
+          });
+        }
+
+        const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!userInfoRes.ok) {
+          return res.status(401).json({ error: "Gagal memverifikasi profil akun Google." });
+        }
+        const userInfo = (await userInfoRes.json()) as any;
+        email = typeof userInfo.email === "string" ? userInfo.email.trim().toLowerCase() : "";
+        emailVerified = userInfo.email_verified === true;
+        displayName = typeof userInfo.name === "string" ? userInfo.name.trim() : "";
+      }
+
+      if (!email || !emailVerified) {
+        return res.status(403).json({
+          error: "Akun Google harus memiliki email yang terverifikasi.",
+        });
+      }
+
+      const isBootstrappedAdmin = email === "abiemputra1@gmail.com";
+      const users = getUsers();
+      const idx = users.findIndex((u) => u.email.toLowerCase() === email);
+      const now = new Date().toISOString();
+
+      let userRecord = idx >= 0 ? users[idx] : null;
+      if (!userRecord) {
+        userRecord = {
+          id: `srv-google-${crypto.randomUUID()}`,
+          username: email.split("@")[0] || "pengguna",
+          email,
+          role: isBootstrappedAdmin ? "admin" : "viewer",
+          passwordHash: `oauth:google:${crypto.randomUUID()}`,
+          createdAt: now,
+          updatedAt: now,
+        };
+        users.push(userRecord);
+        saveUsers(users);
+      } else if (isBootstrappedAdmin && userRecord.role !== "admin") {
+        userRecord = {
+          ...userRecord,
+          role: "admin",
+          updatedAt: now,
+        };
+        users[idx] = userRecord;
+        saveUsers(users);
+      }
+
+      const token = signSessionToken({
+        uid: userRecord.id,
+        username: userRecord.username,
+        email: userRecord.email,
+        role: userRecord.role,
+      });
+
+      const status =
+        userRecord.role === "admin" || userRecord.role === "user" ? "authorized" : "pending";
+
+      return res.json({
+        token,
+        status,
+        user: {
+          uid: userRecord.id,
+          username: userRecord.username,
+          email: userRecord.email,
+          displayName: displayName || userRecord.username,
+          role: userRecord.role,
+        },
+      });
+    } catch (err) {
+      console.error("[Auth Google] Verification error:", err);
+      return res.status(502).json({
+        error: "Gagal terhubung ke layanan verifikasi Google.",
+      });
+    }
+  });
+
   app.get("/api/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
     const s = req.authSession!;
     const status = s.role === "admin" || s.role === "user" ? "authorized" : "pending";
@@ -612,7 +769,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
 
   app.get("/api/templates", requireAuthorized, (_req, res) => {
     const templates = getTemplatesStore();
-    res.json({ templates });
+    res.json({ templates, ephemeral: isEphemeralStorage() });
   });
 
   app.post("/api/templates", requireAdmin, (req, res) => {
@@ -673,7 +830,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
   // --- PROTECTED EMPLOYEES ROUTES ---
 
   app.get("/api/employees", requireAuthorized, (_req, res) => {
-    res.json({ employees: getEmployeesStore() });
+    res.json({ employees: getEmployeesStore(), ephemeral: isEphemeralStorage() });
   });
 
   app.post("/api/employees", requireAdmin, (req, res) => {
@@ -717,7 +874,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
   // --- PROTECTED HISTORY ROUTES ---
 
   app.get("/api/history", requireAuthorized, (_req, res) => {
-    res.json({ history: getHistoryStore() });
+    res.json({ history: getHistoryStore(), ephemeral: isEphemeralStorage() });
   });
 
   app.post("/api/history", requireAuthorized, (req, res) => {
@@ -749,7 +906,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
   // --- PROTECTED CONFIGS ROUTES ---
 
   app.get("/api/configs", requireAuthorized, (_req, res) => {
-    res.json({ configs: getConfigsStore() });
+    res.json({ configs: getConfigsStore(), ephemeral: isEphemeralStorage() });
   });
 
   app.post("/api/configs", requireAuthorized, (req, res) => {

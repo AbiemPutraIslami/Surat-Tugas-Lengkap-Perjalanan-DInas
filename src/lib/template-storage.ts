@@ -568,7 +568,8 @@ async function applyRemoteSnapshot(snapshotDocs: any[], fromServer: boolean) {
 
 async function applyServerTemplates(
   remoteTemplates: any[],
-  pushLocalUnsynced: boolean = true
+  pushLocalUnsynced: boolean = true,
+  isEphemeral: boolean = false
 ): Promise<number> {
   const deletedIds = getDeletedTemplateIds();
   const remoteMap = new Map<string, any>();
@@ -613,27 +614,33 @@ async function applyServerTemplates(
     }
   }
 
-  const remotelyDeleted = cachedTemplates.filter(
-    (t) => !remoteMap.has(t.id) && t.cloudSynced === true
-  );
-  if (remotelyDeleted.length > 0) {
-    for (const delItem of remotelyDeleted) {
-      await deleteFromIndexedDB(delItem.id);
-      deleteFromUniqueLocalStorageKey(delItem.id);
+  // Only prune locally cached templates when backed by persistent storage with authoritative non-empty data
+  if (!isEphemeral && remoteMap.size > 0) {
+    const remotelyDeleted = cachedTemplates.filter(
+      (t) => !remoteMap.has(t.id) && t.cloudSynced === true
+    );
+    if (remotelyDeleted.length > 0) {
+      for (const delItem of remotelyDeleted) {
+        await deleteFromIndexedDB(delItem.id);
+        deleteFromUniqueLocalStorageKey(delItem.id);
+      }
+      const delSet = new Set(remotelyDeleted.map((d) => d.id));
+      cachedTemplates = cachedTemplates.filter((t) => !delSet.has(t.id));
+      changed = true;
     }
-    const delSet = new Set(remotelyDeleted.map((d) => d.id));
-    cachedTemplates = cachedTemplates.filter((t) => !delSet.has(t.id));
-    changed = true;
   }
 
   if (pushLocalUnsynced && hasServerToken() && !isSyncingToCloud) {
-    const localOnlyUnsynced = cachedTemplates.filter(
-      (t) => !remoteMap.has(t.id) && t.cloudSynced !== true && !deletedIds.has(t.id)
+    const localToUpload = cachedTemplates.filter(
+      (t) =>
+        !remoteMap.has(t.id) &&
+        !deletedIds.has(t.id) &&
+        (isEphemeral || remoteMap.size === 0 || t.cloudSynced !== true)
     );
-    if (localOnlyUnsynced.length > 0) {
+    if (localToUpload.length > 0) {
       isSyncingToCloud = true;
       try {
-        for (const localTpl of localOnlyUnsynced) {
+        for (const localTpl of localToUpload) {
           try {
             await ServerAPI.saveTemplate({
               id: localTpl.id,
@@ -678,7 +685,11 @@ async function syncFromServerTemplates(): Promise<{ total: number; uploaded: num
     cachedTemplates = items;
   }
   const res = await ServerAPI.listTemplates();
-  const uploaded = await applyServerTemplates(res.templates || [], true);
+  const uploaded = await applyServerTemplates(
+    res.templates || [],
+    true,
+    Boolean(res.ephemeral)
+  );
   return { total: cachedTemplates.length, uploaded };
 }
 

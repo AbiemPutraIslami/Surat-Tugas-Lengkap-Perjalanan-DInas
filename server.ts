@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import fs from "fs";
 import express, { Request, Response, NextFunction } from "express";
 import path from "path";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
@@ -13,6 +14,7 @@ import {
   getUsers,
   hasClaimedAdmin,
   hashPassword,
+  isEphemeralStorage,
   isValidUsernameOrEmail,
   normalizeLoginIdentifier,
   sanitizeId,
@@ -32,10 +34,132 @@ interface AuthenticatedRequest extends Request {
   authSession?: SessionPayload;
 }
 
+interface FirebasePublicConfig {
+  projectId?: string;
+  apiKey?: string;
+  firestoreDatabaseId?: string;
+}
+
+let cachedFirebaseConfig: FirebasePublicConfig | null | undefined;
+function getFirebasePublicConfig(): FirebasePublicConfig | null {
+  if (cachedFirebaseConfig !== undefined) return cachedFirebaseConfig;
+  try {
+    const cfgPath = path.resolve(process.cwd(), "firebase-applet-config.json");
+    if (!fs.existsSync(cfgPath)) {
+      cachedFirebaseConfig = null;
+      return null;
+    }
+    cachedFirebaseConfig = JSON.parse(fs.readFileSync(cfgPath, "utf8")) as FirebasePublicConfig;
+    return cachedFirebaseConfig;
+  } catch {
+    cachedFirebaseConfig = null;
+    return null;
+  }
+}
+
+const verifiedFirebaseCache = new Map<string, { session: SessionPayload; expiresAt: number }>();
+
+async function verifyFirebaseBearerToken(idToken: string): Promise<SessionPayload | null> {
+  // Firebase ID tokens are standard 3-segment JWTs
+  if (idToken.split(".").length !== 3) return null;
+
+  const cached = verifiedFirebaseCache.get(idToken);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.session;
+  }
+
+  const fbCfg = getFirebasePublicConfig();
+  if (!fbCfg?.apiKey || !fbCfg?.projectId) return null;
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbCfg.apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    if (!lookupRes.ok) return null;
+    const lookupJson = (await lookupRes.json()) as any;
+    const fbUser = Array.isArray(lookupJson?.users) ? lookupJson.users[0] : null;
+    if (!fbUser?.localId) return null;
+
+    const uid = String(fbUser.localId);
+    const email = typeof fbUser.email === "string" ? fbUser.email.trim() : "";
+    const lowerEmail = email.toLowerCase();
+    const emailVerified = Boolean(fbUser.emailVerified);
+
+    let role: UserRole = "viewer";
+    if (
+      lowerEmail === "admin@sppd.local" ||
+      lowerEmail === "superadmin@sppd.local" ||
+      (lowerEmail === "abiemputra1@gmail.com" && emailVerified)
+    ) {
+      role = "admin";
+    } else {
+      const dbId = fbCfg.firestoreDatabaseId || "(default)";
+      const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+        fbCfg.projectId
+      )}/databases/${encodeURIComponent(dbId)}/documents`;
+
+      const fetchRoleDoc = async (docPath: string): Promise<UserRole | null> => {
+        try {
+          const r = await fetch(`${baseUrl}/${docPath}`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (!r.ok) return null;
+          const docJson = (await r.json()) as any;
+          const rawRole = docJson?.fields?.role?.stringValue;
+          if (rawRole === "admin" || rawRole === "user") return rawRole;
+          return null;
+        } catch {
+          return null;
+        }
+      };
+
+      const roleFromUid = await fetchRoleDoc(`userRoles/${encodeURIComponent(uid)}`);
+      if (roleFromUid) {
+        role = roleFromUid;
+      } else if (emailVerified && lowerEmail) {
+        const allowRole = await fetchRoleDoc(`allowedEmails/${encodeURIComponent(lowerEmail)}`);
+        if (allowRole) role = allowRole;
+      }
+    }
+
+    const session: SessionPayload = {
+      uid,
+      username: email ? email.split("@")[0] : uid,
+      email,
+      role,
+      exp: Date.now() + 5 * 60 * 1000,
+    };
+    if (verifiedFirebaseCache.size > 500) {
+      verifiedFirebaseCache.clear();
+    }
+    verifiedFirebaseCache.set(idToken, { session, expiresAt: Date.now() + 3 * 60 * 1000 });
+    return session;
+  } catch {
+    return null;
+  }
+}
+
 // Simple in-memory rate limiter for auth endpoints
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
+function getClientIp(req: Request): string {
+  const fwd = req.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.trim()) {
+    return fwd.split(",")[0].trim();
+  }
+  try {
+    return req.socket?.remoteAddress || req.ip || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 function checkAuthRateLimit(req: Request, res: Response): boolean {
-  const key = req.ip || "unknown";
+  const key = getClientIp(req);
   const now = Date.now();
   const entry = authAttempts.get(key);
   if (!entry || entry.resetAt < now) {
@@ -50,63 +174,78 @@ function checkAuthRateLimit(req: Request, res: Response): boolean {
   return true;
 }
 
-function resolveLiveSession(req: Request): SessionPayload | null {
+async function resolveLiveSession(req: Request): Promise<SessionPayload | null> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
   const token = authHeader.slice(7).trim();
   const decoded = verifySessionToken(token);
-  if (!decoded) return null;
+  if (decoded) {
+    // Env admin passcode session
+    if (decoded.uid === "admin-env") {
+      if (!getEnvAdminPasscode()) return null;
+      return { ...decoded, role: "admin" };
+    }
 
-  // Env admin passcode session
-  if (decoded.uid === "admin-env") {
-    if (!getEnvAdminPasscode()) return null;
-    return { ...decoded, role: "admin" };
+    // Verify live user record & role in server store (prevents stale privileges after revocation/deletion)
+    const users = getUsers();
+    const liveUser = users.find((u) => u.id === decoded.uid);
+    if (!liveUser) return null;
+
+    return {
+      ...decoded,
+      role: liveUser.role,
+      username: liveUser.username,
+      email: liveUser.email,
+    };
   }
 
-  // Verify live user record & role in server store (prevents stale privileges after revocation/deletion)
-  const users = getUsers();
-  const liveUser = users.find((u) => u.id === decoded.uid);
-  if (!liveUser) return null;
-
-  return {
-    ...decoded,
-    role: liveUser.role,
-    username: liveUser.username,
-    email: liveUser.email,
-  };
+  // Fallback: verify Firebase ID token if authenticated via Firebase Auth
+  return await verifyFirebaseBearerToken(token);
 }
 
-function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const session = resolveLiveSession(req);
-  if (!session) {
-    return res.status(401).json({ error: "Sesi tidak valid atau telah berakhir. Silakan masuk kembali." });
+async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const session = await resolveLiveSession(req);
+    if (!session) {
+      return res.status(401).json({ error: "Sesi tidak valid atau telah berakhir. Silakan masuk kembali." });
+    }
+    req.authSession = session;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.authSession = session;
-  next();
 }
 
-function requireAuthorized(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const session = resolveLiveSession(req);
-  if (!session) {
-    return res.status(401).json({ error: "Autentikasi diperlukan." });
+async function requireAuthorized(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const session = await resolveLiveSession(req);
+    if (!session) {
+      return res.status(401).json({ error: "Autentikasi diperlukan." });
+    }
+    if (session.role !== "admin" && session.role !== "user") {
+      return res.status(403).json({ error: "Akun Anda masih menunggu persetujuan Administrator." });
+    }
+    req.authSession = session;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (session.role !== "admin" && session.role !== "user") {
-    return res.status(403).json({ error: "Akun Anda masih menunggu persetujuan Administrator." });
-  }
-  req.authSession = session;
-  next();
 }
 
-function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const session = resolveLiveSession(req);
-  if (!session) {
-    return res.status(401).json({ error: "Autentikasi diperlukan." });
+async function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const session = await resolveLiveSession(req);
+    if (!session) {
+      return res.status(401).json({ error: "Autentikasi diperlukan." });
+    }
+    if (session.role !== "admin") {
+      return res.status(403).json({ error: "Akses khusus Administrator." });
+    }
+    req.authSession = session;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (session.role !== "admin") {
-    return res.status(403).json({ error: "Akses khusus Administrator." });
-  }
-  req.authSession = session;
-  next();
 }
 
 function sanitizeEmployeePayload(raw: any): Record<string, string> | null {
@@ -126,10 +265,18 @@ function sanitizeEmployeePayload(raw: any): Record<string, string> | null {
   };
 }
 
-async function startServer() {
+export async function createServerApp(options?: { enableFrontend?: boolean }) {
   const app = express();
-  const PORT = 3000;
+  const enableFrontend =
+    options?.enableFrontend ?? (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME);
 
+  app.set("trust proxy", true);
+  app.use((req: any, _res, next) => {
+    if (req.body !== undefined && req._body === undefined) {
+      req._body = true;
+    }
+    next();
+  });
   app.use(express.json({ limit: "35mb" }));
 
   // Health check route
@@ -145,6 +292,7 @@ async function startServer() {
     res.json({
       needsAdminSetup: !hasEnvAdmin && !claimed,
       hasEnvAdmin,
+      ephemeralStorage: isEphemeralStorage(),
     });
   });
 
@@ -888,25 +1036,36 @@ Lakukan pencarian informasi acuan terkini terkait topik dan penyelenggara terseb
     }
   });
 
-  // Vite middleware for development vs Static files for production
-  if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+  // Vite middleware for development vs Static files for standalone production (skipped on Vercel)
+  if (enableFrontend) {
+    if (process.env.NODE_ENV !== "production") {
+      const vitePkg = "vite";
+      const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: "spa",
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.join(process.cwd(), "dist");
+      app.use(express.static(distPath));
+      app.get("*", (_req, res) => {
+        res.sendFile(path.join(distPath, "index.html"));
+      });
+    }
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createServerApp({ enableFrontend: true });
+  const PORT = Number(process.env.PORT) || 3000;
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.DISABLE_SERVER_LISTEN !== "true") {
+  startServer();
+}

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { User, onAuthStateChanged } from "firebase/auth";
-import { auth, loginWithGoogle, logout } from "./firebase";
+import { auth, loginWithEmail, loginWithGoogle, logout, registerWithEmail } from "./firebase";
 import {
   Loader2,
   Eye,
@@ -22,6 +22,7 @@ import {
   isBootstrappedAdminEmail,
 } from "./database";
 import {
+  ApiHttpError,
   ServerAPI,
   setServerToken,
   clearServerToken,
@@ -30,6 +31,14 @@ import {
   ServerUserInfo,
 } from "./server-api";
 import { KOMINFO_LOGO_BASE64 } from "./logo-kominfo";
+
+function toFirebaseLoginEmail(rawIdentifier: string): string {
+  const clean = rawIdentifier.trim().toLowerCase();
+  if (clean === "admin" || clean === "admin@sppd.local") return "admin@sppd.local";
+  if (clean === "superadmin" || clean === "superadmin@sppd.local") return "superadmin@sppd.local";
+  if (clean.includes("@")) return clean;
+  return `${clean}@sppd.local`;
+}
 
 export type AuthStatus = "loading" | "unauthenticated" | "pending" | "authorized";
 
@@ -70,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authMode, setAuthMode] = useState<"server" | "firebase" | null>(null);
 
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [serverApiAvailable, setServerApiAvailable] = useState(true);
   const [statusChecked, setStatusChecked] = useState(false);
 
   // Login / Register state
@@ -87,8 +97,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshServerAuthStatus = useCallback(async () => {
     try {
       const statusRes = await ServerAPI.getAuthStatus();
+      setServerApiAvailable(true);
       setNeedsAdminSetup(Boolean(statusRes.needsAdminSetup));
-    } catch {
+    } catch (err: any) {
+      if (err instanceof ApiHttpError && (err.status === 404 || err.status === 405)) {
+        setServerApiAvailable(false);
+      } else {
+        setServerApiAvailable(false);
+      }
       setNeedsAdminSetup(false);
     } finally {
       setStatusChecked(true);
@@ -228,12 +244,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         description: `Selamat datang, ${res.user.username}. Template & data pegawai kini tersinkron otomatis.`,
       });
     } catch (err: any) {
+      if (err instanceof ApiHttpError && (err.status === 404 || err.status === 405)) {
+        setServerApiAvailable(false);
+        setNeedsAdminSetup(false);
+        try {
+          await registerWithEmail(toFirebaseLoginEmail(cleanUser), password);
+          toast.success("Akun Administrator berhasil diaktifkan!");
+          return;
+        } catch (fbErr: any) {
+          const msg = mapFirebaseAuthError(fbErr);
+          setAuthError(msg);
+          toast.error(msg);
+          return;
+        }
+      }
       const msg = err?.message || "Gagal membuat akun Admin pertama.";
       setAuthError(msg);
       toast.error(msg);
       refreshServerAuthStatus();
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const mapFirebaseAuthError = (err: any): string => {
+    const code = err?.code || "";
+    switch (code) {
+      case "auth/permission-denied-on-the-service":
+      case "auth/operation-not-allowed":
+        return "Layanan Login Email/Password atau Google Firebase belum diaktifkan di Firebase Console.";
+      case "auth/invalid-credential":
+      case "auth/wrong-password":
+      case "auth/user-not-found":
+        return "Username / email atau password tidak sesuai.";
+      case "auth/email-already-in-use":
+        return "Akun sudah terdaftar. Silakan masuk melalui tab Masuk.";
+      case "auth/weak-password":
+        return "Password minimal 6 karakter.";
+      case "auth/too-many-requests":
+        return "Terlalu banyak percobaan login. Silakan tunggu beberapa saat.";
+      case "auth/popup-closed-by-user":
+      case "auth/cancelled-popup-request":
+        return "Jendela login Google ditutup sebelum selesai.";
+      case "auth/popup-blocked":
+        return "Popup login diblokir oleh browser. Izinkan popup lalu coba lagi.";
+      case "auth/network-request-failed":
+        return "Koneksi internet bermasalah. Periksa jaringan Anda.";
+      default:
+        return err?.message || "Terjadi kesalahan saat proses autentikasi.";
     }
   };
 
@@ -271,18 +329,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     setAuthLoading(true);
     try {
+      const fbEmail = toFirebaseLoginEmail(cleanUser);
+
       if (isRegistering) {
-        const res = await ServerAPI.register(cleanUser, password);
-        applyServerAuthSuccess(res);
-        toast.success("Akun berhasil didaftarkan! Menunggu persetujuan Admin.");
-      } else {
-        const res = await ServerAPI.login(cleanUser, password);
-        applyServerAuthSuccess(res);
-        if (res.status === "authorized") {
-          toast.success("Berhasil masuk ke SPPD Kominfo!");
-        } else {
-          toast.info("Akun Anda menunggu persetujuan Admin.");
+        if (serverApiAvailable) {
+          try {
+            const res = await ServerAPI.register(cleanUser, password);
+            applyServerAuthSuccess(res);
+            toast.success("Akun berhasil didaftarkan! Menunggu persetujuan Admin.");
+            return;
+          } catch (srvErr: any) {
+            const isMissingApi =
+              srvErr instanceof ApiHttpError &&
+              (srvErr.status === 404 || srvErr.status === 405);
+            if (!isMissingApi) {
+              throw srvErr;
+            }
+            setServerApiAvailable(false);
+          }
         }
+
+        // Fallback registration via Firebase Email/Password when /api/* is unavailable
+        await registerWithEmail(fbEmail, password);
+        toast.success("Akun berhasil didaftarkan! Menunggu persetujuan Admin.");
+        return;
+      }
+
+      // Login flow: try Server Auth first when API is reachable
+      let serverLoginError: any = null;
+      if (serverApiAvailable) {
+        try {
+          const res = await ServerAPI.login(cleanUser, password);
+          applyServerAuthSuccess(res);
+          if (res.status === "authorized") {
+            toast.success("Berhasil masuk ke SPPD Kominfo!");
+          } else {
+            toast.info("Akun Anda menunggu persetujuan Admin.");
+          }
+          return;
+        } catch (srvErr: any) {
+          serverLoginError = srvErr;
+          if (srvErr instanceof ApiHttpError && (srvErr.status === 404 || srvErr.status === 405)) {
+            setServerApiAvailable(false);
+          } else if (srvErr instanceof ApiHttpError && srvErr.status === 429) {
+            throw srvErr;
+          }
+        }
+      }
+
+      // Fallback login via Firebase Email/Password (covers Vercel static/cold deployments or existing Firebase users)
+      try {
+        await loginWithEmail(fbEmail, password);
+        setPassword("");
+        setConfirmPassword("");
+        setAuthError(null);
+        toast.success("Berhasil masuk ke SPPD Kominfo!");
+        return;
+      } catch (fbErr: any) {
+        const isMissingServerApi =
+          !serverApiAvailable ||
+          (serverLoginError instanceof ApiHttpError &&
+            (serverLoginError.status === 404 || serverLoginError.status === 405));
+
+        if (
+          isMissingServerApi &&
+          (fbErr?.code === "auth/permission-denied-on-the-service" ||
+            fbErr?.code === "auth/operation-not-allowed")
+        ) {
+          throw new Error(
+            "Server API login (/api/auth/login) tidak ditemukan di hosting ini dan Email/Password Firebase belum aktif. Silakan deploy ulang Vercel terbaru atau aktifkan Login Google/Email di Firebase Console."
+          );
+        }
+
+        if (
+          serverLoginError &&
+          !(
+            serverLoginError instanceof ApiHttpError &&
+            (serverLoginError.status === 404 || serverLoginError.status === 405)
+          ) &&
+          (fbErr?.code === "auth/permission-denied-on-the-service" ||
+            fbErr?.code === "auth/operation-not-allowed")
+        ) {
+          throw serverLoginError;
+        }
+
+        throw new Error(mapFirebaseAuthError(fbErr));
       }
     } catch (err: any) {
       const msg = err?.message || "Username atau password tidak sesuai.";
@@ -290,24 +421,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       toast.error(msg);
     } finally {
       setAuthLoading(false);
-    }
-  };
-
-  const mapFirebaseAuthError = (err: any): string => {
-    const code = err?.code || "";
-    switch (code) {
-      case "auth/permission-denied-on-the-service":
-      case "auth/operation-not-allowed":
-        return "Layanan Google Login Firebase belum aktif pada project ini. Silakan masuk menggunakan Username & Password di atas.";
-      case "auth/popup-closed-by-user":
-      case "auth/cancelled-popup-request":
-        return "Jendela login Google ditutup sebelum selesai.";
-      case "auth/popup-blocked":
-        return "Popup login diblokir oleh browser. Izinkan popup lalu coba lagi.";
-      case "auth/network-request-failed":
-        return "Koneksi internet bermasalah. Periksa jaringan Anda.";
-      default:
-        return err?.message || "Terjadi kesalahan saat proses autentikasi Google.";
     }
   };
 

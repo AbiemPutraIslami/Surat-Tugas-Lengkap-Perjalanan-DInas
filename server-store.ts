@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 
 export type UserRole = "admin" | "user" | "viewer";
@@ -31,25 +32,61 @@ export interface SessionPayload {
   exp: number;
 }
 
-// Strict path confinement: fixed filenames inside resolved DATA_DIR only
-const DATA_DIR = path.resolve(process.cwd(), ".data");
+// Strict path confinement: fixed filenames inside resolved DATA_DIR only.
+// Automatically falls back to os.tmpdir() when running on read-only serverless hosts (e.g. Vercel).
+const LOCAL_DATA_DIR = path.resolve(process.cwd(), ".data");
+const TMP_DATA_DIR = path.resolve(os.tmpdir(), "sppd-kominfo-data");
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+let resolvedDataDir: string | null = null;
+let usingEphemeralStorage = false;
+
+function getActiveDataDir(): string {
+  if (resolvedDataDir) return resolvedDataDir;
+
+  if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      if (!fs.existsSync(LOCAL_DATA_DIR)) {
+        fs.mkdirSync(LOCAL_DATA_DIR, { recursive: true, mode: 0o700 });
+      }
+      fs.accessSync(LOCAL_DATA_DIR, fs.constants.W_OK);
+      resolvedDataDir = LOCAL_DATA_DIR;
+      usingEphemeralStorage = false;
+      return resolvedDataDir;
+    } catch {
+      // Read-only filesystem: fall through to TMP_DATA_DIR
+    }
   }
+
+  if (!fs.existsSync(TMP_DATA_DIR)) {
+    fs.mkdirSync(TMP_DATA_DIR, { recursive: true, mode: 0o700 });
+  }
+  resolvedDataDir = TMP_DATA_DIR;
+  usingEphemeralStorage = true;
+  return resolvedDataDir;
 }
 
-function resolveStoreFile(filename: "auth-users.json" | "templates.json" | "employees.json" | "history.json" | "configs.json"): string {
-  ensureDataDir();
-  const resolved = path.resolve(DATA_DIR, filename);
-  if (!resolved.startsWith(DATA_DIR + path.sep)) {
+export function isEphemeralStorage(): boolean {
+  getActiveDataDir();
+  return usingEphemeralStorage;
+}
+
+type StoreFilename =
+  | "auth-users.json"
+  | "templates.json"
+  | "employees.json"
+  | "history.json"
+  | "configs.json";
+
+function resolveStoreFile(filename: StoreFilename): string {
+  const activeDir = getActiveDataDir();
+  const resolved = path.resolve(activeDir, filename);
+  if (!resolved.startsWith(activeDir + path.sep)) {
     throw new Error("Invalid storage path");
   }
   return resolved;
 }
 
-function readJsonStore<T>(filename: "auth-users.json" | "templates.json" | "employees.json" | "history.json" | "configs.json", fallback: T): T {
+function readJsonStore<T>(filename: StoreFilename, fallback: T): T {
   try {
     const filePath = resolveStoreFile(filename);
     if (!fs.existsSync(filePath)) return fallback;
@@ -61,9 +98,9 @@ function readJsonStore<T>(filename: "auth-users.json" | "templates.json" | "empl
   }
 }
 
-function writeJsonStore<T>(filename: "auth-users.json" | "templates.json" | "employees.json" | "history.json" | "configs.json", data: T): void {
+function writeJsonStore<T>(filename: StoreFilename, data: T): void {
   const filePath = resolveStoreFile(filename);
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmpPath, filePath);
 }

@@ -1,3 +1,5 @@
+import { auth } from "./firebase";
+
 // Client API helper for Server Auth & Cross-Device Persistence.
 // Session Bearer token is held strictly in JS memory (never localStorage or sessionStorage).
 
@@ -14,6 +16,7 @@ export interface ServerUserInfo {
 export interface ServerAuthStatusResponse {
   needsAdminSetup: boolean;
   hasEnvAdmin: boolean;
+  ephemeralStorage?: boolean;
 }
 
 export interface ServerAuthResponse {
@@ -29,6 +32,15 @@ export interface ManagedServerUser {
   role: ServerUserRole;
   createdAt: string;
   updatedAt?: string;
+}
+
+export class ApiHttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiHttpError";
+    this.status = status;
+  }
 }
 
 let memoryBearerToken: string | null = null;
@@ -77,8 +89,19 @@ async function apiRequest<T>(
     ...(options.headers as Record<string, string> | undefined),
   };
 
-  if (withAuth && memoryBearerToken) {
-    headers["Authorization"] = `Bearer ${memoryBearerToken}`;
+  if (withAuth) {
+    if (memoryBearerToken) {
+      headers["Authorization"] = `Bearer ${memoryBearerToken}`;
+    } else if (auth.currentUser) {
+      try {
+        const fbToken = await auth.currentUser.getIdToken();
+        if (fbToken) {
+          headers["Authorization"] = `Bearer ${fbToken}`;
+        }
+      } catch {
+        // Ignore if Firebase ID token retrieval fails
+      }
+    }
   }
 
   const res = await fetch(url, {
@@ -88,7 +111,7 @@ async function apiRequest<T>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `Permintaan gagal (${res.status})`);
+    throw new ApiHttpError(data?.error || `Permintaan gagal (${res.status})`, res.status);
   }
   return data as T;
 }

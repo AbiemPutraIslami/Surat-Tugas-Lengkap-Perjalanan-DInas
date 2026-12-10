@@ -996,6 +996,85 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     }
   }
 
+  function formatGeminiApiError(err: any, fallbackMessage: string): { status: number; message: string } {
+    const rawMsg = String(err?.message || "").trim();
+    let parsedErr: any = null;
+    try {
+      const jsonStart = rawMsg.indexOf("{");
+      if (jsonStart !== -1) {
+        const obj = JSON.parse(rawMsg.slice(jsonStart));
+        parsedErr = obj?.error || obj;
+      }
+    } catch {
+      parsedErr = null;
+    }
+
+    const numericStatus =
+      typeof err?.status === "number"
+        ? err.status
+        : typeof parsedErr?.code === "number"
+        ? parsedErr.code
+        : 500;
+    const apiStatus = String(parsedErr?.status || "").toUpperCase();
+    const apiMessage = String(parsedErr?.message || rawMsg || "").trim();
+    const details = Array.isArray(parsedErr?.details) ? parsedErr.details : [];
+    const reason = String(details.find((d: any) => d?.reason)?.reason || "").toUpperCase();
+
+    if (
+      reason === "CONSUMER_SUSPENDED" ||
+      rawMsg.includes("CONSUMER_SUSPENDED") ||
+      apiMessage.toLowerCase().includes("has been suspended")
+    ) {
+      return {
+        status: 403,
+        message:
+          "Kunci Gemini API (GEMINI_API_KEY) bermasalah: project Google Cloud terkait sedang ditangguhkan (CONSUMER_SUSPENDED). Perbarui GEMINI_API_KEY dengan kunci API aktif di Settings > Secrets (atau Environment Variables di Vercel).",
+      };
+    }
+
+    if (
+      reason === "API_KEY_INVALID" ||
+      rawMsg.includes("API_KEY_INVALID") ||
+      apiMessage.toLowerCase().includes("api key not valid")
+    ) {
+      return {
+        status: 400,
+        message:
+          "Kunci Gemini API (GEMINI_API_KEY) tidak valid. Periksa atau pilih kunci API yang benar di panel Settings > Secrets (atau Environment Variables di Vercel).",
+      };
+    }
+
+    if (numericStatus === 403 || apiStatus === "PERMISSION_DENIED") {
+      return {
+        status: 403,
+        message:
+          "Akses Gemini API ditolak (403 PERMISSION_DENIED). Periksa kembali GEMINI_API_KEY di panel Settings > Secrets (atau Environment Variables di Vercel).",
+      };
+    }
+
+    if (numericStatus === 429 || apiStatus === "RESOURCE_EXHAUSTED" || rawMsg.includes("429")) {
+      return {
+        status: 429,
+        message:
+          "Kuota Gemini API sedang terlampaui (429 RESOURCE_EXHAUSTED). Silakan coba sesaat lagi atau gunakan kunci API dengan kuota aktif di Settings > Secrets.",
+      };
+    }
+
+    if (numericStatus === 404 || apiStatus === "NOT_FOUND") {
+      return {
+        status: 404,
+        message: "Model AI tidak ditemukan atau belum didukung (404 NOT_FOUND).",
+      };
+    }
+
+    const safeStatus = numericStatus >= 400 && numericStatus < 600 ? numericStatus : 500;
+    const cleanText = parsedErr?.message ? String(parsedErr.message) : rawMsg;
+    return {
+      status: safeStatus,
+      message: cleanText && !cleanText.startsWith("{") ? cleanText : fallbackMessage,
+    };
+  }
+
   async function generateContentWithRetry(
     ai: GoogleGenAI,
     params: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
@@ -1057,9 +1136,8 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       return res.json({ result: generatedText });
     } catch (err: any) {
       console.error("Gemini Description API Error:", err);
-      return res.status(500).json({
-        error: err?.message || "Gagal mengembangkan deskripsi perjalanan dinas.",
-      });
+      const formatted = formatGeminiApiError(err, "Gagal mengembangkan deskripsi perjalanan dinas.");
+      return res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
@@ -1186,10 +1264,8 @@ Lakukan pencarian informasi acuan terkini terkait topik dan penyelenggara terseb
       });
     } catch (err: any) {
       console.error("Gemini Laporan API Error:", err);
-      const status = typeof err?.status === "number" ? err.status : 500;
-      return res.status(status >= 400 && status < 600 ? status : 500).json({
-        error: err?.message || "Gagal menyusun laporan perjalanan dinas otomatis.",
-      });
+      const formatted = formatGeminiApiError(err, "Gagal menyusun laporan perjalanan dinas otomatis.");
+      return res.status(formatted.status).json({ error: formatted.message });
     }
   });
 

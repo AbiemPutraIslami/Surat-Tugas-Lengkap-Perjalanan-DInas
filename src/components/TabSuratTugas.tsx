@@ -63,7 +63,20 @@ export function TabSuratTugas({
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const [isSyncingTemplates, setIsSyncingTemplates] = useState(false);
   const [isGeneratingLaporan, setIsGeneratingLaporan] = useState(false);
-  const [autoGenerateLaporanOnDownload, setAutoGenerateLaporanOnDownload] = useState(true);
+  const [autoGenerateLaporanOnDownload, setAutoGenerateLaporanOnDownload] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("sppd_auto_generate_laporan");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const handleSetAutoGenerateLaporanOnDownload = (val: boolean) => {
+    setAutoGenerateLaporanOnDownload(val);
+    try {
+      localStorage.setItem("sppd_auto_generate_laporan", String(val));
+    } catch {}
+  };
   const [rightSubTab, setRightSubTab] = useState<"pegawai" | "laporan">("pegawai");
   const fileInputRef = useRef<HTMLInputElement>(null);
   
@@ -441,6 +454,7 @@ export function TabSuratTugas({
         suratData.maksudPerjalanan?.trim() || suratData.tempat?.trim() || suratData.tempatTujuan?.trim()
       );
 
+      let aiWarningMessage: string | null = null;
       if (autoGenerateLaporanOnDownload && isLaporanIncomplete && hasTopicContext) {
         toast.loading("Mencari acuan & melengkapi Laporan Kunjungan otomatis...", { id: toastId });
         setIsGeneratingLaporan(true);
@@ -457,6 +471,10 @@ export function TabSuratTugas({
             },
           };
           setSuratData(suratToRender);
+        } catch (aiErr: any) {
+          console.warn("Auto-generate laporan AI dilewati:", aiErr);
+          aiWarningMessage =
+            aiErr?.message || "Layanan AI laporan kunjungan sedang tidak tersedia.";
         } finally {
           setIsGeneratingLaporan(false);
         }
@@ -509,10 +527,18 @@ export function TabSuratTugas({
         console.warn("Auto-save to history on generate:", saveErr);
       }
 
-      toast.success("Dokumen Berhasil Dibuat", {
+      toast.success("Dokumen Word Berhasil Diunduh", {
         id: toastId,
-        description: "Surat tugas & laporan kunjungan telah diproses, diunduh, dan dicatat di Riwayat."
+        description: aiWarningMessage
+          ? "File .docx berhasil dibuat (bagian Laporan Kunjungan AI dilewati karena layanan AI bermasalah)."
+          : "Surat tugas & laporan kunjungan telah diproses, diunduh, dan dicatat di Riwayat."
       });
+      if (aiWarningMessage) {
+        toast.warning("Laporan Kunjungan AI Tidak Terisi Otomatis", {
+          description: aiWarningMessage,
+          duration: 8000,
+        });
+      }
     } catch (err: any) {
       toast.error("Generasi Dokumen Gagal", {
         id: toastId,
@@ -1004,7 +1030,7 @@ export function TabSuratTugas({
                 setSuratData={setSuratData}
                 isGeneratingLaporan={isGeneratingLaporan}
                 autoGenerateOnDownload={autoGenerateLaporanOnDownload}
-                setAutoGenerateOnDownload={setAutoGenerateLaporanOnDownload}
+                setAutoGenerateOnDownload={handleSetAutoGenerateLaporanOnDownload}
                 onGenerateLaporan={handleGenerateLaporan}
                 readOnly={isViewer}
               />

@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  ConfirmDialog,
 } from "./ui";
 import {
   FileText,
@@ -18,7 +19,6 @@ import {
   Loader2,
   Edit2,
   ArrowRight,
-  Cloud,
   RefreshCw,
   Settings2,
   Copy,
@@ -37,7 +37,7 @@ interface TemplateGeneratorCardProps {
   fileInputRef: React.RefObject<HTMLInputElement>;
   selectTemplate: (tpl: TemplateItem) => void;
   handleRenameTemplate: (id: string, oldName: string) => void;
-  handleDeleteTemplate: (id: string, name: string) => void;
+  handleDeleteTemplate: (id: string, name: string) => Promise<void> | void;
   handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSyncTemplates?: () => void;
   setEditingTemplateId: (id: string | null) => void;
@@ -66,6 +66,24 @@ export function TemplateGeneratorCard({
   onNavigateToBiaya,
 }: TemplateGeneratorCardProps) {
   const [isManageOpen, setIsManageOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const activeTemplate =
+    savedTemplates.find((t) => t.id === templateFile?.id) ||
+    savedTemplates.find((t) => t.name === templateFile?.name) ||
+    null;
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await handleDeleteTemplate(deleteTarget.id, deleteTarget.name);
+    } finally {
+      setIsDeleting(false);
+      setDeleteTarget(null);
+    }
+  };
 
   const handleCopyTag = async (tag: string) => {
     try {
@@ -128,6 +146,22 @@ export function TemplateGeneratorCard({
               >
                 <Upload className="w-3.5 h-3.5 text-blue-600" />
                 <span>Unggah .docx</span>
+              </Button>
+            </Tooltip>
+          )}
+
+          {isAdmin && activeTemplate && (
+            <Tooltip content={`Hapus template "${activeTemplate.name}"`}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeleteTarget({ id: activeTemplate.id, name: activeTemplate.name })}
+                disabled={isDeleting}
+                className="h-8 px-2.5 text-xs gap-1.5 border-red-200/90 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 hover:border-red-300 dark:hover:bg-red-950/40 whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Hapus</span>
               </Button>
             </Tooltip>
           )}
@@ -330,12 +364,13 @@ export function TemplateGeneratorCard({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                disabled={isDeleting}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleDeleteTemplate(tpl.id, tpl.name);
+                                  setDeleteTarget({ id: tpl.id, name: tpl.name });
                                 }}
-                                className="h-7 w-7 p-0 text-slate-400 hover:text-red-600"
-                                title="Hapus"
+                                className="h-7 w-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                title="Hapus Template"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>
@@ -429,6 +464,18 @@ export function TemplateGeneratorCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Hapus Template Word?"
+        description={`Template "${deleteTarget?.name || ""}" akan dihapus dari daftar template dan penyimpanan Cloud.`}
+        confirmText="Ya, Hapus Template"
+        confirmButtonClass="bg-red-600 hover:bg-red-700 text-white"
+        cancelText="Batal"
+        icon={<Trash2 className="w-10 h-10 text-red-500 mb-4 mx-auto" />}
+      />
     </>
   );
 }

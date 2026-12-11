@@ -64,7 +64,8 @@ export function TabSuratTugas({
   const [rightSubTab, setRightSubTab] = useState<"pegawai" | "laporan">("pegawai");
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
+  const normalizedEmail = (email || "").trim().toLowerCase();
+  const isBootstrappedAdmin = normalizedEmail === 'abiemputra1@gmail.com' || normalizedEmail === 'admin@sppd.local' || normalizedEmail === 'superadmin@sppd.local';
   const isAdmin = role === 'admin' || isBootstrappedAdmin;
   const isViewer = false;
 
@@ -304,13 +305,26 @@ export function TabSuratTugas({
   };
 
   const handleDeleteTemplate = async (id: string, name: string) => {
-    await TemplateDB.delete(id);
-    const activeId = localStorage.getItem("sppd_active_template_id");
-    if (activeId === id) {
-      localStorage.removeItem("sppd_active_template_id");
+    try {
+      await TemplateDB.delete(id);
+      const activeId = localStorage.getItem("sppd_active_template_id");
+      if (activeId === id || templateFile?.id === id) {
+        const remaining = savedTemplates.filter((t) => t.id !== id);
+        if (remaining.length > 0) {
+          localStorage.setItem("sppd_active_template_id", remaining[0].id);
+          setTemplateFile(remaining[0]);
+        } else {
+          localStorage.removeItem("sppd_active_template_id");
+          setTemplateFile(null);
+        }
+      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      toast.success(`Template "${name}" berhasil dihapus.`);
+    } catch (err: any) {
+      toast.error("Gagal menghapus template", {
+        description: err?.message || "Terjadi kendala saat menghapus template."
+      });
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    toast.success(`Template "${name}" dihapus.`);
   };
 
   const selectTemplate = (template: TemplateItem) => {

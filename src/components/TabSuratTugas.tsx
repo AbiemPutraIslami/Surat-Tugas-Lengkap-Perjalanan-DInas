@@ -3,7 +3,7 @@ import { Employee, KopVariant, SuratData, BiayaPegawaiMap } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { getPenggunaAnggaran, getPPTK, parseLocalDate, calculateDuration } from "@/lib/utils";
-import { isJawaTimurDestination, isJemberDestination } from "@/lib/rate-standards";
+import { getSbmRegion } from "@/lib/rate-standards";
 import { PPTKSelector } from "./PPTKSelector";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
@@ -619,15 +619,16 @@ export function TabSuratTugas({
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs" requiredIndicator>Kota Tujuan</Label>
-                  {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
-                    const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+                  {(() => {
+                    const sbm = getSbmRegion(suratData.tempatTujuan, suratData.tempat);
+                    if (!sbm) return null;
                     return (
                       <span className={`text-[11px] font-medium tabular-nums truncate ${
-                        isJember 
+                        sbm.isJember
                           ? "text-amber-700 dark:text-amber-400"
                           : "text-emerald-700 dark:text-emerald-400"
                       }`}>
-                        {isJember ? "SBM Rp 160rb/hr" : "SBM Rp 410rb/hr"}
+                        SBM {sbm.shortLabel} Rp {(sbm.rate / 1000).toLocaleString("id-ID")}rb/hr
                       </span>
                     );
                   })()}

@@ -11,7 +11,14 @@ import { LogoUpload } from "./LogoUpload";
 import { HistoryDB } from "@/lib/database";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
 import { CalculatorModal } from "./CalculatorModal";
-import { isJawaTimurDestination, isJemberDestination, calculateStandardUangHarian, STANDARD_RATE_JAWA_TIMUR, STANDARD_RATE_JEMBER } from "@/lib/rate-standards";
+import {
+  isJemberDestination,
+  isRepresentatifEligibleEmployee,
+  getSbmRegion,
+  calculateStandardUangHarian,
+  calculateStandardRepresentatif,
+  STANDARD_RATE_REPRESENTATIF,
+} from "@/lib/rate-standards";
 import { PPTKSelector } from "./PPTKSelector";
 
 interface Props {
@@ -31,6 +38,7 @@ interface Props {
 
 const KATEGORI_OPTIONS = [
   { value: "Uang Harian", label: "Uang Harian" },
+  { value: "Representatif", label: "Representatif" },
   { value: "Transportasi", label: "Transportasi" },
   { value: "Akomodasi", label: "Akomodasi" },
   { value: "Tiket Kereta", label: "Tiket Kereta (KAI)" },
@@ -96,21 +104,18 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     initialValue: number;
   } | null>(null);
 
-  // Ref untuk melacak destinasi Jatim yang terakhir diproses otomatis
-  const lastAutoAppliedJatimRef = useRef<string>("");
+  // Ref untuk melacak destinasi/tanggal yang terakhir diproses otomatis
+  const lastAutoAppliedSbmRef = useRef<string>("");
 
-  // Otomatis merekam Uang Harian SBM (Rp 160.000 untuk Jember / dalam daerah, Rp 410.000 untuk Jawa Timur lainnya)
+  // Otomatis mengisi Uang Harian sesuai SBM (Jabar/Jateng/DIY/Jatim/Jember/Bali/Banten)
+  // serta Uang Representatif Rp 150.000/hari khusus Akhmad Helmi Luqman di luar Jember
   useEffect(() => {
     if (selectedEmployees.length === 0) return;
-    const isJatim = isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat);
-    const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
-    if (!isJatim && !isJember) {
-      lastAutoAppliedJatimRef.current = "";
-      return;
-    }
 
-    const currentDestinationKey = `${(suratData.tempatTujuan || "").trim().toLowerCase()}_${suratData.tglBerangkat}_${suratData.tglKembali}`;
-    const isNewDestination = lastAutoAppliedJatimRef.current !== currentDestinationKey;
+    const currentDestinationKey = `${(suratData.tempatTujuan || "").trim().toLowerCase()}_${(suratData.tempat || "").trim().toLowerCase()}_${suratData.tglBerangkat}_${suratData.tglKembali}`;
+    const isNewDestination =
+      lastAutoAppliedSbmRef.current !== "" &&
+      lastAutoAppliedSbmRef.current !== currentDestinationKey;
 
     const std = calculateStandardUangHarian(
       suratData.tempatTujuan,
@@ -124,36 +129,91 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
 
     selectedEmployees.forEach((emp) => {
       const list = map[emp.id] ? [...map[emp.id]] : [];
-      const uhIndex = list.findIndex((item) => item.keterangan === "Uang Harian");
+      let empChanged = false;
 
-      if (uhIndex === -1) {
-        // Belum ada item Uang Harian -> tambahkan field input biaya harian otomatis
-        list.unshift({
-          id: generateId(),
-          keterangan: "Uang Harian",
-          detail: std.detailText,
-          jumlah: std.totalJumlah,
-          dailyRate: std.dailyRate,
-        });
-        map[emp.id] = list;
-        hasChanges = true;
-      } else if (isNewDestination || list[uhIndex].dailyRate === undefined || list[uhIndex].jumlah === 0) {
-        // Jika kota tujuan baru terdeteksi atau field input rate harian belum terisi
-        const item = list[uhIndex];
-        list[uhIndex] = {
-          ...item,
-          detail: isNewDestination ? std.detailText : (item.detail || std.detailText),
-          jumlah: std.totalJumlah > 0 ? std.totalJumlah : std.dailyRate,
-          dailyRate: std.dailyRate,
-        };
+      // 1. Uang Harian SBM (untuk 7 wilayah terdaftar)
+      if (std.hasStandardRate) {
+        const uhIndex = list.findIndex((item) => item.keterangan === "Uang Harian");
+        if (uhIndex === -1) {
+          list.unshift({
+            id: generateId(),
+            keterangan: "Uang Harian",
+            detail: std.detailText,
+            jumlah: std.totalJumlah,
+            dailyRate: std.dailyRate,
+          });
+          empChanged = true;
+        } else {
+          const item = list[uhIndex];
+          const detailChanged = (item.detail || "").trim() !== std.detailText;
+          if (isNewDestination || item.dailyRate === undefined || item.jumlah === 0 || detailChanged) {
+            list[uhIndex] = {
+              ...item,
+              detail: isNewDestination || detailChanged || !item.detail ? std.detailText : item.detail,
+              jumlah: std.totalJumlah > 0 ? std.totalJumlah : std.dailyRate,
+              dailyRate: std.dailyRate,
+            };
+            empChanged = true;
+          }
+        }
+      }
+
+      // 2. Biaya Representatif Khusus Kepala Dinas (Akhmad Helmi Luqman, S.Sos., M.M)
+      // Dapat Rp 150.000/hari untuk semua perjalanan dinas KECUALI dalam daerah Jember
+      if (isRepresentatifEligibleEmployee(emp)) {
+        const repStd = calculateStandardRepresentatif(
+          emp,
+          suratData.tempatTujuan,
+          suratData.tglBerangkat,
+          suratData.tglKembali,
+          suratData.tempat
+        );
+        const repIndex = list.findIndex((item) => item.keterangan === "Representatif");
+
+        if (repStd.isJember) {
+          if (repIndex > -1) {
+            list.splice(repIndex, 1);
+            empChanged = true;
+          }
+        } else if (repStd.eligible) {
+          if (repIndex === -1) {
+            const uhIdxNow = list.findIndex((item) => item.keterangan === "Uang Harian");
+            const repEntry: BiayaItem = {
+              id: generateId(),
+              keterangan: "Representatif",
+              detail: repStd.detailText,
+              jumlah: repStd.totalJumlah,
+              dailyRate: repStd.dailyRate,
+            };
+            if (uhIdxNow > -1) {
+              list.splice(uhIdxNow + 1, 0, repEntry);
+            } else {
+              list.unshift(repEntry);
+            }
+            empChanged = true;
+          } else {
+            const repItem = list[repIndex];
+            const repDetailChanged = (repItem.detail || "").trim() !== repStd.detailText;
+            if (isNewDestination || repItem.dailyRate === undefined || repItem.jumlah === 0 || repDetailChanged) {
+              list[repIndex] = {
+                ...repItem,
+                detail: isNewDestination || repDetailChanged || !repItem.detail ? repStd.detailText : repItem.detail,
+                jumlah: repStd.totalJumlah,
+                dailyRate: repStd.dailyRate,
+              };
+              empChanged = true;
+            }
+          }
+        }
+      }
+
+      if (empChanged) {
         map[emp.id] = list;
         hasChanges = true;
       }
     });
 
-    if (isNewDestination) {
-      lastAutoAppliedJatimRef.current = currentDestinationKey;
-    }
+    lastAutoAppliedSbmRef.current = currentDestinationKey;
 
     if (hasChanges) {
       setBiayaMap(map);
@@ -166,7 +226,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     suratData.tempat,
   ]);
 
-  const handleApplyStandardJatimToAll = () => {
+  const handleApplyStandardSbmToAll = () => {
     const std = calculateStandardUangHarian(
       suratData.tempatTujuan,
       suratData.tglBerangkat,
@@ -174,31 +234,87 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       suratData.tempat
     );
     const map = { ...biayaMap };
+    let appliedKadisRep = false;
+    let removedKadisRepJember = false;
+
     selectedEmployees.forEach((emp) => {
       const list = map[emp.id] ? [...map[emp.id]] : [];
-      const idx = list.findIndex((b) => b.keterangan === "Uang Harian");
-      if (idx > -1) {
-        list[idx] = {
-          ...list[idx],
-          detail: std.detailText,
-          dailyRate: std.dailyRate,
-          jumlah: std.totalJumlah,
-        };
-      } else {
-        list.unshift({
-          id: generateId(),
-          keterangan: "Uang Harian",
-          detail: std.detailText,
-          dailyRate: std.dailyRate,
-          jumlah: std.totalJumlah,
-        });
+
+      if (std.hasStandardRate) {
+        const idx = list.findIndex((b) => b.keterangan === "Uang Harian");
+        if (idx > -1) {
+          list[idx] = {
+            ...list[idx],
+            detail: std.detailText,
+            dailyRate: std.dailyRate,
+            jumlah: std.totalJumlah,
+          };
+        } else {
+          list.unshift({
+            id: generateId(),
+            keterangan: "Uang Harian",
+            detail: std.detailText,
+            dailyRate: std.dailyRate,
+            jumlah: std.totalJumlah,
+          });
+        }
       }
+
+      if (isRepresentatifEligibleEmployee(emp)) {
+        const repStd = calculateStandardRepresentatif(
+          emp,
+          suratData.tempatTujuan,
+          suratData.tglBerangkat,
+          suratData.tglKembali,
+          suratData.tempat
+        );
+        const repIdx = list.findIndex((b) => b.keterangan === "Representatif");
+        if (repStd.isJember) {
+          if (repIdx > -1) {
+            list.splice(repIdx, 1);
+            removedKadisRepJember = true;
+          }
+        } else if (repStd.eligible) {
+          const repEntry: BiayaItem = {
+            id: repIdx > -1 ? list[repIdx].id : generateId(),
+            keterangan: "Representatif",
+            detail: repStd.detailText,
+            dailyRate: repStd.dailyRate,
+            jumlah: repStd.totalJumlah,
+          };
+          if (repIdx > -1) {
+            list[repIdx] = repEntry;
+          } else {
+            const uhIdxNow = list.findIndex((b) => b.keterangan === "Uang Harian");
+            if (uhIdxNow > -1) {
+              list.splice(uhIdxNow + 1, 0, repEntry);
+            } else {
+              list.unshift(repEntry);
+            }
+          }
+          appliedKadisRep = true;
+        }
+      }
+
       map[emp.id] = list;
     });
+
     setBiayaMap(map);
-    toast.success(std.isJember ? "Standar SBM Jember Diterapkan" : "Standar SBM Jatim Diterapkan", {
-      description: `Uang Harian Rp ${std.dailyRate.toLocaleString("id-ID")}/hari (${std.effectiveDays} hari = Rp ${std.totalJumlah.toLocaleString("id-ID")}) berhasil terekam untuk ${selectedEmployees.length} pegawai.`,
-    });
+
+    if (std.hasStandardRate) {
+      const repNote = appliedKadisRep
+        ? " + Representatif Kadis Rp 150.000/hari."
+        : removedKadisRepJember
+        ? " (Representatif Kadis dikecualikan untuk Jember)."
+        : ".";
+      toast.success(`Standar SBM ${std.regionLabel} Diterapkan`, {
+        description: `Uang Harian Rp ${std.dailyRate.toLocaleString("id-ID")}/hari (${std.effectiveDays} hari = Rp ${std.totalJumlah.toLocaleString("id-ID")}) untuk ${selectedEmployees.length} pegawai${repNote}`,
+      });
+    } else if (appliedKadisRep) {
+      toast.success("Representatif Kadis Diterapkan", {
+        description: `Uang Representatif Rp ${STANDARD_RATE_REPRESENTATIF.toLocaleString("id-ID")}/hari (${std.effectiveDays} hari = Rp ${(STANDARD_RATE_REPRESENTATIF * std.effectiveDays).toLocaleString("id-ID")}) terekam untuk Kepala Dinas.`,
+      });
+    }
   };
 
   const getUangHarianDetail = () => {
@@ -208,7 +324,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       suratData.tglKembali,
       suratData.tempat
     );
-    if (std.isJatim || std.isJember) {
+    if (std.hasStandardRate) {
       return std.detailText;
     }
     const kota = suratData.tempatTujuan || "Kota Tujuan";
@@ -220,9 +336,16 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
   const addBiaya = (empId: string, forcedCategory?: string) => {
     const map = { ...biayaMap };
     if (!map[empId]) map[empId] = [];
-    
+
+    const empObj = selectedEmployees.find((e) => e.id === empId);
+    const isKadisEmp = empObj ? isRepresentatifEligibleEmployee(empObj) : false;
+    const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+
     const usedKategori = map[empId].map(b => b.keterangan);
-    const available = KATEGORI_OPTIONS.find(opt => opt.value === 'Lainnya' || !usedKategori.includes(opt.value));
+    const available = KATEGORI_OPTIONS.find(opt => {
+      if (opt.value === 'Representatif' && (!isKadisEmp || isJember)) return false;
+      return opt.value === 'Lainnya' || !usedKategori.includes(opt.value);
+    });
     const newVal = forcedCategory || (available ? available.value : 'Lainnya');
 
     let detail = "";
@@ -245,19 +368,43 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
           detail = ketuaUh.detail || "";
           jumlah = ketuaUh.jumlah || 0;
           dailyRate = ketuaUh.dailyRate;
-        } else if (std.isJatim || std.isJember) {
+        } else if (std.hasStandardRate) {
           detail = std.detailText;
           jumlah = std.totalJumlah;
           dailyRate = std.dailyRate;
         } else {
           detail = getUangHarianDetail();
         }
-      } else if (std.isJatim || std.isJember) {
+      } else if (std.hasStandardRate) {
         detail = std.detailText;
         jumlah = std.totalJumlah;
         dailyRate = std.dailyRate;
       } else {
         detail = getUangHarianDetail();
+      }
+    } else if (newVal === "Representatif") {
+      const targetEmp = empObj || { nama: "", nip: "" };
+      const repStd = calculateStandardRepresentatif(
+        targetEmp,
+        suratData.tempatTujuan,
+        suratData.tglBerangkat,
+        suratData.tglKembali,
+        suratData.tempat
+      );
+      if (repStd.eligible) {
+        detail = repStd.detailText;
+        jumlah = repStd.totalJumlah;
+        dailyRate = repStd.dailyRate;
+      } else if (!isJember) {
+        const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+        const days = durasi > 0 ? durasi : 1;
+        detail = getUangHarianDetail();
+        dailyRate = STANDARD_RATE_REPRESENTATIF;
+        jumlah = STANDARD_RATE_REPRESENTATIF * days;
+      } else {
+        detail = getUangHarianDetail();
+        dailyRate = 0;
+        jumlah = 0;
       }
     }
 
@@ -277,6 +424,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     if (idx > -1) {
       const item = map[empId][idx];
       const isKetua = selectedEmployees.length > 0 && empId === selectedEmployees[0].id;
+      const empObj = selectedEmployees.find((e) => e.id === empId);
 
       let newDetail = item.detail;
       let newJumlah = item.jumlah;
@@ -296,19 +444,39 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                newDetail = ketuaUh.detail;
                newJumlah = ketuaUh.jumlah;
                newDailyRate = ketuaUh.dailyRate;
-           } else if (std.isJatim || std.isJember) {
+           } else if (std.hasStandardRate) {
                newDetail = std.detailText;
                newJumlah = std.totalJumlah;
                newDailyRate = std.dailyRate;
            } else {
                newDetail = newDetail || getUangHarianDetail();
            }
-        } else if (std.isJatim || std.isJember) {
+        } else if (std.hasStandardRate) {
            newDetail = std.detailText;
            newJumlah = std.totalJumlah;
            newDailyRate = std.dailyRate;
         } else {
            if (!newDetail) newDetail = getUangHarianDetail();
+        }
+        map[empId][idx] = { ...item, [field]: value, detail: newDetail, jumlah: newJumlah, dailyRate: newDailyRate };
+      } else if (field === 'keterangan' && value === 'Representatif') {
+        const repStd = calculateStandardRepresentatif(
+          empObj || { nama: "", nip: "" },
+          suratData.tempatTujuan,
+          suratData.tglBerangkat,
+          suratData.tglKembali,
+          suratData.tempat
+        );
+        if (repStd.eligible) {
+          newDetail = repStd.detailText;
+          newJumlah = repStd.totalJumlah;
+          newDailyRate = repStd.dailyRate;
+        } else if (!isJemberDestination(suratData.tempatTujuan, suratData.tempat)) {
+          const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+          const days = durasi > 0 ? durasi : 1;
+          newDetail = newDetail || getUangHarianDetail();
+          newDailyRate = STANDARD_RATE_REPRESENTATIF;
+          newJumlah = STANDARD_RATE_REPRESENTATIF * days;
         }
         map[empId][idx] = { ...item, [field]: value, detail: newDetail, jumlah: newJumlah, dailyRate: newDailyRate };
       } else {
@@ -556,15 +724,23 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
   const currentBiaya = biayaMap[activeEmp.id] || [];
   const totalBiaya = currentBiaya.reduce((acc, crr) => acc + (crr.jumlah || 0), 0);
   const usedKategoriSet = new Set(currentBiaya.map(b => b.keterangan));
+  const isActiveEmpKadis = isRepresentatifEligibleEmployee(activeEmp);
+  const currentIsJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
+  const currentSbmRegion = getSbmRegion(suratData.tempatTujuan, suratData.tempat);
+  const kadisEmployeeInList = selectedEmployees.find((emp) => isRepresentatifEligibleEmployee(emp));
+  const hasAnyDestination = Boolean((suratData.tempatTujuan || suratData.tempat || "").trim());
 
   const grandTotalSemuaPegawai = selectedEmployees.reduce((sum, emp) => {
     const arr = biayaMap[emp.id] || [];
     return sum + arr.reduce((acc, curr) => acc + (curr.jumlah || 0), 0);
   }, 0);
 
-  const quickAddCategories = KATEGORI_OPTIONS.filter(
-    (opt) => opt.value === "Lainnya" || !usedKategoriSet.has(opt.value)
-  ).slice(0, 7);
+  const quickAddCategories = KATEGORI_OPTIONS.filter((opt) => {
+    if (opt.value === "Representatif" && (!isActiveEmpKadis || currentIsJember)) {
+      return false;
+    }
+    return opt.value === "Lainnya" || !usedKategoriSet.has(opt.value);
+  }).slice(0, 7);
 
   return (
     <div className="space-y-3 pb-4">
@@ -639,13 +815,14 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
         </div>
       </div>
 
-      {/* Compact 1-Line SBM Strip */}
-      {(isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) || isJemberDestination(suratData.tempatTujuan, suratData.tempat)) && (() => {
-        const isJember = isJemberDestination(suratData.tempatTujuan, suratData.tempat);
-        const ratePerHari = isJember ? STANDARD_RATE_JEMBER : STANDARD_RATE_JAWA_TIMUR;
+      {/* Compact 1-Line SBM & Representatif Kadis Strip */}
+      {(currentSbmRegion !== null || (kadisEmployeeInList && hasAnyDestination)) && (() => {
         const durasi = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
         const days = durasi > 0 ? durasi : 1;
+        const ratePerHari = currentSbmRegion?.rate ?? 0;
         const totalPerPerson = ratePerHari * days;
+        const isJember = currentSbmRegion?.isJember ?? currentIsJember;
+        const repTotalKadis = STANDARD_RATE_REPRESENTATIF * days;
 
         return (
           <div className={`px-3.5 py-2 border rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs ${
@@ -654,20 +831,48 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
               : "bg-blue-50/80 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-blue-100"
           }`}>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              <span className="font-semibold">
-                {isJember ? "SBM Dalam Daerah (Jember)" : `SBM Jawa Timur (${suratData.tempatTujuan || "Jatim"})`}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums font-semibold">
-                Rp {ratePerHari.toLocaleString("id-ID")}/hari × {days} hr = Rp {totalPerPerson.toLocaleString("id-ID")}
-              </span>
+              {currentSbmRegion ? (
+                <>
+                  <span className="font-semibold">
+                    {isJember
+                      ? "SBM Dalam Daerah (Jember)"
+                      : `SBM ${currentSbmRegion.label}${suratData.tempatTujuan ? ` (${suratData.tempatTujuan})` : ""}`}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums font-semibold">
+                    Rp {ratePerHari.toLocaleString("id-ID")}/hari × {days} hr = Rp {totalPerPerson.toLocaleString("id-ID")}
+                  </span>
+                </>
+              ) : (
+                <span className="font-semibold">
+                  Tujuan: {suratData.tempatTujuan || suratData.tempat}
+                </span>
+              )}
+
+              {kadisEmployeeInList && !isJember && hasAnyDestination && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-violet-100 dark:bg-violet-900/50 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-700/60">
+                    + Representatif Kadis Rp {STANDARD_RATE_REPRESENTATIF.toLocaleString("id-ID")}/hr = Rp {repTotalKadis.toLocaleString("id-ID")}
+                  </span>
+                </>
+              )}
+
+              {kadisEmployeeInList && isJember && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                    Kadis di Jember: tanpa Representatif
+                  </span>
+                </>
+              )}
             </div>
             <Button
               type="button"
               size="sm"
               variant="outline"
               className="h-7 px-2.5 text-xs bg-white dark:bg-slate-900 font-semibold whitespace-nowrap shrink-0"
-              onClick={handleApplyStandardJatimToAll}
+              onClick={handleApplyStandardSbmToAll}
             >
               Terapkan ke Semua ({selectedEmployees.length})
             </Button>
@@ -792,6 +997,9 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                             {KATEGORI_OPTIONS.map(opt => {
                               const isUsed = usedKategoriSet.has(opt.value);
                               const isCurrent = item.keterangan === opt.value;
+                              if (opt.value === "Representatif" && !isCurrent && (!isActiveEmpKadis || currentIsJember)) {
+                                return null;
+                              }
                               if (!isCurrent && isUsed && opt.value !== "Lainnya") {
                                 return null;
                               }
@@ -800,7 +1008,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                           </select>
                         </td>
                         <td className="py-2 px-3">
-                          {item.keterangan === 'Uang Harian' ? (
+                          {(item.keterangan === 'Uang Harian' || item.keterangan === 'Representatif') ? (
                             <div className="flex items-center gap-2">
                               <Input 
                                 className="h-8 text-xs bg-white dark:bg-slate-900 flex-1 min-w-[120px]"
@@ -810,9 +1018,11 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                               />
                               <div 
                                 className={`flex items-center gap-1.5 border rounded-md px-2 h-8 w-[155px] shrink-0 ${
-                                  isJemberDestination(suratData.tempatTujuan, suratData.tempat)
+                                  item.keterangan === 'Representatif'
+                                    ? "border-violet-300 dark:border-violet-700 bg-violet-50/70 dark:bg-violet-950/30 text-violet-900 dark:text-violet-100"
+                                    : currentIsJember
                                     ? "border-amber-300 dark:border-amber-700 bg-amber-50/70 text-amber-900"
-                                    : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat)
+                                    : currentSbmRegion
                                     ? "border-blue-300 dark:border-blue-700 bg-blue-50/70 text-blue-900"
                                     : "border-slate-200 dark:border-slate-700 bg-slate-50"
                                 }`}
@@ -822,7 +1032,13 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                                   type="text"
                                   inputMode="numeric"
                                   className="h-6 text-[11px] bg-white dark:bg-slate-800 text-right font-mono tabular-nums font-bold px-1.5 border border-slate-200 w-full"
-                                  placeholder={isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "160.000" : isJawaTimurDestination(suratData.tempatTujuan, suratData.tempat) ? "410.000" : "0"}
+                                  placeholder={
+                                    item.keterangan === 'Representatif'
+                                      ? "150.000"
+                                      : currentSbmRegion
+                                      ? currentSbmRegion.rate.toLocaleString("id-ID")
+                                      : "0"
+                                  }
                                   value={item.dailyRate ? item.dailyRate.toLocaleString("id-ID") : ""}
                                   onChange={e => {
                                     const val = e.target.value.replace(/\D/g, "");
@@ -834,11 +1050,11 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                                       const effectiveDays = durasi > 0 ? durasi : 1;
                                       const jumlah = numVal * effectiveDays;
                                       const isKetua = selectedEmployees.length > 0 && activeEmp.id === selectedEmployees[0].id;
-                                      let updatedDetail = (item.detail || "").replace(/\s*\(@\s*Rp[^\)]*\)/gi, "").trim();
+                                      const updatedDetail = (item.detail || "").replace(/\s*\(@\s*Rp[^\)]*\)/gi, "").trim();
 
                                       map[activeEmp.id][idx] = { ...item, dailyRate: numVal, jumlah, detail: updatedDetail };
 
-                                      if (isKetua) {
+                                      if (isKetua && item.keterangan === 'Uang Harian') {
                                         selectedEmployees.slice(1).forEach(emp => {
                                           if (map[emp.id]) {
                                             const uhIdx = map[emp.id].findIndex(i => i.keterangan === 'Uang Harian');

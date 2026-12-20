@@ -23,6 +23,8 @@ export interface LaporanKunjungan {
   sources?: LaporanKunjunganSource[];
 }
 
+export type KopVariant = "diskominfo" | "sekda";
+
 export interface SuratData {
   noSurat: string;
   tglSurat: string; // YYYY-MM-DD
@@ -33,6 +35,7 @@ export interface SuratData {
   tempatTujuan: string;
   tglBerangkat: string; // YYYY-MM-DD
   tglKembali: string; // YYYY-MM-DD
+  kopVariant?: KopVariant;
   pejabatPenandatangan: {
     nama: string;
     nip: string;

@@ -83,9 +83,9 @@ export function LogoUpload({ logoUrl, setLogoUrl, compact = false }: LogoUploadP
               ) : (
                 <ImageIcon className="w-8 h-8 mb-2 text-slate-300" />
               )}
-              <span className="text-xs font-bold text-center">Logo Kominfo Tertanam</span>
+              <span className="text-xs font-bold text-center">Logo Pemkab Jember Tertanam</span>
               <span className="text-[10px] text-center mt-1 text-green-600 font-medium">
-                Otomatis dilampirkan pada Excel. Klik untuk ganti (opsional).
+                Otomatis dilampirkan pada semua dokumen. Klik untuk ganti (opsional).
               </span>
             </label>
           </div>

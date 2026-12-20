@@ -93,10 +93,10 @@ export const generateExcel = async (
             base64: base64Clean,
             extension: ext,
           });
-          // Place logo spanning over rows 1 to 4 roughly
+          // Place logo spanning over rows 1 to 4 preserving 400x480 (5:6) aspect ratio
           ws.addImage(logoId, {
             tl: { col: 0.1, row: 0.1 },
-            ext: { width: 75, height: 75 }
+            ext: { width: 63, height: 75 }
           });
         } catch (e) {
           console.warn("Gagal menambahkan logo ke Excel:", e);

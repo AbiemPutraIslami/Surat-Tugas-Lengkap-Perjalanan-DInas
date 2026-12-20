@@ -136,11 +136,11 @@ export function getPPTK(dateInput?: string | { tglKembali?: string; tglSurat?: s
 export function getPenggunaAnggaran(dateString?: string): PejabatPA {
   const tglTugas = dateString ? parseLocalDate(dateString) : new Date();
 
-  // Mulai 1 September 2026: Akhmad Helmi Luqman, S.Sos
+  // Mulai 1 September 2026: Akhmad Helmi Luqman, S.Sos., M.M
   const sept2026 = new Date(2026, 8, 1, 0, 0, 0); // Bulan September (index 8)
   if (tglTugas >= sept2026) {
     return {
-      nama: "Akhmad Helmi Luqman, S.Sos",
+      nama: "Akhmad Helmi Luqman, S.Sos., M.M",
       nip: "19760507 199602 1 004",
       pangkat: "Pembina Utama Muda IV.c",
       jabatan: "Pengguna Anggaran"

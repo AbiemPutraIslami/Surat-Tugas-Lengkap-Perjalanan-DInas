@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
+import { Employee, KopVariant, SuratData, BiayaPegawaiMap } from "@/types";
 import { EmployeeDB, TemplateDB, TemplateItem, ConfigDB, SuratConfigItem, HistoryDB } from "@/lib/database";
 import { generateWord } from "@/lib/doc-generator";
 import { getPenggunaAnggaran, getPPTK, parseLocalDate, calculateDuration } from "@/lib/utils";
@@ -8,6 +8,8 @@ import { PPTKSelector } from "./PPTKSelector";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./ui";
 import { TemplateGeneratorCard } from "./TemplateGeneratorCard";
 import { LaporanKunjunganCard } from "./LaporanKunjunganCard";
+import { SuratTugasPreviewModal } from "./SuratTugasPreviewModal";
+import { isKepalaDinasEmployee } from "@/lib/surat-tugas-structure";
 import { 
   FileText, Trash2, BookOpen, ArrowUp,
   Users, AlertCircle, UserPlus, X, Search
@@ -62,7 +64,27 @@ export function TabSuratTugas({
   const [editingTemplateName, setEditingTemplateName] = useState("");
   const [isSyncingTemplates, setIsSyncingTemplates] = useState(false);
   const [rightSubTab, setRightSubTab] = useState<"pegawai" | "laporan">("pegawai");
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Pilihan kop surat disimpan di suratData agar otomatis tersinkron ke localStorage & preset config
+  const kopVariant: KopVariant = suratData.kopVariant === "sekda" ? "sekda" : "diskominfo";
+  const handleKopVariantChange = (nextVariant: KopVariant) => {
+    setSuratData((prev) => ({
+      ...prev,
+      kopVariant: nextVariant,
+    }));
+  };
+
+  const handleOpenPreview = () => {
+    if (selectedEmployees.length === 0) {
+      toast.error("Daftar Penugasan Kosong", {
+        description: "Minimal 1 pegawai harus dipilih sebelum membuka Preview Dokumen.",
+      });
+      return;
+    }
+    setIsPreviewOpen(true);
+  };
   
   const normalizedEmail = (email || "").trim().toLowerCase();
   const isBootstrappedAdmin = normalizedEmail === 'abiemputra1@gmail.com' || normalizedEmail === 'admin@sppd.local' || normalizedEmail === 'superadmin@sppd.local';
@@ -479,6 +501,7 @@ export function TabSuratTugas({
         setEditingTemplateId={setEditingTemplateId}
         setEditingTemplateName={setEditingTemplateName}
         handleGenerate={handleGenerate}
+        onOpenPreview={handleOpenPreview}
         onNavigateToBiaya={onNavigateToBiaya}
       />
 
@@ -628,7 +651,8 @@ export function TabSuratTugas({
                       const isStandardPA = !currentNama || 
                         currentNama === "Regar Jeane Dealen Nangka, S.STP., M.Si." ||
                         currentNama === "Gatot Triyono, A.Md.LLAJ., S.T., M.Si" ||
-                        currentNama === "Akhmad Helmi Luqman, S.Sos";
+                        currentNama === "Akhmad Helmi Luqman, S.Sos" ||
+                        currentNama === "Akhmad Helmi Luqman, S.Sos., M.M";
 
                       const updated: SuratData = {
                         ...suratData,
@@ -836,6 +860,13 @@ export function TabSuratTugas({
                         </div>
                       ))}
                     </div>
+                    {selectedEmployees.some((emp) => isKepalaDinasEmployee(emp)) && (
+                      <div className="px-1 pt-0.5 text-[11px] text-blue-700 dark:text-blue-300 leading-snug">
+                        {selectedEmployees.some((emp) => !isKepalaDinasEmployee(emp))
+                          ? "Otomatis dipisah: Kepala Dinas mendapat paket Setda (4 hal., khusus 1 orang), staff memakai kop Diskominfo (Terlampir jika >2 staff)."
+                          : "Otomatis memakai paket Kepala Dinas (Setda): Nota Dinas, ST biasa, ST Paraf Koordinasi, dan SPD."}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1011,6 +1042,16 @@ export function TabSuratTugas({
         </form>
       </DialogContent>
     </Dialog>
+
+    <SuratTugasPreviewModal
+      isOpen={isPreviewOpen}
+      onClose={() => setIsPreviewOpen(false)}
+      suratData={suratData}
+      selectedEmployees={selectedEmployees}
+      logoUrl={logoUrl}
+      kopVariant={kopVariant}
+      onKopVariantChange={handleKopVariantChange}
+    />
   </div>
 );
 }

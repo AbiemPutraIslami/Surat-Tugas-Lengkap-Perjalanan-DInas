@@ -29,7 +29,7 @@ export const DEFAULT_EMPLOYEES: Employee[] = [
   },
   {
     id: "e3i9ln1",
-    nama: "Akhmad Helmi Luqman, S.Sos",
+    nama: "Akhmad Helmi Luqman, S.Sos., M.M",
     nip: "19760507 199602 1 004",
     pangkat: "Pembina Utama Muda",
     golongan: "IV.c",

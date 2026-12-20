@@ -97,4 +97,36 @@ body {
     margin: 1.2cm;
     size: A4 portrait;
   }
+
+  /* Saat mencetak dari modal Preview Surat Tugas, tampilkan hanya portal halaman A4 */
+  body.printing-surat-tugas > *:not(.surat-tugas-print-portal) {
+    display: none !important;
+  }
+
+  body.printing-surat-tugas .surat-tugas-print-portal {
+    display: block !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  @page landscape-lampiran {
+    margin: 10mm;
+    size: A4 landscape;
+  }
+
+  body.printing-surat-tugas .surat-tugas-print-page {
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    width: 210mm !important;
+    min-height: auto !important;
+    height: auto !important;
+    padding: 11mm 15mm !important;
+  }
+
+  body.printing-surat-tugas .surat-tugas-print-landscape {
+    page: landscape-lampiran;
+    width: 297mm !important;
+    padding: 10mm 12mm !important;
+  }
 }

@@ -23,6 +23,7 @@ import {
   Settings2,
   Copy,
   CheckCircle2,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -43,6 +44,7 @@ interface TemplateGeneratorCardProps {
   setEditingTemplateId: (id: string | null) => void;
   setEditingTemplateName: (name: string) => void;
   handleGenerate: () => void;
+  onOpenPreview?: () => void;
   onNavigateToBiaya?: () => void;
 }
 
@@ -63,6 +65,7 @@ export function TemplateGeneratorCard({
   setEditingTemplateId,
   setEditingTemplateName,
   handleGenerate,
+  onOpenPreview,
   onNavigateToBiaya,
 }: TemplateGeneratorCardProps) {
   const [isManageOpen, setIsManageOpen] = useState(false);
@@ -110,8 +113,8 @@ export function TemplateGeneratorCard({
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span className="whitespace-nowrap">Template Word:</span>
+            <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+            <span className="whitespace-nowrap">Template (Opsional):</span>
           </div>
 
           {savedTemplates.length > 0 ? (
@@ -130,8 +133,8 @@ export function TemplateGeneratorCard({
               ))}
             </select>
           ) : (
-            <span className="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 whitespace-nowrap">
-              Belum ada template .docx
+            <span className="text-xs text-slate-500 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 whitespace-nowrap">
+              Mode bawaan aktif
             </span>
           )}
 
@@ -194,21 +197,46 @@ export function TemplateGeneratorCard({
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            onClick={handleGenerate}
-            size="sm"
-            className="h-9 px-4 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
-            disabled={isGeneratingWord}
-          >
-            {isGeneratingWord ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileText className="w-3.5 h-3.5" />
-            )}
-            <span>{isGeneratingWord ? "Menyusun..." : "Unduh Word (.docx)"}</span>
-          </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenPreview && (
+            <Button
+              type="button"
+              onClick={onOpenPreview}
+              size="sm"
+              className="h-9 px-4 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview Dokumen</span>
+            </Button>
+          )}
+
+          <Tooltip content="Unduh menggunakan file template .docx cadangan">
+            <Button
+              type="button"
+              onClick={handleGenerate}
+              variant={onOpenPreview ? "outline" : "default"}
+              size="sm"
+              className={
+                onOpenPreview
+                  ? "h-9 px-3 text-xs border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-medium flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+                  : "h-9 px-4 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+              }
+              disabled={isGeneratingWord}
+            >
+              {isGeneratingWord ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileText className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isGeneratingWord
+                  ? "Menyusun..."
+                  : onOpenPreview
+                  ? "Template .docx"
+                  : "Unduh Word (.docx)"}
+              </span>
+            </Button>
+          </Tooltip>
 
           {onNavigateToBiaya && (
             <Button

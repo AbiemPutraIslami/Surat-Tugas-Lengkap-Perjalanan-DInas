@@ -38,7 +38,7 @@ function createEmptySuratData(): SuratData {
     tglBerangkat: "",
     tglKembali: "",
     pejabatPenandatangan: { 
-      nama: "Akhmad Helmi Luqman, S.Sos", 
+      nama: "Akhmad Helmi Luqman, S.Sos., M.M", 
       nip: "19760507 199602 1 004", 
       jabatan: "Pengguna Anggaran" 
     },
@@ -96,6 +96,22 @@ function createEmptySuratData(): SuratData {
         duration: 4000
       });
     }
+
+    // Migrasi nama pejabat Akhmad Helmi Luqman, S.Sos -> S.Sos., M.M pada cache localStorage
+    try {
+      const rawEmps = localStorage.getItem("sppd_employees");
+      if (rawEmps && rawEmps.includes("Akhmad Helmi Luqman, S.Sos\"")) {
+        const parsedEmps = JSON.parse(rawEmps);
+        if (Array.isArray(parsedEmps)) {
+          const updatedEmps = parsedEmps.map((emp: Employee) =>
+            emp.nama === "Akhmad Helmi Luqman, S.Sos"
+              ? { ...emp, nama: "Akhmad Helmi Luqman, S.Sos., M.M" }
+              : emp
+          );
+          localStorage.setItem("sppd_employees", JSON.stringify(updatedEmps));
+        }
+      }
+    } catch (e) {}
   }, []);
 
   const [activeTab, setActiveTab] = useState<"pegawai" | "surat" | "biaya" | "riwayat" | "users">(() => {
@@ -128,6 +144,8 @@ function createEmptySuratData(): SuratData {
             nip: defaultPA.nip,
             jabatan: "Pengguna Anggaran"
           };
+        } else if (parsed?.pejabatPenandatangan?.nama === "Akhmad Helmi Luqman, S.Sos") {
+          parsed.pejabatPenandatangan.nama = "Akhmad Helmi Luqman, S.Sos., M.M";
         }
         const tglPPTK = parsed.tglKembali || parsed.tglBerangkat || parsed.tglSurat || new Date().toISOString().split("T")[0];
         if (!parsed.pptk || !parsed.pptk.nama) {
@@ -148,7 +166,16 @@ function createEmptySuratData(): SuratData {
   const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>(() => {
     const saved = localStorage.getItem("sppd_selectedEmployees");
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.map((emp: Employee) =>
+            emp.nama === "Akhmad Helmi Luqman, S.Sos"
+              ? { ...emp, nama: "Akhmad Helmi Luqman, S.Sos., M.M" }
+              : emp
+          );
+        }
+      } catch (e) {}
     }
     return [];
   });
@@ -166,10 +193,19 @@ function createEmptySuratData(): SuratData {
   });
 
   const [logoUrl, setLogoUrl] = useState<string>(() => {
+    const LOGO_VERSION = "pemkab_e72b759c";
     const saved = localStorage.getItem("sppd_logoUrl");
-    if (!saved || saved.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") || saved.length < 500 || saved === JEMBER_LOGO_BASE64) {
-      localStorage.setItem("sppd_logoUrl", KOMINFO_LOGO_BASE64);
-      return KOMINFO_LOGO_BASE64;
+    const savedVersion = localStorage.getItem("sppd_logoVersion");
+    if (
+      !saved ||
+      saved.includes("UGxlYXNlIHNldCBhIHVzZXItYWdlbnQ") ||
+      saved.length < 500 ||
+      saved === KOMINFO_LOGO_BASE64 ||
+      savedVersion !== LOGO_VERSION
+    ) {
+      localStorage.setItem("sppd_logoUrl", JEMBER_LOGO_BASE64);
+      localStorage.setItem("sppd_logoVersion", LOGO_VERSION);
+      return JEMBER_LOGO_BASE64;
     }
     return saved;
   });
@@ -187,6 +223,11 @@ function createEmptySuratData(): SuratData {
         nip: defaultPA.nip,
         jabatan: "Pengguna Anggaran"
       };
+    } else if (updatedSurat.pejabatPenandatangan?.nama === "Akhmad Helmi Luqman, S.Sos") {
+      updatedSurat.pejabatPenandatangan = {
+        ...updatedSurat.pejabatPenandatangan,
+        nama: "Akhmad Helmi Luqman, S.Sos., M.M",
+      };
     }
     const tglPPTK = updatedSurat.tglKembali || updatedSurat.tglBerangkat || updatedSurat.tglSurat || new Date().toISOString().split("T")[0];
     if (!updatedSurat.pptk || !updatedSurat.pptk.nama) {
@@ -198,8 +239,13 @@ function createEmptySuratData(): SuratData {
         jabatan: currentPPTK.jabatan
       };
     }
+    const normalizedEmps = emps.map((emp) =>
+      emp.nama === "Akhmad Helmi Luqman, S.Sos"
+        ? { ...emp, nama: "Akhmad Helmi Luqman, S.Sos., M.M" }
+        : emp
+    );
     setSuratData(updatedSurat);
-    setSelectedEmployees(emps);
+    setSelectedEmployees(normalizedEmps);
     setBiayaMap(biaya);
     setActiveHistoryId(id || null);
     setActiveTab("biaya");

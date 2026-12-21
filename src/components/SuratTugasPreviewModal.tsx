@@ -847,20 +847,6 @@ function SuratTugasA4Page({
         )}
       </div>
 
-      {/* Penanda nomor halaman halus */}
-      {totalPages > 1 && (
-        <div
-          style={{
-            marginTop: "auto",
-            paddingTop: "10px",
-            textAlign: "right",
-            fontSize: "10px",
-            color: "#666666",
-          }}
-        >
-          Halaman {pageNumber} dari {totalPages}
-        </div>
-      )}
     </div>
   );
 }
@@ -1036,17 +1022,6 @@ function LampiranSuratTugasPage({
         </div>
       )}
 
-      <div
-        style={{
-          marginTop: "auto",
-          paddingTop: "8px",
-          textAlign: "right",
-          fontSize: "10px",
-          color: "#666666",
-        }}
-      >
-        Halaman {pageNumber} dari {totalPages}
-      </div>
     </div>
   );
 }
@@ -1368,17 +1343,6 @@ function SPPDLembar1Page({
         </div>
       </div>
 
-      <div
-        style={{
-          marginTop: "auto",
-          paddingTop: "6px",
-          textAlign: "right",
-          fontSize: "10px",
-          color: "#666666",
-        }}
-      >
-        Halaman {pageNumber} dari {totalPages}
-      </div>
     </div>
   );
 }
@@ -1544,17 +1508,6 @@ function LaporanPerjalananPage({
         </div>
       </div>
 
-      <div
-        style={{
-          marginTop: "auto",
-          paddingTop: "6px",
-          textAlign: "right",
-          fontSize: "10px",
-          color: "#666666",
-        }}
-      >
-        Halaman {pageNumber} dari {totalPages}
-      </div>
     </div>
   );
 }
@@ -1754,17 +1707,6 @@ function NotaDinasA4Page({
         </div>
       </div>
 
-      <div
-        style={{
-          marginTop: "auto",
-          paddingTop: "6px",
-          textAlign: "right",
-          fontSize: "10px",
-          color: "#666666",
-        }}
-      >
-        Halaman {pageNumber} dari {totalPages}
-      </div>
     </div>
   );
 }

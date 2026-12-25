@@ -301,15 +301,24 @@ function createEmptySuratData(): SuratData {
     };
 
     try {
-      if (isExistingHistory && activeHistoryId) {
-        await HistoryDB.update(activeHistoryId, historyItem, user?.email || undefined);
-      } else {
-        await HistoryDB.add(historyItem, user?.email || undefined);
+      const saveRes =
+        isExistingHistory && activeHistoryId
+          ? await HistoryDB.update(activeHistoryId, historyItem, user?.email || undefined)
+          : await HistoryDB.add(historyItem, user?.email || undefined);
+
+      if (!isExistingHistory || !activeHistoryId) {
         setActiveHistoryId(historyItem.id);
       }
-      toast.success("Draf berhasil disimpan", {
-        description: title
-      });
+
+      if (saveRes && saveRes.synced === false && saveRes.error) {
+        toast.warning("Draf tersimpan lokal (menunggu sinkronisasi server)", {
+          description: saveRes.error,
+        });
+      } else {
+        toast.success("Draf berhasil disimpan ke database", {
+          description: title,
+        });
+      }
     } catch (e) {
       console.error(e);
       toast.error("Gagal menyimpan draf");
@@ -414,6 +423,46 @@ function createEmptySuratData(): SuratData {
       clearTimeout(timeoutId);
     };
   }, [suratData, selectedEmployees, biayaMap, user?.uid]);
+
+  // Restore user's cloud draft when logging in on a fresh computer/browser
+  const draftHydratedForRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    const accountKey = (user?.uid || user?.email || "").trim();
+    if (!accountKey || draftHydratedForRef.current === accountKey) return;
+    draftHydratedForRef.current = accountKey;
+
+    const isLocalWorkspaceEmpty =
+      selectedEmployees.length === 0 &&
+      !suratData.maksudPerjalanan?.trim() &&
+      !suratData.noSurat?.trim() &&
+      !suratData.tempatTujuan?.trim();
+
+    if (!isLocalWorkspaceEmpty) return;
+
+    DraftDB.getUserDraft(user?.uid || accountKey)
+      .then((draft) => {
+        if (!draft) return;
+        const hasDraftContent =
+          (Array.isArray(draft.selectedEmployees) && draft.selectedEmployees.length > 0) ||
+          Boolean(draft.suratData?.maksudPerjalanan?.trim()) ||
+          Boolean(draft.suratData?.noSurat?.trim());
+        if (!hasDraftContent) return;
+
+        if (draft.suratData && typeof draft.suratData === "object") {
+          setSuratData((prev) => ({ ...prev, ...draft.suratData }));
+        }
+        if (Array.isArray(draft.selectedEmployees)) {
+          setSelectedEmployees(draft.selectedEmployees);
+        }
+        if (draft.biayaMap && typeof draft.biayaMap === "object") {
+          setBiayaMap(draft.biayaMap);
+        }
+        toast.info("Draf terakhir dari akun Anda dipulihkan", {
+          description: draft.title || "Melanjutkan pekerjaan terakhir Anda.",
+        });
+      })
+      .catch(() => {});
+  }, [user?.uid, user?.email]);
 
   const confirmReset = () => {
     setSuratData(createEmptySuratData());

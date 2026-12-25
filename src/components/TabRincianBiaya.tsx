@@ -657,7 +657,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     executeSaveHistory(null, isAutoSave, title);
   };
 
-  const executeSaveHistory = (overwriteId: string | null, isAutoSave: boolean, title?: string) => {
+  const executeSaveHistory = async (overwriteId: string | null, isAutoSave: boolean, title?: string) => {
     if (isViewer) return;
 
     const defaultTitle = `${suratData.maksudPerjalanan || "Tanpa Judul"} - ${suratData.tempatTujuan || "Tanpa Tujuan"}`;
@@ -675,26 +675,31 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
     };
     
     try {
-      if (overwriteId) {
-        HistoryDB.update(overwriteId, historyItem, email);
-      } else {
-        HistoryDB.add(historyItem, email);
+      const saveRes = overwriteId
+        ? await HistoryDB.update(overwriteId, historyItem, email)
+        : await HistoryDB.add(historyItem, email);
+
+      if (!overwriteId) {
         // After successfully saving as a new draft, set it as the active item
         setActiveHistoryId(historyItem.id);
       }
 
-      if (!isAutoSave) {
+      if (saveRes && saveRes.synced === false && saveRes.error) {
+        toast.warning("Tersimpan Lokal (Menunggu Sinkron Database)", {
+          description: `${saveRes.error}. Data aman di perangkat dan akan otomatis disinkronkan.`,
+        });
+      } else if (!isAutoSave) {
         toast.success(overwriteId ? "Draf Berhasil Diperbarui" : "Draf Berhasil Disimpan", {
-          description: "Anda dapat memuat kembali draf ini kapan saja melalui tab Riwayat."
+          description: "Tersimpan ke database akun Anda dan dapat dibuka dari komputer mana saja.",
         });
       } else {
         toast.success("Riwayat Tersimpan Otomatis", {
-          description: "Data rincian biaya juga telah disimpan secara otomatis ke Riwayat."
+          description: "Data rincian biaya telah disimpan ke database akun Anda.",
         });
       }
     } catch (err: any) {
       toast.error("Gagal Menyimpan Riwayat", {
-        description: err.message || "Terjadi kendala memori pada peramban. Tidak dapat menyimpan draf."
+        description: err.message || "Terjadi kendala saat menyimpan draf ke database."
       });
     }
   };

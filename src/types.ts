@@ -95,6 +95,9 @@ export interface HistoryItem {
   suratData: SuratData;
   selectedEmployees: Employee[];
   biayaMap: BiayaPegawaiMap;
+  ownerUid?: string;
+  ownerEmail?: string;
+  syncStatus?: "synced" | "pending" | "error";
   createdBy?: UserStamp;
   updatedBy?: UserStamp;
   activityLogs?: ActivityLog[];

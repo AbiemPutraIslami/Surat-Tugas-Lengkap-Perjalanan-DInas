@@ -904,8 +904,336 @@ export const EmployeeDB = {
   },
 };
 
-// History DB with Dual-Store Resiliency
+export interface HistorySyncStatus {
+  status: "idle" | "syncing" | "synced" | "error";
+  backend: "sqlite" | "turso" | "upstash" | "firestore-admin" | "firestore" | "json" | "local";
+  backendLabel: string;
+  persistent: boolean;
+  ephemeral: boolean;
+  lastSyncedAt: string | null;
+  pendingCount: number;
+  totalRemote: number;
+  errorMessage?: string | null;
+}
+
+const PENDING_HISTORY_IDS_KEY = "sppd_pending_history_ids";
+
+let currentHistorySyncStatus: HistorySyncStatus = {
+  status: "idle",
+  backend: "local",
+  backendLabel: "Memeriksa koneksi database...",
+  persistent: false,
+  ephemeral: false,
+  lastSyncedAt: null,
+  pendingCount: typeof window !== "undefined" ? getIdSetFromStorage(PENDING_HISTORY_IDS_KEY).size : 0,
+  totalRemote: 0,
+  errorMessage: null,
+};
+
+const historySyncStatusListeners = new Set<(status: HistorySyncStatus) => void>();
+
+function updateHistorySyncStatus(patch: Partial<HistorySyncStatus>) {
+  const pendingCount =
+    patch.pendingCount !== undefined
+      ? patch.pendingCount
+      : typeof window !== "undefined"
+      ? getIdSetFromStorage(PENDING_HISTORY_IDS_KEY).size
+      : currentHistorySyncStatus.pendingCount;
+
+  currentHistorySyncStatus = {
+    ...currentHistorySyncStatus,
+    ...patch,
+    pendingCount,
+  };
+
+  historySyncStatusListeners.forEach((listener) => {
+    try {
+      listener(currentHistorySyncStatus);
+    } catch {}
+  });
+}
+
+function getCurrentOwnerIdentity(): { ownerUid: string; ownerEmail: string } {
+  const srvUser = getServerUser();
+  if (srvUser) {
+    const ownerEmail = (srvUser.email || srvUser.username || "").trim().toLowerCase();
+    return {
+      ownerUid: (srvUser.uid || ownerEmail || "server-user").trim(),
+      ownerEmail,
+    };
+  }
+  const fbUser = auth.currentUser;
+  if (fbUser) {
+    const ownerEmail = (fbUser.email || "").trim().toLowerCase();
+    return {
+      ownerUid: fbUser.uid,
+      ownerEmail,
+    };
+  }
+  return { ownerUid: "", ownerEmail: "" };
+}
+
+function getItemTimestampMs(item?: Partial<HistoryItem> | null): number {
+  if (!item) return 0;
+  const raw = item.updatedBy?.timestamp || item.createdAt || "";
+  const ms = new Date(raw).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+let inFlightHistorySync: Promise<HistoryItem[] | null> | null = null;
+let lastHistorySyncStartedAt = 0;
+
+async function syncServerHistoryImpl(
+  onMerged?: (items: HistoryItem[]) => void
+): Promise<HistoryItem[] | null> {
+  if (!hasServerToken()) return null;
+
+  if (inFlightHistorySync) {
+    const res = await inFlightHistorySync;
+    if (res && onMerged) onMerged(res);
+    return res;
+  }
+
+  lastHistorySyncStartedAt = Date.now();
+  updateHistorySyncStatus({ status: "syncing", errorMessage: null });
+
+  inFlightHistorySync = (async () => {
+    try {
+      const initialRes = await ServerAPI.listHistory();
+      let remoteHistory: HistoryItem[] = Array.isArray(initialRes.history) ? initialRes.history : [];
+      let remoteDeletedIds = new Set<string>(
+        Array.isArray(initialRes.deletedIds) ? initialRes.deletedIds : []
+      );
+      let isEphemeralServer = Boolean(initialRes.ephemeral);
+      let dbInfo = initialRes.dbInfo;
+
+      const localDeletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
+      const pendingIds = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
+      const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
+
+      // Respect remote deletion tombstones unless item is locally queued for pending edit/creation
+      remoteDeletedIds.forEach((delId) => {
+        if (!pendingIds.has(delId)) {
+          localDeletedIds.add(delId);
+        }
+      });
+      saveIdSetToStorage("sppd_deleted_history_ids", localDeletedIds);
+
+      const remoteMap = new Map<string, HistoryItem>();
+      remoteHistory.forEach((it) => {
+        if (it?.id) remoteMap.set(it.id, it);
+      });
+
+      const localNow = getLocalHistory();
+      const itemsToPush: HistoryItem[] = [];
+      const ownerIdentity = getCurrentOwnerIdentity();
+
+      for (const localItem of localNow) {
+        if (!localItem || !localItem.id) continue;
+        if (localDeletedIds.has(localItem.id) && !pendingIds.has(localItem.id)) continue;
+
+        const remoteMatch = remoteMap.get(localItem.id);
+        const isLocallyNewOrModified =
+          pendingIds.has(localItem.id) ||
+          (!remoteMatch &&
+            !remoteDeletedIds.has(localItem.id) &&
+            (isEphemeralServer || remoteHistory.length === 0 || !prevSyncedIds.has(localItem.id)));
+
+        const localIsNewerPending =
+          Boolean(remoteMatch) &&
+          pendingIds.has(localItem.id) &&
+          getItemTimestampMs(localItem) >= getItemTimestampMs(remoteMatch);
+
+        if (isLocallyNewOrModified || localIsNewerPending) {
+          itemsToPush.push(
+            stripUndefined({
+              ...localItem,
+              ownerUid: localItem.ownerUid || ownerIdentity.ownerUid || undefined,
+              ownerEmail:
+                (localItem.ownerEmail || localItem.createdBy?.email || ownerIdentity.ownerEmail || "")
+                  .trim()
+                  .toLowerCase() || undefined,
+            })
+          );
+        }
+      }
+
+      if (itemsToPush.length > 0) {
+        const batchRes = await ServerAPI.syncHistoryBatch(itemsToPush);
+        remoteHistory = Array.isArray(batchRes.history) ? batchRes.history : remoteHistory;
+        remoteDeletedIds = new Set<string>(
+          Array.isArray(batchRes.deletedIds) ? batchRes.deletedIds : Array.from(remoteDeletedIds)
+        );
+        isEphemeralServer = Boolean(batchRes.ephemeral ?? isEphemeralServer);
+        dbInfo = batchRes.dbInfo || dbInfo;
+
+        const nextPending = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
+        const nextSynced = getIdSetFromStorage("sppd_synced_history_ids");
+        itemsToPush.forEach((pushed) => {
+          nextPending.delete(pushed.id);
+          nextSynced.add(pushed.id);
+        });
+        saveIdSetToStorage(PENDING_HISTORY_IDS_KEY, nextPending);
+        saveIdSetToStorage("sppd_synced_history_ids", nextSynced);
+      }
+
+      const finalPendingIds = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
+      const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
+      const mergedMap = new Map<string, HistoryItem>();
+
+      localNow.forEach((item) => {
+        if (!item || !item.id) return;
+        if (localDeletedIds.has(item.id) && !finalPendingIds.has(item.id)) return;
+        if (
+          !isEphemeralServer &&
+          !finalPendingIds.has(item.id) &&
+          prevSyncedIds.has(item.id) &&
+          !remoteIds.has(item.id)
+        ) {
+          return;
+        }
+        mergedMap.set(item.id, {
+          ...item,
+          syncStatus: finalPendingIds.has(item.id) ? "pending" : item.syncStatus || "synced",
+        });
+      });
+
+      remoteHistory.forEach((item) => {
+        if (!item || !item.id) return;
+        if (localDeletedIds.has(item.id) && !finalPendingIds.has(item.id)) return;
+        const existing = mergedMap.get(item.id);
+        if (!existing || getItemTimestampMs(item) >= getItemTimestampMs(existing)) {
+          mergedMap.set(item.id, {
+            ...item,
+            syncStatus: finalPendingIds.has(item.id) ? "pending" : "synced",
+          });
+        }
+      });
+
+      const finalMerged = Array.from(mergedMap.values());
+      finalMerged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+      if (!isEphemeralServer) {
+        const validIds = new Set(finalMerged.map((f) => f.id));
+        pruneStaleLocalHistoryItems(validIds);
+        saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
+      } else if (remoteIds.size > 0) {
+        const combined = new Set([...prevSyncedIds, ...remoteIds]);
+        saveIdSetToStorage("sppd_synced_history_ids", combined);
+      }
+
+      saveLocalHistory(finalMerged, false);
+      if (onMerged) onMerged(finalMerged);
+
+      updateHistorySyncStatus({
+        status: "synced",
+        backend: dbInfo?.engine || (isEphemeralServer ? "json" : "sqlite"),
+        backendLabel:
+          dbInfo?.label || (isEphemeralServer ? "Penyimpanan Sementara Server" : "Database SQLite Server"),
+        persistent: dbInfo?.persistent ?? !isEphemeralServer,
+        ephemeral: Boolean(dbInfo?.ephemeral ?? isEphemeralServer),
+        lastSyncedAt: new Date().toISOString(),
+        pendingCount: finalPendingIds.size,
+        totalRemote: remoteHistory.length,
+        errorMessage: null,
+      });
+
+      return finalMerged;
+    } catch (err: any) {
+      console.warn("[HistoryDB] Server sync notice:", err);
+      updateHistorySyncStatus({
+        status: "error",
+        errorMessage: err?.message || "Gagal menyinkronkan riwayat ke server.",
+      });
+      return null;
+    } finally {
+      inFlightHistorySync = null;
+    }
+  })();
+
+  return inFlightHistorySync;
+}
+
+// History DB with Dual-Store Resiliency & Account-Aware Database Sync
 export const HistoryDB = {
+  getSyncStatus: (): HistorySyncStatus => currentHistorySyncStatus,
+
+  subscribeSyncStatus: (callback: (status: HistorySyncStatus) => void): (() => void) => {
+    callback(currentHistorySyncStatus);
+    historySyncStatusListeners.add(callback);
+    return () => {
+      historySyncStatusListeners.delete(callback);
+    };
+  },
+
+  syncNow: async (): Promise<HistorySyncStatus> => {
+    if (hasServerToken()) {
+      await syncServerHistoryImpl();
+      return currentHistorySyncStatus;
+    }
+
+    if (auth.currentUser) {
+      updateHistorySyncStatus({ status: "syncing", errorMessage: null });
+      try {
+        const pendingIds = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
+        const localItems = getLocalHistory();
+        const owner = getCurrentOwnerIdentity();
+        for (const item of localItems) {
+          if (item?.id && (pendingIds.has(item.id) || !getIdSetFromStorage("sppd_synced_history_ids").has(item.id))) {
+            const safeId = sanitizeDocId(item.id, "sppd");
+            await setDoc(
+              doc(db, "history", safeId),
+              stripUndefined({
+                id: safeId,
+                date: (item.createdAt || new Date().toISOString()).slice(0, 50),
+                data: {
+                  title: item.title,
+                  suratData: item.suratData,
+                  selectedEmployees: item.selectedEmployees,
+                  biayaMap: item.biayaMap,
+                  ownerUid: item.ownerUid || owner.ownerUid,
+                  ownerEmail: item.ownerEmail || owner.ownerEmail,
+                  createdBy: item.createdBy,
+                  updatedBy: item.updatedBy,
+                  activityLogs: item.activityLogs,
+                },
+                type: "history",
+              }),
+              { merge: true }
+            );
+            removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
+            addIdToStorageSet("sppd_synced_history_ids", safeId);
+          }
+        }
+        updateHistorySyncStatus({
+          status: "synced",
+          backend: "firestore",
+          backendLabel: "Cloud Firestore",
+          persistent: true,
+          ephemeral: false,
+          lastSyncedAt: new Date().toISOString(),
+          totalRemote: localItems.length,
+          errorMessage: null,
+        });
+      } catch (err: any) {
+        updateHistorySyncStatus({
+          status: "error",
+          errorMessage: err?.message || "Gagal menyinkronkan ke Cloud Firestore.",
+        });
+      }
+      return currentHistorySyncStatus;
+    }
+
+    updateHistorySyncStatus({
+      status: "idle",
+      backend: "local",
+      backendLabel: "Penyimpanan Lokal Browser",
+      persistent: false,
+      ephemeral: true,
+    });
+    return currentHistorySyncStatus;
+  },
+
   subscribe: (callback: (data: HistoryItem[]) => void) => {
     const initial = getLocalHistory();
     callback(initial);
@@ -914,13 +1242,14 @@ export const HistoryDB = {
       .then((idbItems) => {
         if (idbItems && idbItems.length > 0) {
           const currentLocal = getLocalHistory();
+          const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
           const mergedMap = new Map<string, HistoryItem>();
           currentLocal.forEach((it) => {
-            if (it?.id) mergedMap.set(it.id, it);
+            if (it?.id && !deletedIds.has(it.id)) mergedMap.set(it.id, it);
           });
           let hasNewFromIDB = false;
           idbItems.forEach((it) => {
-            if (it?.id && !mergedMap.has(it.id)) {
+            if (it?.id && !deletedIds.has(it.id) && !mergedMap.has(it.id)) {
               mergedMap.set(it.id, it);
               hasNewFromIDB = true;
             }
@@ -939,6 +1268,18 @@ export const HistoryDB = {
       if (e.detail) callback(e.detail);
     };
     window.addEventListener("sppd_history_updated", onUpdate);
+
+    const onWindowFocusOrVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (!hasServerToken()) return;
+      if (Date.now() - lastHistorySyncStartedAt < 15_000) return;
+      syncServerHistoryImpl(callback).catch(() => {});
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", onWindowFocusOrVisible);
+      document.addEventListener("visibilitychange", onWindowFocusOrVisible);
+    }
 
     const unsubDual = bindDualListener(
       () => {
@@ -964,14 +1305,18 @@ export const HistoryDB = {
                   docData.data?.biayaMap && typeof docData.data.biayaMap === "object"
                     ? docData.data.biayaMap
                     : {},
+                ownerUid: docData.data?.ownerUid || undefined,
+                ownerEmail: docData.data?.ownerEmail || docData.data?.createdBy?.email?.toLowerCase() || undefined,
                 createdBy: docData.data?.createdBy || null,
                 updatedBy: docData.data?.updatedBy || null,
                 activityLogs: Array.isArray(docData.data?.activityLogs) ? docData.data.activityLogs : [],
+                syncStatus: "synced",
               } as HistoryItem);
             });
 
             const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
             const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
+            const pendingIds = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
             const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
             const isAuthoritativeSnapshot = !snapshot.metadata.fromCache;
 
@@ -980,8 +1325,8 @@ export const HistoryDB = {
 
             localNow.forEach((item) => {
               if (!item || !item.id) return;
-              if (deletedIds.has(item.id)) return;
-              if (isAuthoritativeSnapshot && prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
+              if (deletedIds.has(item.id) && !pendingIds.has(item.id)) return;
+              if (isAuthoritativeSnapshot && prevSyncedIds.has(item.id) && !remoteIds.has(item.id) && !pendingIds.has(item.id)) {
                 return;
               }
               mergedMap.set(item.id, item);
@@ -989,13 +1334,9 @@ export const HistoryDB = {
 
             remoteHistory.forEach((item) => {
               if (!item || !item.id) return;
-              if (deletedIds.has(item.id)) return;
+              if (deletedIds.has(item.id) && !pendingIds.has(item.id)) return;
               const existing = mergedMap.get(item.id);
-              if (
-                !existing ||
-                new Date(item.updatedBy?.timestamp || item.createdAt || 0).getTime() >=
-                  new Date(existing.updatedBy?.timestamp || existing.createdAt || 0).getTime()
-              ) {
+              if (!existing || getItemTimestampMs(item) >= getItemTimestampMs(existing)) {
                 mergedMap.set(item.id, item);
               }
             });
@@ -1012,9 +1353,27 @@ export const HistoryDB = {
             saveLocalHistory(finalMerged, false);
             callback(finalMerged);
 
+            if (!hasServerToken()) {
+              updateHistorySyncStatus({
+                status: isAuthoritativeSnapshot ? "synced" : "syncing",
+                backend: "firestore",
+                backendLabel: "Cloud Firestore",
+                persistent: true,
+                ephemeral: false,
+                lastSyncedAt: isAuthoritativeSnapshot ? new Date().toISOString() : currentHistorySyncStatus.lastSyncedAt,
+                totalRemote: remoteHistory.length,
+                errorMessage: null,
+              });
+            }
+
             if (isAuthoritativeSnapshot && auth.currentUser) {
               finalMerged.forEach((localItem) => {
-                if (localItem && localItem.id && !remoteIds.has(localItem.id) && !prevSyncedIds.has(localItem.id)) {
+                if (
+                  localItem &&
+                  localItem.id &&
+                  (!remoteIds.has(localItem.id) || pendingIds.has(localItem.id)) &&
+                  (!prevSyncedIds.has(localItem.id) || pendingIds.has(localItem.id))
+                ) {
                   const safeId = sanitizeDocId(localItem.id, "sppd");
                   setDoc(
                     doc(db, "history", safeId),
@@ -1026,14 +1385,21 @@ export const HistoryDB = {
                         suratData: localItem.suratData,
                         selectedEmployees: localItem.selectedEmployees,
                         biayaMap: localItem.biayaMap,
+                        ownerUid: localItem.ownerUid,
+                        ownerEmail: localItem.ownerEmail,
                         createdBy: localItem.createdBy,
                         updatedBy: localItem.updatedBy,
                         activityLogs: localItem.activityLogs,
                       },
                       type: "history",
-                    })
+                    }),
+                    { merge: true }
                   )
-                    .then(() => addIdToStorageSet("sppd_synced_history_ids", safeId))
+                    .then(() => {
+                      addIdToStorageSet("sppd_synced_history_ids", safeId);
+                      removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
+                      updateHistorySyncStatus({});
+                    })
                     .catch(() => {});
                 }
               });
@@ -1046,83 +1412,29 @@ export const HistoryDB = {
         );
       },
       async () => {
-        try {
-          const res = await ServerAPI.listHistory();
-          const remoteHistory: HistoryItem[] = Array.isArray(res.history) ? res.history : [];
-          const isEphemeralServer = Boolean(res.ephemeral);
-          const deletedIds = getIdSetFromStorage("sppd_deleted_history_ids");
-          const prevSyncedIds = getIdSetFromStorage("sppd_synced_history_ids");
-          const remoteIds = new Set(remoteHistory.map((r) => r.id).filter(Boolean));
-
-          const localNow = getLocalHistory();
-          const mergedMap = new Map<string, HistoryItem>();
-
-          localNow.forEach((item) => {
-            if (!item || !item.id) return;
-            if (deletedIds.has(item.id)) return;
-            // Never wipe local items if server is running on ephemeral storage (e.g. Vercel /tmp) or returned empty
-            if (!isEphemeralServer && remoteHistory.length > 0 && prevSyncedIds.has(item.id) && !remoteIds.has(item.id)) {
-              return;
-            }
-            mergedMap.set(item.id, item);
-          });
-
-          remoteHistory.forEach((item) => {
-            if (!item || !item.id) return;
-            if (deletedIds.has(item.id)) return;
-            const existing = mergedMap.get(item.id);
-            if (
-              !existing ||
-              new Date(item.updatedBy?.timestamp || item.createdAt || 0).getTime() >=
-                new Date(existing.updatedBy?.timestamp || existing.createdAt || 0).getTime()
-            ) {
-              mergedMap.set(item.id, item);
-            }
-          });
-
-          const finalMerged = Array.from(mergedMap.values());
-          finalMerged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-
-          if (!isEphemeralServer && remoteHistory.length > 0) {
-            const validIds = new Set(finalMerged.map((f) => f.id));
-            pruneStaleLocalHistoryItems(validIds);
-            saveIdSetToStorage("sppd_synced_history_ids", remoteIds);
-          } else if (remoteIds.size > 0) {
-            const combined = new Set([...prevSyncedIds, ...remoteIds]);
-            saveIdSetToStorage("sppd_synced_history_ids", combined);
-          }
-
-          saveLocalHistory(finalMerged, false);
-          callback(finalMerged);
-
-          for (const localItem of finalMerged) {
-            if (
-              localItem &&
-              localItem.id &&
-              !remoteIds.has(localItem.id) &&
-              !deletedIds.has(localItem.id) &&
-              (isEphemeralServer || remoteHistory.length === 0 || !prevSyncedIds.has(localItem.id))
-            ) {
-              ServerAPI.saveHistory(stripUndefined(localItem))
-                .then(() => addIdToStorageSet("sppd_synced_history_ids", localItem.id))
-                .catch(() => {});
-            }
-          }
-        } catch (err) {
-          console.warn("[HistoryDB] Server sync notice:", err);
-        }
+        await syncServerHistoryImpl(callback);
       }
     );
 
     return () => {
       window.removeEventListener("sppd_history_updated", onUpdate);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", onWindowFocusOrVisible);
+        document.removeEventListener("visibilitychange", onWindowFocusOrVisible);
+      }
       unsubDual();
     };
   },
 
-  add: async (item: HistoryItem, userEmail?: string, userName?: string) => {
+  add: async (
+    item: HistoryItem,
+    userEmail?: string,
+    userName?: string
+  ): Promise<{ synced: boolean; error?: string }> => {
     const stamp = getCurrentUserStamp();
+    const ownerIdentity = getCurrentOwnerIdentity();
     const authorEmail = userEmail || stamp.email;
+    const normalizedOwnerEmail = (ownerIdentity.ownerEmail || authorEmail || "").trim().toLowerCase();
     const authorName = userName || stamp.name || authorEmail.split("@")[0];
     const now = new Date().toISOString();
     const safeId = sanitizeDocId(item.id, "sppd");
@@ -1162,6 +1474,9 @@ export const HistoryDB = {
     const preparedItem: HistoryItem = {
       ...item,
       id: safeId,
+      ownerUid: item.ownerUid || ownerIdentity.ownerUid || undefined,
+      ownerEmail: item.ownerEmail || normalizedOwnerEmail || undefined,
+      syncStatus: "pending",
       createdBy,
       updatedBy,
       activityLogs: updatedLogs,
@@ -1177,16 +1492,42 @@ export const HistoryDB = {
       updatedHistory = [preparedItem, ...current];
     }
     removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+    addIdToStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
     saveLocalHistory(updatedHistory, true);
+    updateHistorySyncStatus({ status: "syncing" });
 
     if (hasServerToken()) {
       try {
-        await ServerAPI.saveHistory(stripUndefined(preparedItem));
+        const savedRes = await ServerAPI.saveHistory(stripUndefined(preparedItem));
+        removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
         addIdToStorageSet("sppd_synced_history_ids", safeId);
-      } catch (e) {
+        const syncedList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, ...(savedRes?.item || {}), syncStatus: "synced" as const } : h
+        );
+        saveLocalHistory(syncedList, true);
+        updateHistorySyncStatus({
+          status: "synced",
+          backend: savedRes?.dbInfo?.engine || currentHistorySyncStatus.backend,
+          backendLabel: savedRes?.dbInfo?.label || currentHistorySyncStatus.backendLabel,
+          persistent: savedRes?.dbInfo?.persistent ?? currentHistorySyncStatus.persistent,
+          ephemeral: savedRes?.dbInfo?.ephemeral ?? currentHistorySyncStatus.ephemeral,
+          totalRemote: savedRes?.dbInfo?.totalHistory ?? syncedList.length,
+          lastSyncedAt: new Date().toISOString(),
+          errorMessage: null,
+        });
+        return { synced: true };
+      } catch (e: any) {
         handleFirestoreError(e, OperationType.CREATE, `api/history/${safeId}`);
+        const errList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, syncStatus: "error" as const } : h
+        );
+        saveLocalHistory(errList, true);
+        updateHistorySyncStatus({
+          status: "error",
+          errorMessage: e?.message || "Gagal menyimpan riwayat ke database server.",
+        });
+        return { synced: false, error: e?.message || "Gagal sinkron ke server" };
       }
-      return;
     }
 
     if (auth.currentUser) {
@@ -1201,6 +1542,8 @@ export const HistoryDB = {
               suratData: item.suratData,
               selectedEmployees: item.selectedEmployees,
               biayaMap: item.biayaMap,
+              ownerUid: preparedItem.ownerUid,
+              ownerEmail: preparedItem.ownerEmail,
               createdBy,
               updatedBy,
               activityLogs: updatedLogs,
@@ -1210,10 +1553,33 @@ export const HistoryDB = {
         );
 
         await setDoc(doc(db, "activity_logs", initialLog.id), stripUndefined(initialLog)).catch(() => {});
-      } catch (e) {
+        removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
+        addIdToStorageSet("sppd_synced_history_ids", safeId);
+        const syncedList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, syncStatus: "synced" as const } : h
+        );
+        saveLocalHistory(syncedList, true);
+        updateHistorySyncStatus({
+          status: "synced",
+          backend: "firestore",
+          backendLabel: "Cloud Firestore",
+          persistent: true,
+          ephemeral: false,
+          lastSyncedAt: new Date().toISOString(),
+          errorMessage: null,
+        });
+        return { synced: true };
+      } catch (e: any) {
         handleFirestoreError(e, OperationType.CREATE, `history/${safeId}`);
+        updateHistorySyncStatus({
+          status: "error",
+          errorMessage: e?.message || "Gagal menyimpan ke Cloud Firestore.",
+        });
+        return { synced: false, error: e?.message || "Gagal sinkron ke Cloud Firestore" };
       }
     }
+
+    return { synced: false };
   },
 
   update: async (
@@ -1222,9 +1588,11 @@ export const HistoryDB = {
     userEmail?: string,
     userName?: string,
     changeDescription?: string
-  ) => {
+  ): Promise<{ synced: boolean; error?: string }> => {
     const stamp = getCurrentUserStamp();
+    const ownerIdentity = getCurrentOwnerIdentity();
     const authorEmail = userEmail || stamp.email;
+    const normalizedOwnerEmail = (ownerIdentity.ownerEmail || authorEmail || "").trim().toLowerCase();
     const authorName = userName || stamp.name || authorEmail.split("@")[0];
     const now = new Date().toISOString();
     const safeId = sanitizeDocId(id, "sppd");
@@ -1259,6 +1627,13 @@ export const HistoryDB = {
     const finalItem: HistoryItem = {
       ...updatedItem,
       id: safeId,
+      ownerUid: updatedItem.ownerUid || ownerIdentity.ownerUid || undefined,
+      ownerEmail:
+        updatedItem.ownerEmail ||
+        updatedItem.createdBy?.email?.trim().toLowerCase() ||
+        normalizedOwnerEmail ||
+        undefined,
+      syncStatus: "pending",
       updatedBy,
       activityLogs: updatedLogs,
     };
@@ -1270,16 +1645,42 @@ export const HistoryDB = {
         ? current.map((h) => (h.id === safeId ? finalItem : h))
         : [finalItem, ...current];
     removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+    addIdToStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
     saveLocalHistory(updated, true);
+    updateHistorySyncStatus({ status: "syncing" });
 
     if (hasServerToken()) {
       try {
-        await ServerAPI.saveHistory(stripUndefined(finalItem));
+        const savedRes = await ServerAPI.saveHistory(stripUndefined(finalItem));
+        removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
         addIdToStorageSet("sppd_synced_history_ids", safeId);
-      } catch (e) {
+        const syncedList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, ...(savedRes?.item || {}), syncStatus: "synced" as const } : h
+        );
+        saveLocalHistory(syncedList, true);
+        updateHistorySyncStatus({
+          status: "synced",
+          backend: savedRes?.dbInfo?.engine || currentHistorySyncStatus.backend,
+          backendLabel: savedRes?.dbInfo?.label || currentHistorySyncStatus.backendLabel,
+          persistent: savedRes?.dbInfo?.persistent ?? currentHistorySyncStatus.persistent,
+          ephemeral: savedRes?.dbInfo?.ephemeral ?? currentHistorySyncStatus.ephemeral,
+          totalRemote: savedRes?.dbInfo?.totalHistory ?? syncedList.length,
+          lastSyncedAt: new Date().toISOString(),
+          errorMessage: null,
+        });
+        return { synced: true };
+      } catch (e: any) {
         handleFirestoreError(e, OperationType.UPDATE, `api/history/${safeId}`);
+        const errList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, syncStatus: "error" as const } : h
+        );
+        saveLocalHistory(errList, true);
+        updateHistorySyncStatus({
+          status: "error",
+          errorMessage: e?.message || "Gagal memperbarui riwayat di database server.",
+        });
+        return { synced: false, error: e?.message || "Gagal sinkron ke server" };
       }
-      return;
     }
 
     if (auth.currentUser) {
@@ -1294,6 +1695,8 @@ export const HistoryDB = {
               suratData: updatedItem.suratData,
               selectedEmployees: updatedItem.selectedEmployees,
               biayaMap: updatedItem.biayaMap,
+              ownerUid: finalItem.ownerUid,
+              ownerEmail: finalItem.ownerEmail,
               createdBy: updatedItem.createdBy || {
                 email: authorEmail,
                 name: authorName,
@@ -1308,35 +1711,66 @@ export const HistoryDB = {
         );
 
         await setDoc(doc(db, "activity_logs", updateLog.id), stripUndefined(updateLog)).catch(() => {});
-      } catch (e) {
+        removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
+        addIdToStorageSet("sppd_synced_history_ids", safeId);
+        const syncedList = getLocalHistory().map((h) =>
+          h.id === safeId ? { ...h, syncStatus: "synced" as const } : h
+        );
+        saveLocalHistory(syncedList, true);
+        updateHistorySyncStatus({
+          status: "synced",
+          backend: "firestore",
+          backendLabel: "Cloud Firestore",
+          persistent: true,
+          ephemeral: false,
+          lastSyncedAt: new Date().toISOString(),
+          errorMessage: null,
+        });
+        return { synced: true };
+      } catch (e: any) {
         handleFirestoreError(e, OperationType.UPDATE, `history/${safeId}`);
+        updateHistorySyncStatus({
+          status: "error",
+          errorMessage: e?.message || "Gagal memperbarui ke Cloud Firestore.",
+        });
+        return { synced: false, error: e?.message || "Gagal sinkron ke Cloud Firestore" };
       }
     }
+
+    return { synced: false };
   },
 
   delete: async (id: string, userEmail?: string, title?: string) => {
-    const current = getLocalHistory();
-    const updated = current.filter((h) => h.id !== id);
+    const previousList = getLocalHistory();
+    const targetItem = previousList.find((h) => h.id === id);
 
+    if (hasServerToken()) {
+      await ServerAPI.deleteHistory(id);
+      const updated = previousList.filter((h) => h.id !== id);
+      try {
+        localStorage.removeItem(`sppd_hist_item_${id}`);
+      } catch {}
+      deleteHistoryFromIndexedDB(id).catch(() => {});
+      removeIdFromStorageSet("sppd_deleted_history_ids", id);
+      removeIdFromStorageSet("sppd_synced_history_ids", id);
+      removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, id);
+      saveLocalHistory(updated, true);
+      updateHistorySyncStatus({
+        totalRemote: updated.length,
+        lastSyncedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const updated = previousList.filter((h) => h.id !== id);
     try {
       localStorage.removeItem(`sppd_hist_item_${id}`);
-    } catch (e) {}
-
+    } catch {}
     deleteHistoryFromIndexedDB(id).catch(() => {});
     addIdToStorageSet("sppd_deleted_history_ids", id);
     removeIdFromStorageSet("sppd_synced_history_ids", id);
-
+    removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, id);
     saveLocalHistory(updated, true);
-
-    if (hasServerToken()) {
-      try {
-        await ServerAPI.deleteHistory(id);
-        removeIdFromStorageSet("sppd_deleted_history_ids", id);
-      } catch (e) {
-        handleFirestoreError(e, OperationType.DELETE, `api/history/${id}`);
-      }
-      return;
-    }
 
     if (auth.currentUser) {
       try {
@@ -1352,8 +1786,8 @@ export const HistoryDB = {
           userEmail: authorEmail,
           userName: authorName,
           suratId: id,
-          title: (title || "Surat Dihapus").slice(0, 300),
-          description: `Riwayat surat "${title || id}" dihapus oleh ${authorEmail}`,
+          title: (title || targetItem?.title || "Surat Dihapus").slice(0, 300),
+          description: `Riwayat surat "${title || targetItem?.title || id}" dihapus oleh ${authorEmail}`,
         };
 
         await setDoc(doc(db, "activity_logs", deleteLog.id), stripUndefined(deleteLog)).catch(() => {});
@@ -1371,7 +1805,9 @@ export const HistoryDB = {
     }
 
     const stamp = getCurrentUserStamp();
+    const ownerIdentity = getCurrentOwnerIdentity();
     const authorEmail = userEmail || stamp.email;
+    const normalizedOwner = (ownerIdentity.ownerEmail || authorEmail || "").trim().toLowerCase();
     const current = getLocalHistory();
     const mergedMap = new Map<string, HistoryItem>();
     current.forEach((h) => {
@@ -1414,12 +1850,18 @@ export const HistoryDB = {
         suratData,
         selectedEmployees: Array.isArray(sourceData.selectedEmployees) ? sourceData.selectedEmployees : [],
         biayaMap: sourceData.biayaMap && typeof sourceData.biayaMap === "object" ? sourceData.biayaMap : {},
+        ownerUid: sourceData.ownerUid || ownerIdentity.ownerUid || undefined,
+        ownerEmail:
+          (sourceData.ownerEmail || sourceData.createdBy?.email || normalizedOwner || "").trim().toLowerCase() ||
+          undefined,
+        syncStatus: "pending",
         createdBy: sourceData.createdBy || { email: authorEmail, name: authorEmail.split("@")[0], timestamp: createdAt },
         updatedBy: sourceData.updatedBy || { email: authorEmail, name: authorEmail.split("@")[0], timestamp: new Date().toISOString() },
         activityLogs: Array.isArray(sourceData.activityLogs) ? sourceData.activityLogs : [],
       });
 
       removeIdFromStorageSet("sppd_deleted_history_ids", safeId);
+      addIdToStorageSet(PENDING_HISTORY_IDS_KEY, safeId);
       mergedMap.set(safeId, prepared);
       itemsToSync.push(prepared);
       imported++;
@@ -1429,15 +1871,42 @@ export const HistoryDB = {
       const nextList = Array.from(mergedMap.values());
       nextList.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       saveLocalHistory(nextList, true);
+      updateHistorySyncStatus({ status: "syncing" });
 
       if (hasServerToken()) {
-        Promise.allSettled(
-          itemsToSync.map((it) =>
-            ServerAPI.saveHistory(stripUndefined(it))
-              .then(() => addIdToStorageSet("sppd_synced_history_ids", it.id))
-              .catch(() => {})
-          )
-        ).catch(() => {});
+        try {
+          const batchRes = await ServerAPI.syncHistoryBatch(itemsToSync.map(stripUndefined));
+          const syncedIds = getIdSetFromStorage("sppd_synced_history_ids");
+          const pendingIds = getIdSetFromStorage(PENDING_HISTORY_IDS_KEY);
+          itemsToSync.forEach((it) => {
+            syncedIds.add(it.id);
+            pendingIds.delete(it.id);
+          });
+          saveIdSetToStorage("sppd_synced_history_ids", syncedIds);
+          saveIdSetToStorage(PENDING_HISTORY_IDS_KEY, pendingIds);
+
+          const syncedMap = new Map<string, HistoryItem>();
+          (Array.isArray(batchRes.history) ? batchRes.history : nextList).forEach((it: HistoryItem) => {
+            if (it?.id) syncedMap.set(it.id, { ...it, syncStatus: "synced" });
+          });
+          const refreshed = nextList.map((it) => syncedMap.get(it.id) || { ...it, syncStatus: "synced" as const });
+          saveLocalHistory(refreshed, true);
+          updateHistorySyncStatus({
+            status: "synced",
+            backend: batchRes.dbInfo?.engine || currentHistorySyncStatus.backend,
+            backendLabel: batchRes.dbInfo?.label || currentHistorySyncStatus.backendLabel,
+            persistent: batchRes.dbInfo?.persistent ?? currentHistorySyncStatus.persistent,
+            ephemeral: batchRes.dbInfo?.ephemeral ?? currentHistorySyncStatus.ephemeral,
+            totalRemote: batchRes.history?.length ?? refreshed.length,
+            lastSyncedAt: new Date().toISOString(),
+            errorMessage: null,
+          });
+        } catch (err: any) {
+          updateHistorySyncStatus({
+            status: "error",
+            errorMessage: err?.message || "Gagal sinkronisasi batch pemulihan JSON.",
+          });
+        }
       } else if (auth.currentUser) {
         Promise.allSettled(
           itemsToSync.map((it) =>
@@ -1451,6 +1920,8 @@ export const HistoryDB = {
                   suratData: it.suratData,
                   selectedEmployees: it.selectedEmployees,
                   biayaMap: it.biayaMap,
+                  ownerUid: it.ownerUid,
+                  ownerEmail: it.ownerEmail,
                   createdBy: it.createdBy,
                   updatedBy: it.updatedBy,
                   activityLogs: it.activityLogs,
@@ -1458,7 +1929,12 @@ export const HistoryDB = {
                 type: "history",
               }),
               { merge: true }
-            ).catch(() => {})
+            )
+              .then(() => {
+                removeIdFromStorageSet(PENDING_HISTORY_IDS_KEY, it.id);
+                addIdToStorageSet("sppd_synced_history_ids", it.id);
+              })
+              .catch(() => {})
           )
         ).catch(() => {});
       }
@@ -1470,38 +1946,114 @@ export const HistoryDB = {
 
 export const ActivityLogDB = {
   subscribe: (callback: (logs: ActivityLog[]) => void) => {
-    const history = getLocalHistory();
-    const logs: ActivityLog[] = history.flatMap((h) => h.activityLogs || []);
-    logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    callback(logs);
+    const buildLocalLogs = () => {
+      const history = getLocalHistory();
+      const map = new Map<string, ActivityLog>();
+      history.forEach((h) => {
+        (h.activityLogs || []).forEach((log) => {
+          if (log?.id && !map.has(log.id)) map.set(log.id, log);
+        });
+      });
+      const list = Array.from(map.values());
+      list.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      return list;
+    };
 
-    return bindAuthFirestoreListener(() => {
-      const q = query(collection(db, "activity_logs"), limit(100));
-      return onSnapshot(
-        q,
-        (snapshot) => {
-          const remoteLogs: ActivityLog[] = [];
-          snapshot.forEach((d) => {
-            remoteLogs.push(d.data() as ActivityLog);
+    callback(buildLocalLogs());
+
+    const onHistoryUpdate = () => {
+      if (!hasServerToken()) {
+        callback(buildLocalLogs());
+      } else {
+        ServerAPI.listActivityLogs()
+          .then((res) => {
+            const remoteLogs: ActivityLog[] = (Array.isArray(res.logs) ? res.logs : []).map((l: any) => ({
+              id: l.id,
+              timestamp: l.timestamp,
+              action: l.action,
+              userEmail: l.userEmail,
+              userName: l.userName,
+              suratId: l.suratId || l.historyId,
+              noSurat: l.noSurat || "",
+              title: l.title || "",
+              description: l.description || "",
+              details: l.details || {},
+            }));
+            const map = new Map<string, ActivityLog>();
+            remoteLogs.forEach((l) => map.set(l.id, l));
+            buildLocalLogs().forEach((l) => {
+              if (!map.has(l.id)) map.set(l.id, l);
+            });
+            const merged = Array.from(map.values());
+            merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+            callback(merged);
+          })
+          .catch(() => callback(buildLocalLogs()));
+      }
+    };
+
+    window.addEventListener("sppd_history_updated", onHistoryUpdate);
+
+    const unsubDual = bindDualListener(
+      () => {
+        const q = query(collection(db, "activity_logs"), limit(100));
+        return onSnapshot(
+          q,
+          (snapshot) => {
+            const remoteLogs: ActivityLog[] = [];
+            snapshot.forEach((d) => {
+              remoteLogs.push(d.data() as ActivityLog);
+            });
+            remoteLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+            if (remoteLogs.length > 0) {
+              callback(remoteLogs);
+            }
+          },
+          () => {}
+        );
+      },
+      async () => {
+        try {
+          const res = await ServerAPI.listActivityLogs();
+          const remoteLogs: ActivityLog[] = (Array.isArray(res.logs) ? res.logs : []).map((l: any) => ({
+            id: l.id,
+            timestamp: l.timestamp,
+            action: l.action,
+            userEmail: l.userEmail,
+            userName: l.userName,
+            suratId: l.suratId || l.historyId,
+            noSurat: l.noSurat || "",
+            title: l.title || "",
+            description: l.description || "",
+            details: l.details || {},
+          }));
+          const map = new Map<string, ActivityLog>();
+          remoteLogs.forEach((l) => map.set(l.id, l));
+          buildLocalLogs().forEach((l) => {
+            if (!map.has(l.id)) map.set(l.id, l);
           });
-          remoteLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-          if (remoteLogs.length > 0) {
-            callback(remoteLogs);
-          }
-        },
-        () => {}
-      );
-    });
+          const merged = Array.from(map.values());
+          merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+          callback(merged);
+        } catch {}
+      }
+    );
+
+    return () => {
+      window.removeEventListener("sppd_history_updated", onHistoryUpdate);
+      unsubDual();
+    };
   },
   add: async (log: ActivityLog) => {
+    if (!auth.currentUser) return;
     try {
       await setDoc(doc(db, "activity_logs", sanitizeDocId(log.id, "log")), stripUndefined(log));
-    } catch (e) {}
+    } catch {}
   },
 };
 
 /**
- * Isolated user auto-save scratchpad manager.
+ * Isolated user auto-save scratchpad manager (synced per account across browsers/PCs).
  */
 export const DraftDB = {
   saveUserDraft: async (
@@ -1513,6 +2065,7 @@ export const DraftDB = {
     }
   ) => {
     if (!userId) return;
+    const owner = getCurrentOwnerIdentity();
     const docId = sanitizeDocId(`draft_${userId}`, "draft");
     const now = new Date().toISOString();
     const draftPayload = {
@@ -1524,12 +2077,20 @@ export const DraftDB = {
       biayaMap: draft.biayaMap || {},
       activeTemplateId: "default",
       createdAt: now,
-      lastModifiedBy: auth.currentUser?.email || "Pengguna",
+      updatedAt: now,
+      lastModifiedBy: owner.ownerEmail || auth.currentUser?.email || "Pengguna",
     };
 
     try {
       localStorage.setItem(`sppd_draft_${userId}`, JSON.stringify(draftPayload));
-    } catch (e) {}
+    } catch {}
+
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.saveDraft(stripUndefined(draftPayload));
+      } catch {}
+      return;
+    }
 
     if (!auth.currentUser) return;
 
@@ -1543,39 +2104,73 @@ export const DraftDB = {
           type: "history",
         })
       );
-    } catch (e) {}
+    } catch {}
   },
 
   getUserDraft: async (userId: string) => {
     if (!userId) return null;
+    let localDraft: any = null;
     try {
       const local = localStorage.getItem(`sppd_draft_${userId}`);
-      if (local) return JSON.parse(local);
-    } catch (e) {}
+      if (local) localDraft = JSON.parse(local);
+    } catch {}
 
-    if (!auth.currentUser) return null;
+    if (hasServerToken()) {
+      try {
+        const res = await ServerAPI.getDraft();
+        const remoteDraft = res?.draft;
+        if (remoteDraft) {
+          const remoteTs = new Date(remoteDraft.updatedAt || remoteDraft.createdAt || res.updatedAt || 0).getTime();
+          const localTs = new Date(localDraft?.updatedAt || localDraft?.createdAt || 0).getTime();
+          if (!localDraft || remoteTs >= localTs) {
+            try {
+              localStorage.setItem(`sppd_draft_${userId}`, JSON.stringify(remoteDraft));
+            } catch {}
+            return remoteDraft;
+          }
+        }
+      } catch {}
+      return localDraft;
+    }
+
+    if (!auth.currentUser) return localDraft;
 
     try {
       const docId = sanitizeDocId(`draft_${userId}`, "draft");
       const snap = await getDoc(doc(db, "history", docId));
       if (snap.exists()) {
         const d = snap.data();
-        return d.data || null;
+        const remoteDraft = d.data || null;
+        if (remoteDraft) {
+          const remoteTs = new Date(remoteDraft.updatedAt || remoteDraft.createdAt || 0).getTime();
+          const localTs = new Date(localDraft?.updatedAt || localDraft?.createdAt || 0).getTime();
+          if (!localDraft || remoteTs >= localTs) {
+            return remoteDraft;
+          }
+        }
       }
-    } catch (e) {}
-    return null;
+    } catch {}
+    return localDraft;
   },
 
   clearUserDraft: async (userId: string) => {
     if (!userId) return;
     try {
       localStorage.removeItem(`sppd_draft_${userId}`);
-    } catch (e) {}
+    } catch {}
+
+    if (hasServerToken()) {
+      try {
+        await ServerAPI.clearDraft();
+      } catch {}
+      return;
+    }
+
     if (!auth.currentUser) return;
     try {
       const docId = sanitizeDocId(`draft_${userId}`, "draft");
       await deleteDoc(doc(db, "history", docId));
-    } catch (e) {}
+    } catch {}
   },
 };
 

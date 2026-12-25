@@ -23,8 +23,10 @@ import {
 } from "./database";
 import {
   ApiHttpError,
+  DbStatusInfo,
   ServerAPI,
   setServerToken,
+  setServerSessionActive,
   clearServerToken,
   hasServerToken,
   setServerUser,
@@ -56,6 +58,7 @@ interface AuthContextType {
   role: "admin" | "user";
   authStatus: AuthStatus;
   authMode: "server" | "firebase" | null;
+  dbInfo: DbStatusInfo | null;
   loading: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -66,6 +69,7 @@ const AuthContext = createContext<AuthContextType>({
   role: "user",
   authStatus: "loading",
   authMode: null,
+  dbInfo: null,
   loading: true,
   login: async () => {},
   logout: async () => {},
@@ -79,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [authMode, setAuthMode] = useState<"server" | "firebase" | null>(null);
 
+  const [dbInfo, setDbInfo] = useState<DbStatusInfo | null>(null);
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [serverApiAvailable, setServerApiAvailable] = useState(true);
   const [serverGoogleClientId, setServerGoogleClientId] = useState<string>("");
@@ -102,9 +107,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const statusRes = await ServerAPI.getAuthStatus();
       setServerApiAvailable(true);
       setNeedsAdminSetup(Boolean(statusRes.needsAdminSetup));
+      if (statusRes.dbInfo) {
+        setDbInfo(statusRes.dbInfo);
+      }
       if (statusRes.googleClientId) {
         setServerGoogleClientId(statusRes.googleClientId);
       }
+      return true;
     } catch (err: any) {
       if (err instanceof ApiHttpError && (err.status === 404 || err.status === 405)) {
         setServerApiAvailable(false);
@@ -112,8 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setServerApiAvailable(false);
       }
       setNeedsAdminSetup(false);
-    } finally {
-      setStatusChecked(true);
+      return false;
     }
   }, []);
 
@@ -152,13 +160,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("sppd_local_auth_user");
     } catch {}
 
-    refreshServerAuthStatus();
+    const bootstrapSession = async () => {
+      const apiReachable = await refreshServerAuthStatus();
+      if (apiReachable) {
+        try {
+          const meRes = await ServerAPI.getMe();
+          if (isMounted && meRes?.user) {
+            setServerUser(meRes.user);
+            setServerSessionActive(true);
+            setUser({
+              uid: meRes.user.uid,
+              email: meRes.user.email,
+              displayName: meRes.user.displayName || meRes.user.username,
+              username: meRes.user.username,
+              role: meRes.user.role,
+            });
+            setAuthMode("server");
+            setRole(meRes.user.role === "admin" ? "admin" : "user");
+            setAuthStatus(meRes.status === "authorized" ? "authorized" : "pending");
+          }
+        } catch {
+          // No active HttpOnly cookie session — proceed cleanly to Firebase/unauthenticated state
+        }
+      }
+      if (isMounted) {
+        setStatusChecked(true);
+      }
+    };
+
+    bootstrapSession();
 
     const unsubscribe = onAuthStateChanged(
       auth,
       async (usr) => {
         if (!isMounted) return;
-        // If user is authenticated via server auth token, do not overwrite session with Firebase null event
+        // If user is authenticated via server auth token/cookie, do not overwrite session with Firebase null event
         if (hasServerToken()) {
           return;
         }
@@ -484,10 +520,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       toast.success("Autentikasi Google berhasil!");
     } catch (err: any) {
       const code = err?.code || "";
+      const rawMsg = String(err?.message || "");
       if (
         code === "auth/permission-denied-on-the-service" ||
         code === "auth/operation-not-allowed" ||
-        code === "auth/unauthorized-domain"
+        code === "auth/unauthorized-domain" ||
+        /origin_mismatch|redirect_uri_mismatch|invalid_client|Client ID|idpiframe/i.test(rawMsg)
       ) {
         setShowGoogleConfigHelp(true);
       }
@@ -535,6 +573,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
+    try {
+      await ServerAPI.logout();
+    } catch {}
     clearServerToken();
     try {
       await logout();
@@ -560,6 +601,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role,
         authStatus,
         authMode,
+        dbInfo,
         loading,
         login: handleGoogleAuth,
         logout: handleLogout,

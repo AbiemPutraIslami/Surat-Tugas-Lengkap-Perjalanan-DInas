@@ -13,10 +13,19 @@ export interface ServerUserInfo {
   role: ServerUserRole;
 }
 
+export interface DbStatusInfo {
+  engine: "turso" | "upstash" | "firestore-admin" | "sqlite" | "json";
+  label: string;
+  persistent: boolean;
+  ephemeral: boolean;
+  totalHistory?: number;
+}
+
 export interface ServerAuthStatusResponse {
   needsAdminSetup: boolean;
   hasEnvAdmin: boolean;
   ephemeralStorage?: boolean;
+  dbInfo?: DbStatusInfo;
   googleClientId?: string;
 }
 
@@ -46,6 +55,7 @@ export class ApiHttpError extends Error {
 
 let memoryBearerToken: string | null = null;
 let memoryServerUser: ServerUserInfo | null = null;
+let memoryServerSessionActive = false;
 
 export function setServerUser(user: ServerUserInfo | null) {
   memoryServerUser = user;
@@ -55,8 +65,21 @@ export function getServerUser(): ServerUserInfo | null {
   return memoryServerUser;
 }
 
+export function setServerSessionActive(active: boolean) {
+  memoryServerSessionActive = active;
+  if (!active) {
+    memoryServerUser = null;
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("sppd_server_auth_changed", { detail: { active: hasServerToken() } })
+    );
+  }
+}
+
 export function setServerToken(token: string | null) {
   memoryBearerToken = token;
+  memoryServerSessionActive = Boolean(token);
   if (!token) {
     memoryServerUser = null;
   }
@@ -72,12 +95,18 @@ export function getServerToken(): string | null {
 }
 
 export function hasServerToken(): boolean {
-  return Boolean(memoryBearerToken);
+  return Boolean(memoryBearerToken || memoryServerSessionActive);
 }
 
 export function clearServerToken() {
+  memoryBearerToken = null;
+  memoryServerSessionActive = false;
   memoryServerUser = null;
-  setServerToken(null);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("sppd_server_auth_changed", { detail: { active: false } })
+    );
+  }
 }
 
 async function apiRequest<T>(
@@ -93,7 +122,7 @@ async function apiRequest<T>(
   if (withAuth) {
     if (memoryBearerToken) {
       headers["Authorization"] = `Bearer ${memoryBearerToken}`;
-    } else if (auth.currentUser) {
+    } else if (!memoryServerSessionActive && auth.currentUser) {
       try {
         const fbToken = await auth.currentUser.getIdToken();
         if (fbToken) {
@@ -106,6 +135,7 @@ async function apiRequest<T>(
   }
 
   const res = await fetch(url, {
+    credentials: "include",
     ...options,
     headers,
   });
@@ -160,6 +190,9 @@ export const ServerAPI = {
       },
       false
     ),
+
+  logout: () =>
+    apiRequest<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
   getMe: () =>
     apiRequest<{ status: "authorized" | "pending"; user: ServerUserInfo }>(
@@ -236,20 +269,52 @@ export const ServerAPI = {
       method: "DELETE",
     }),
 
-  // History
-  listHistory: () =>
-    apiRequest<{ history: any[]; ephemeral?: boolean }>("/api/history", { method: "GET" }),
+  // History & Archive Database
+  listHistory: (scope?: "all" | "mine") =>
+    apiRequest<{ history: any[]; deletedIds?: string[]; ephemeral?: boolean; dbInfo?: DbStatusInfo }>(
+      scope ? `/api/history?scope=${encodeURIComponent(scope)}` : "/api/history",
+      { method: "GET" }
+    ),
 
   saveHistory: (item: any) =>
-    apiRequest<{ item: any }>("/api/history", {
+    apiRequest<{ item: any; dbInfo?: DbStatusInfo }>("/api/history", {
       method: "POST",
       body: JSON.stringify(item),
+    }),
+
+  syncHistoryBatch: (items: any[]) =>
+    apiRequest<{
+      syncedCount: number;
+      history: any[];
+      deletedIds?: string[];
+      ephemeral?: boolean;
+      dbInfo?: DbStatusInfo;
+    }>("/api/history/sync", {
+      method: "POST",
+      body: JSON.stringify({ items }),
     }),
 
   deleteHistory: (id: string) =>
     apiRequest<{ deleted: boolean }>(`/api/history/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+
+  // Activity Logs
+  listActivityLogs: () =>
+    apiRequest<{ logs: any[] }>("/api/activity-logs", { method: "GET" }),
+
+  // User Drafts
+  getDraft: () =>
+    apiRequest<{ draft: any | null; updatedAt: string | null }>("/api/draft", { method: "GET" }),
+
+  saveDraft: (draft: any) =>
+    apiRequest<{ ok: boolean; updatedAt: string }>("/api/draft", {
+      method: "PUT",
+      body: JSON.stringify({ draft }),
+    }),
+
+  clearDraft: () =>
+    apiRequest<{ deleted: boolean }>("/api/draft", { method: "DELETE" }),
 
   // Configs
   listConfigs: () =>

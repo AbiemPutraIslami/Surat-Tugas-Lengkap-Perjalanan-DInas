@@ -105,9 +105,27 @@ function writeJsonStore<T>(filename: StoreFilename, data: T): void {
   fs.renameSync(tmpPath, filePath);
 }
 
-// Ephemeral-safe signing key: reads process.env.SESSION_SECRET or falls back to random 32-byte key in memory
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
-const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// Persistent signing key: reads process.env.SESSION_SECRET, or persists a stable 32-byte key in .data/.session-secret
+function loadOrCreateSessionSecret(): string {
+  const fromEnv = (process.env.SESSION_SECRET || "").trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const dir = getActiveDataDir();
+    const secretFile = path.resolve(dir, ".session-secret");
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, "utf8").trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(secretFile, generated, { encoding: "utf8", mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString("hex");
+  }
+}
+
+const SESSION_SECRET = loadOrCreateSessionSecret();
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");

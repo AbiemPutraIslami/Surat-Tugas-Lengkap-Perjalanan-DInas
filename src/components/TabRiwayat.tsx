@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
-import { BackupDB, ConfigDB, EmployeeDB, HistoryDB } from "@/lib/database";
+import { BackupDB, ConfigDB, EmployeeDB, HistoryDB, HistorySyncStatus } from "@/lib/database";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
-import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2, Upload, ArchiveRestore } from "lucide-react";
+import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2, Upload, ArchiveRestore, Database, RefreshCw, CheckCircle2, AlertTriangle, CloudOff } from "lucide-react";
 import { toast } from "sonner";
 import { formatTanggal, parseLocalDate, cn } from "@/lib/utils";
 import {
@@ -30,8 +31,12 @@ interface Props {
 }
 
 export function TabRiwayat({ onLoadHistory, role, email }: Props) {
+  const { user, dbInfo } = useAuth();
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [syncStatus, setSyncStatus] = useState<HistorySyncStatus>(() => HistoryDB.getSyncStatus());
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<"surat" | "logs">("surat");
+  const [ownerScope, setOwnerScope] = useState<"all" | "mine">("all");
   const [search, setSearch] = useState("");
   const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
   const [selectedDestination, setSelectedDestination] = useState("");
@@ -44,16 +49,55 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
-  const isBootstrappedAdmin = email === 'abiemputra1@gmail.com' || email === 'admin@sppd.local' || email === 'superadmin@sppd.local';
+  const currentAccountEmail = (user?.email || user?.username || email || "").trim().toLowerCase();
+  const isBootstrappedAdmin =
+    currentAccountEmail === "abiemputra1@gmail.com" ||
+    currentAccountEmail === "admin@sppd.local" ||
+    currentAccountEmail === "superadmin@sppd.local";
   const isAdmin = role === "admin" || isBootstrappedAdmin;
-  const isViewer = !isAdmin;
+
+  const canDeleteItem = (item: HistoryItem): boolean => {
+    if (isAdmin) return true;
+    if (!currentAccountEmail && !user?.uid) return false;
+    const itemOwnerEmail = (item.ownerEmail || item.createdBy?.email || "").trim().toLowerCase();
+    const itemOwnerUid = (item.ownerUid || "").trim();
+    return (
+      (Boolean(currentAccountEmail) && itemOwnerEmail === currentAccountEmail) ||
+      (Boolean(user?.uid) && Boolean(itemOwnerUid) && itemOwnerUid === user?.uid)
+    );
+  };
 
   useEffect(() => {
     const unsub = HistoryDB.subscribe((data) => {
       setHistory(data);
     });
-    return () => unsub();
+    const unsubSync = HistoryDB.subscribeSyncStatus((status) => {
+      setSyncStatus(status);
+    });
+    HistoryDB.syncNow().catch(() => {});
+    return () => {
+      unsub();
+      unsubSync();
+    };
   }, []);
+
+  const handleManualSync = async () => {
+    setIsManualSyncing(true);
+    try {
+      const nextStatus = await HistoryDB.syncNow();
+      if (nextStatus.status === "error") {
+        toast.error("Sinkronisasi Database Gagal", {
+          description: nextStatus.errorMessage || "Periksa koneksi jaringan Anda.",
+        });
+      } else {
+        toast.success("Riwayat Tersinkron dengan Database", {
+          description: `${nextStatus.backendLabel} (${nextStatus.totalRemote} arsip tersimpan).`,
+        });
+      }
+    } finally {
+      setIsManualSyncing(false);
+    }
+  };
 
   const uniqueEmployees = useMemo(() => {
     return Array.from(
@@ -84,10 +128,11 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   }, [history]);
 
   const hasActiveFilters = Boolean(
-    search || selectedEmployeeName || selectedDestination || selectedMonth || startDate || endDate
+    ownerScope !== "all" || search || selectedEmployeeName || selectedDestination || selectedMonth || startDate || endDate
   );
 
   const handleResetFilters = () => {
+    setOwnerScope("all");
     setSearch("");
     setSelectedEmployeeName("");
     setSelectedDestination("");
@@ -146,7 +191,21 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       }
     }
 
-    return searchMatches && employeeMatches && destinationMatches && monthMatches && dateMatches;
+    const itemOwnerEmail = (
+      item.ownerEmail ||
+      item.createdBy?.email ||
+      item.updatedBy?.email ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+    const scopeMatches =
+      ownerScope === "all" ||
+      (!currentAccountEmail && !user?.uid) ||
+      (Boolean(currentAccountEmail) && itemOwnerEmail === currentAccountEmail) ||
+      (Boolean(user?.uid) && item.ownerUid === user?.uid);
+
+    return scopeMatches && searchMatches && employeeMatches && destinationMatches && monthMatches && dateMatches;
   }).sort((a, b) => {
     switch (sortOrder) {
       case "waktu_asc":
@@ -301,10 +360,16 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       action: {
         label: "Hapus",
         onClick: async () => {
-          await HistoryDB.delete(id, email, title);
-          toast.success("Riwayat berhasil dihapus");
-        }
-      }
+          try {
+            await HistoryDB.delete(id, email || currentAccountEmail, title);
+            toast.success("Riwayat berhasil dihapus dari database");
+          } catch (err: any) {
+            toast.error("Gagal menghapus riwayat", {
+              description: err?.message || "Anda tidak memiliki izin atau koneksi database bermasalah.",
+            });
+          }
+        },
+      },
     });
   };
 
@@ -387,6 +452,109 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Database & Cross-Device Account Sync Bar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 rounded-xl shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border",
+              syncStatus.status === "error"
+                ? "bg-red-50 border-red-200 text-red-700"
+                : syncStatus.ephemeral
+                ? "bg-amber-50 border-amber-200 text-amber-800"
+                : "bg-emerald-50 border-emerald-200 text-emerald-700"
+            )}
+          >
+            {syncStatus.status === "syncing" || isManualSyncing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+            ) : syncStatus.status === "error" ? (
+              <CloudOff className="w-3.5 h-3.5 text-red-600" />
+            ) : syncStatus.ephemeral ? (
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+            ) : (
+              <Database className="w-3.5 h-3.5 text-emerald-600" />
+            )}
+            <span>{syncStatus.backendLabel || dbInfo?.label || "Database Server"}</span>
+          </div>
+
+          <div className="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-400">Akun:</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
+              {user?.username || user?.email || email || "-"}
+            </span>
+            {syncStatus.lastSyncedAt && (
+              <span className="text-slate-400 hidden sm:inline">
+                · Sinkron:{" "}
+                {new Date(syncStatus.lastSyncedAt).toLocaleTimeString("id-ID", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            )}
+            {syncStatus.pendingCount > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                {syncStatus.pendingCount} menunggu sinkron
+              </span>
+            )}
+            {syncStatus.ephemeral && (
+              <span className="text-[10px] text-amber-700">
+                (Server sementara — aktifkan Turso/Upstash di env untuk sinkron permanen lintas hosting)
+              </span>
+            )}
+            {syncStatus.status === "error" && syncStatus.errorMessage && (
+              <span className="text-[10px] text-red-600">{syncStatus.errorMessage}</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800/60">
+            <button
+              type="button"
+              onClick={() => setOwnerScope("all")}
+              className={cn(
+                "px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer",
+                ownerScope === "all"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              )}
+            >
+              Semua Arsip
+            </button>
+            <button
+              type="button"
+              onClick={() => setOwnerScope("mine")}
+              className={cn(
+                "px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer",
+                ownerScope === "mine"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              )}
+            >
+              Akun Saya
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleManualSync}
+            disabled={isManualSyncing || syncStatus.status === "syncing"}
+            className="h-7 px-2.5 text-xs gap-1.5 border-slate-200 dark:border-slate-700 whitespace-nowrap"
+            title="Tarik & kirim perubahan terbaru dengan database server"
+          >
+            <RefreshCw
+              className={cn(
+                "w-3.5 h-3.5 text-blue-600",
+                (isManualSyncing || syncStatus.status === "syncing") && "animate-spin"
+              )}
+            />
+            <span>Sinkronkan</span>
+          </Button>
         </div>
       </div>
 
@@ -691,7 +859,19 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                         return (
                        <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                          <td className="px-5 py-3 align-top">
-                           <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-2" title={item.title}>{item.title || "Tanpa Judul"}</div>
+                           <div className="flex items-start justify-between gap-2">
+                             <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-2" title={item.title}>{item.title || "Tanpa Judul"}</div>
+                             {item.syncStatus === "pending" && (
+                               <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200" title="Menunggu sinkronisasi ke database">
+                                 Antrean
+                               </span>
+                             )}
+                             {item.syncStatus === "error" && (
+                               <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200" title="Gagal sinkron ke database server">
+                                 Lokal
+                               </span>
+                             )}
+                           </div>
                            
                            {/* User info stamps */}
                            <div className="mt-1.5 space-y-1 text-[11px]">
@@ -762,7 +942,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                                </Button>
                              </Tooltip>
 
-                             {!isViewer && (
+                             {canDeleteItem(item) && (
                                <Tooltip content="Hapus Riwayat">
                                  <Button
                                    variant="ghost"

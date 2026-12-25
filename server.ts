@@ -1,3 +1,4 @@
+import "dotenv/config";
 import crypto from "crypto";
 import fs from "fs";
 import express, { Request, Response, NextFunction } from "express";
@@ -6,29 +7,18 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import {
   SessionPayload,
   UserRole,
-  getConfigsStore,
-  getEmployeesStore,
   getEnvAdminPasscode,
-  getHistoryStore,
-  getTemplatesStore,
-  getUsers,
-  hasClaimedAdmin,
   hashPassword,
-  isEphemeralStorage,
   isValidUsernameOrEmail,
   normalizeLoginIdentifier,
   sanitizeId,
-  saveConfigsStore,
-  saveEmployeesStore,
-  saveHistoryStore,
-  saveTemplatesStore,
-  saveUsers,
   signSessionToken,
   timingSafeEqualString,
   toPublicUser,
   verifyPasswordHash,
   verifySessionToken,
 } from "./server-store.js";
+import { getDatabase, normalizeAccountKey } from "./server-db.js";
 
 interface AuthenticatedRequest extends Request {
   authSession?: SessionPayload;
@@ -199,10 +189,66 @@ function checkAuthRateLimit(req: Request, res: Response): boolean {
   return true;
 }
 
+const SESSION_COOKIE_NAME = "sppd_session";
+
+function parseCookies(req: Request): Record<string, string> {
+  const header = req.headers.cookie;
+  const result: Record<string, string> = {};
+  if (!header) return result;
+  for (const part of header.split(";")) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
+  }
+  return result;
+}
+
+function isSecureRequest(req: Request): boolean {
+  const proto = req.headers["x-forwarded-proto"];
+  if (typeof proto === "string" && proto.split(",")[0].trim() === "https") return true;
+  return Boolean(req.secure);
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = isSecureRequest(req);
+  const cookieFlags = isHttps ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax";
+  const maxAge = 7 * 24 * 60 * 60;
+  res.setHeader(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; ${cookieFlags}; Max-Age=${maxAge}`
+  );
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  const isHttps = isSecureRequest(req);
+  const cookieFlags = isHttps ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax";
+  res.setHeader(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; ${cookieFlags}; Max-Age=0`
+  );
+}
+
 async function resolveLiveSession(req: Request): Promise<SessionPayload | null> {
+  let token = "";
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
-  const token = authHeader.slice(7).trim();
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.slice(7).trim();
+  } else {
+    const cookies = parseCookies(req);
+    if (cookies[SESSION_COOKIE_NAME]) {
+      token = cookies[SESSION_COOKIE_NAME];
+    }
+  }
+  if (!token) return null;
+
   const decoded = verifySessionToken(token);
   if (decoded) {
     // Env admin passcode session
@@ -211,8 +257,9 @@ async function resolveLiveSession(req: Request): Promise<SessionPayload | null> 
       return { ...decoded, role: "admin" };
     }
 
-    // Verify live user record & role in server store (prevents stale privileges after revocation/deletion)
-    const users = getUsers();
+    // Verify live user record & role in database (prevents stale privileges after revocation/deletion)
+    const db = await getDatabase();
+    const users = await db.listUsers();
     const liveUser = users.find((u) => u.id === decoded.uid);
     if (!liveUser) return null;
 
@@ -311,22 +358,26 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
 
   // --- AUTHENTICATION ROUTES ---
 
-  app.get("/api/auth/status", (_req, res) => {
+  app.get("/api/auth/status", async (_req, res) => {
+    const db = await getDatabase();
     const hasEnvAdmin = Boolean(getEnvAdminPasscode());
-    const claimed = hasClaimedAdmin();
+    const claimed = await db.hasClaimedAdmin();
+    const dbInfo = await db.getInfo();
     res.json({
       needsAdminSetup: !hasEnvAdmin && !claimed,
       hasEnvAdmin,
-      ephemeralStorage: isEphemeralStorage(),
+      ephemeralStorage: dbInfo.ephemeral,
+      dbInfo,
       googleClientId: getConfiguredGoogleClientId() || undefined,
     });
   });
 
   // First-run one-time admin claim route (locked once claimed or ADMIN_PASSCODE is configured)
-  app.post("/api/auth/setup-admin", (req, res) => {
+  app.post("/api/auth/setup-admin", async (req, res) => {
     if (!checkAuthRateLimit(req, res)) return;
 
-    if (getEnvAdminPasscode() || hasClaimedAdmin()) {
+    const db = await getDatabase();
+    if (getEnvAdminPasscode() || (await db.hasClaimedAdmin())) {
       return res.status(409).json({
         error: "Akun Administrator sudah terdaftar. Silakan masuk melalui tab Masuk.",
       });
@@ -356,9 +407,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       updatedAt: now,
     };
 
-    const users = getUsers();
-    users.push(adminRecord);
-    saveUsers(users);
+    await db.upsertUser(adminRecord);
 
     const token = signSessionToken({
       uid,
@@ -366,6 +415,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       email,
       role: "admin",
     });
+    setSessionCookie(req, res, token);
 
     return res.status(201).json({
       token,
@@ -380,7 +430,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     });
   });
 
-  app.post("/api/auth/login", (req, res) => {
+  app.post("/api/auth/login", async (req, res) => {
     if (!checkAuthRateLimit(req, res)) return;
 
     const rawIdentifier = typeof req.body?.username === "string" ? req.body.username : "";
@@ -404,6 +454,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
         email: "admin@sppd.local",
         role: "admin",
       });
+      setSessionCookie(req, res, token);
       return res.json({
         token,
         status: "authorized",
@@ -417,7 +468,8 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       });
     }
 
-    const users = getUsers();
+    const db = await getDatabase();
+    const users = await db.listUsers();
     const matched = users.find(
       (u) =>
         u.username.toLowerCase() === username.toLowerCase() ||
@@ -434,6 +486,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       email: matched.email,
       role: matched.role,
     });
+    setSessionCookie(req, res, token);
 
     const status = matched.role === "admin" || matched.role === "user" ? "authorized" : "pending";
 
@@ -450,10 +503,11 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     });
   });
 
-  app.post("/api/auth/register", (req, res) => {
+  app.post("/api/auth/register", async (req, res) => {
     if (!checkAuthRateLimit(req, res)) return;
 
-    if (!getEnvAdminPasscode() && !hasClaimedAdmin()) {
+    const db = await getDatabase();
+    if (!getEnvAdminPasscode() && !(await db.hasClaimedAdmin())) {
       return res.status(400).json({
         error: "Akun Admin pertama belum dibuat. Silakan selesaikan aktivasi Admin terlebih dahulu.",
       });
@@ -481,7 +535,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       });
     }
 
-    const users = getUsers();
+    const users = await db.listUsers();
     if (
       users.some(
         (u) =>
@@ -504,8 +558,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       updatedAt: now,
     };
 
-    users.push(newRecord);
-    saveUsers(users);
+    await db.upsertUser(newRecord);
 
     const token = signSessionToken({
       uid,
@@ -513,6 +566,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       email,
       role: "viewer",
     });
+    setSessionCookie(req, res, token);
 
     return res.status(201).json({
       token,
@@ -601,12 +655,13 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
         });
       }
 
+      const db = await getDatabase();
       const isBootstrappedAdmin = email === "abiemputra1@gmail.com";
-      const users = getUsers();
-      const idx = users.findIndex((u) => u.email.toLowerCase() === email);
+      const users = await db.listUsers();
+      const existingUser = users.find((u) => u.email.toLowerCase() === email);
       const now = new Date().toISOString();
 
-      let userRecord = idx >= 0 ? users[idx] : null;
+      let userRecord = existingUser || null;
       if (!userRecord) {
         userRecord = {
           id: `srv-google-${crypto.randomUUID()}`,
@@ -617,16 +672,14 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
           createdAt: now,
           updatedAt: now,
         };
-        users.push(userRecord);
-        saveUsers(users);
+        await db.upsertUser(userRecord);
       } else if (isBootstrappedAdmin && userRecord.role !== "admin") {
         userRecord = {
           ...userRecord,
           role: "admin",
           updatedAt: now,
         };
-        users[idx] = userRecord;
-        saveUsers(users);
+        await db.upsertUser(userRecord);
       }
 
       const token = signSessionToken({
@@ -635,6 +688,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
         email: userRecord.email,
         role: userRecord.role,
       });
+      setSessionCookie(req, res, token);
 
       const status =
         userRecord.role === "admin" || userRecord.role === "user" ? "authorized" : "pending";
@@ -658,6 +712,11 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     }
   });
 
+  app.post("/api/auth/logout", (req, res) => {
+    clearSessionCookie(req, res);
+    return res.json({ ok: true });
+  });
+
   app.get("/api/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
     const s = req.authSession!;
     const status = s.role === "admin" || s.role === "user" ? "authorized" : "pending";
@@ -667,7 +726,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
         uid: s.uid,
         username: s.username,
         email: s.email,
-        displayName: s.username,
+        displayName: s.uid === "admin-env" ? "Administrator" : s.username,
         role: s.role,
       },
     });
@@ -675,12 +734,13 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
 
   // --- ADMIN USER MANAGEMENT ROUTES ---
 
-  app.get("/api/auth/users", requireAdmin, (_req, res) => {
-    const users = getUsers().map(toPublicUser);
+  app.get("/api/auth/users", requireAdmin, async (_req, res) => {
+    const db = await getDatabase();
+    const users = (await db.listUsers()).map(toPublicUser);
     res.json({ users });
   });
 
-  app.post("/api/auth/users", requireAdmin, (req, res) => {
+  app.post("/api/auth/users", requireAdmin, async (req, res) => {
     const rawIdentifier = typeof req.body?.username === "string" ? req.body.username : "";
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     const roleRaw = req.body?.role === "admin" ? "admin" : "user";
@@ -693,7 +753,8 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     }
 
     const { username, email } = normalizeLoginIdentifier(rawIdentifier);
-    const users = getUsers();
+    const db = await getDatabase();
+    const users = await db.listUsers();
     if (
       users.some(
         (u) =>
@@ -714,20 +775,19 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       createdAt: now,
       updatedAt: now,
     };
-    users.push(record);
-    saveUsers(users);
+    await db.upsertUser(record);
     return res.status(201).json({ user: toPublicUser(record) });
   });
 
-  app.patch("/api/auth/users/:id", requireAdmin, (req: AuthenticatedRequest, res) => {
+  app.patch("/api/auth/users/:id", requireAdmin, async (req: AuthenticatedRequest, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID pengguna tidak valid." });
 
-    const users = getUsers();
-    const idx = users.findIndex((u) => u.id === id);
-    if (idx === -1) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+    const db = await getDatabase();
+    const users = await db.listUsers();
+    const target = users.find((u) => u.id === id);
+    if (!target) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
 
-    const target = users[idx];
     const nextRole = req.body?.role;
     if (nextRole !== undefined) {
       if (nextRole !== "admin" && nextRole !== "user" && nextRole !== "viewer") {
@@ -747,32 +807,32 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     }
 
     target.updatedAt = new Date().toISOString();
-    users[idx] = target;
-    saveUsers(users);
+    await db.upsertUser(target);
     return res.json({ user: toPublicUser(target) });
   });
 
-  app.delete("/api/auth/users/:id", requireAdmin, (req: AuthenticatedRequest, res) => {
+  app.delete("/api/auth/users/:id", requireAdmin, async (req: AuthenticatedRequest, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID pengguna tidak valid." });
     if (id === req.authSession?.uid) {
       return res.status(400).json({ error: "Tidak dapat menghapus akun yang sedang login." });
     }
 
-    const users = getUsers();
-    const filtered = users.filter((u) => u.id !== id);
-    saveUsers(filtered);
+    const db = await getDatabase();
+    await db.deleteUser(id);
     return res.json({ deleted: true });
   });
 
   // --- PROTECTED TEMPLATE SYNC ROUTES ---
 
-  app.get("/api/templates", requireAuthorized, (_req, res) => {
-    const templates = getTemplatesStore();
-    res.json({ templates, ephemeral: isEphemeralStorage() });
+  app.get("/api/templates", requireAuthorized, async (_req, res) => {
+    const db = await getDatabase();
+    const templates = await db.listTemplates();
+    const dbInfo = await db.getInfo();
+    res.json({ templates, ephemeral: dbInfo.ephemeral, dbInfo });
   });
 
-  app.post("/api/templates", requireAdmin, (req, res) => {
+  app.post("/api/templates", requireAdmin, async (req, res) => {
     const id = sanitizeId(req.body?.id);
     const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 200) : "";
     const content = typeof req.body?.content === "string" ? req.body.content : "";
@@ -792,147 +852,243 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       return res.status(413).json({ error: "Ukuran template melebihi batas 24 MB." });
     }
 
-    const list = getTemplatesStore();
+    const db = await getDatabase();
     const entry = { id, name, content, createdAt, sizeBytes };
-    const idx = list.findIndex((t) => t.id === id);
-    if (idx >= 0) {
-      list[idx] = entry;
-    } else {
-      list.unshift(entry);
-    }
-    saveTemplatesStore(list);
+    await db.upsertTemplate(entry);
     res.status(201).json({ template: entry });
   });
 
-  app.patch("/api/templates/:id", requireAdmin, (req, res) => {
+  app.patch("/api/templates/:id", requireAdmin, async (req, res) => {
     const id = sanitizeId(req.params.id);
     const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 200) : "";
     if (!id || !name) {
       return res.status(400).json({ error: "ID atau nama template tidak valid." });
     }
 
-    const list = getTemplatesStore();
-    const idx = list.findIndex((t) => t.id === id);
-    if (idx === -1) return res.status(404).json({ error: "Template tidak ditemukan." });
-    list[idx] = { ...list[idx], name };
-    saveTemplatesStore(list);
-    res.json({ template: list[idx] });
+    const db = await getDatabase();
+    const updated = await db.renameTemplate(id, name);
+    if (!updated) return res.status(404).json({ error: "Template tidak ditemukan." });
+    res.json({ template: updated });
   });
 
-  app.delete("/api/templates/:id", requireAdmin, (req, res) => {
+  app.delete("/api/templates/:id", requireAdmin, async (req, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID template tidak valid." });
-    const list = getTemplatesStore().filter((t) => t.id !== id);
-    saveTemplatesStore(list);
+    const db = await getDatabase();
+    await db.deleteTemplate(id);
     res.json({ deleted: true });
   });
 
   // --- PROTECTED EMPLOYEES ROUTES ---
 
-  app.get("/api/employees", requireAuthorized, (_req, res) => {
-    res.json({ employees: getEmployeesStore(), ephemeral: isEphemeralStorage() });
+  app.get("/api/employees", requireAuthorized, async (_req, res) => {
+    const db = await getDatabase();
+    const employees = await db.listEmployees();
+    const dbInfo = await db.getInfo();
+    res.json({ employees, ephemeral: dbInfo.ephemeral, dbInfo });
   });
 
-  app.post("/api/employees", requireAdmin, (req, res) => {
+  app.post("/api/employees", requireAdmin, async (req, res) => {
     const clean = sanitizeEmployeePayload(req.body);
     if (!clean) return res.status(400).json({ error: "Data pegawai tidak valid." });
-    const list = getEmployeesStore();
-    const idx = list.findIndex((e) => e.id === clean.id);
-    if (idx >= 0) {
-      list[idx] = clean;
-    } else {
-      list.unshift(clean);
-    }
-    saveEmployeesStore(list);
+    const db = await getDatabase();
+    await db.upsertEmployee(clean);
     res.json({ employee: clean });
   });
 
-  app.post("/api/employees/bulk", requireAdmin, (req, res) => {
+  app.post("/api/employees/bulk", requireAdmin, async (req, res) => {
     const rawList = Array.isArray(req.body?.employees) ? req.body.employees : [];
-    const current = getEmployeesStore();
-    const map = new Map<string, any>();
-    for (const emp of current) {
-      if (emp?.id) map.set(emp.id, emp);
-    }
-    for (const raw of rawList) {
-      const clean = sanitizeEmployeePayload(raw);
-      if (clean) map.set(clean.id, clean);
-    }
-    const merged = Array.from(map.values());
-    saveEmployeesStore(merged);
-    res.json({ count: merged.length });
+    const cleaned = rawList
+      .map(sanitizeEmployeePayload)
+      .filter((x: Record<string, string> | null): x is Record<string, string> => Boolean(x));
+    const db = await getDatabase();
+    const count = await db.bulkUpsertEmployees(cleaned);
+    res.json({ count });
   });
 
-  app.delete("/api/employees/:id", requireAdmin, (req, res) => {
+  app.delete("/api/employees/:id", requireAdmin, async (req, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID pegawai tidak valid." });
-    const filtered = getEmployeesStore().filter((e) => e.id !== id);
-    saveEmployeesStore(filtered);
+    const db = await getDatabase();
+    await db.deleteEmployee(id);
     res.json({ deleted: true });
   });
 
-  // --- PROTECTED HISTORY ROUTES ---
+  // --- PROTECTED HISTORY & ARCHIVE DATABASE ROUTES ---
 
-  app.get("/api/history", requireAuthorized, (_req, res) => {
-    res.json({ history: getHistoryStore(), ephemeral: isEphemeralStorage() });
+  app.get("/api/history", requireAuthorized, async (req: AuthenticatedRequest, res) => {
+    const db = await getDatabase();
+    const { items, deletedIds } = await db.listHistory();
+    const dbInfo = await db.getInfo();
+    const scope = typeof req.query.scope === "string" ? req.query.scope : "all";
+    const sessionEmail = normalizeAccountKey(req.authSession?.email);
+    const filtered =
+      scope === "mine"
+        ? items.filter(
+            (h) =>
+              normalizeAccountKey(h.ownerEmail || h.createdBy?.email) === sessionEmail ||
+              normalizeAccountKey(h.updatedBy?.email) === sessionEmail
+          )
+        : items;
+    res.json({
+      history: filtered,
+      deletedIds,
+      ephemeral: dbInfo.ephemeral,
+      dbInfo,
+    });
   });
 
-  app.post("/api/history", requireAuthorized, (req, res) => {
+  app.post("/api/history", requireAuthorized, async (req: AuthenticatedRequest, res) => {
     const item = req.body;
     const id = sanitizeId(item?.id);
     if (!id || !item || typeof item !== "object") {
       return res.status(400).json({ error: "Data riwayat tidak valid." });
     }
-    const list = getHistoryStore();
-    const idx = list.findIndex((h) => h.id === id);
-    const savedItem = { ...item, id };
-    if (idx >= 0) {
-      list[idx] = savedItem;
-    } else {
-      list.unshift(savedItem);
-    }
-    saveHistoryStore(list);
-    res.json({ item: savedItem });
+    const db = await getDatabase();
+    const session = req.authSession!;
+    const savedItem = await db.upsertHistoryItem(
+      { ...item, id },
+      { uid: session.uid, email: session.email || session.username }
+    );
+    const dbInfo = await db.getInfo();
+    res.json({ item: savedItem, dbInfo });
   });
 
-  app.delete("/api/history/:id", requireAdmin, (req, res) => {
+  app.post("/api/history/sync", requireAuthorized, async (req: AuthenticatedRequest, res) => {
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    const db = await getDatabase();
+    const session = req.authSession!;
+    const actor = { uid: session.uid, email: session.email || session.username };
+
+    const { deletedIds } = await db.listHistory();
+    const deletedSet = new Set(deletedIds);
+
+    let syncedCount = 0;
+    for (const raw of rawItems.slice(0, 200)) {
+      const id = sanitizeId(raw?.id);
+      if (!id || deletedSet.has(id)) continue;
+      await db.upsertHistoryItem({ ...raw, id }, actor);
+      syncedCount++;
+    }
+
+    const latest = await db.listHistory();
+    const dbInfo = await db.getInfo();
+    res.json({
+      syncedCount,
+      history: latest.items,
+      deletedIds: latest.deletedIds,
+      ephemeral: dbInfo.ephemeral,
+      dbInfo,
+    });
+  });
+
+  app.delete("/api/history/:id", requireAuthorized, async (req: AuthenticatedRequest, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID riwayat tidak valid." });
-    const filtered = getHistoryStore().filter((h) => h.id !== id);
-    saveHistoryStore(filtered);
+    const db = await getDatabase();
+    const session = req.authSession!;
+
+    // Admins can delete any item; regular users can delete items they own/created
+    if (session.role !== "admin") {
+      const { items } = await db.listHistory();
+      const target = items.find((h) => h.id === id);
+      if (target) {
+        const ownerEmail = normalizeAccountKey(target.ownerEmail || target.createdBy?.email);
+        const actorEmail = normalizeAccountKey(session.email || session.username);
+        if (ownerEmail && ownerEmail !== "anon" && ownerEmail !== actorEmail) {
+          return res.status(403).json({
+            error: "Anda hanya dapat menghapus riwayat yang dibuat oleh akun Anda sendiri.",
+          });
+        }
+      }
+    }
+
+    await db.softDeleteHistoryItem(id, {
+      uid: session.uid,
+      email: session.email || session.username,
+      name: session.username,
+    });
+    res.json({ deleted: true });
+  });
+
+  // --- PROTECTED ACTIVITY LOGS ROUTES ---
+
+  app.get("/api/activity-logs", requireAuthorized, async (_req, res) => {
+    const db = await getDatabase();
+    const logs = await db.listActivityLogs(200);
+    res.json({ logs });
+  });
+
+  // --- PROTECTED USER DRAFT ROUTES ---
+
+  app.get("/api/draft", requireAuthorized, async (req: AuthenticatedRequest, res) => {
+    const db = await getDatabase();
+    const session = req.authSession!;
+    const userKey = normalizeAccountKey(session.email || session.username, session.uid);
+    const draft = await db.getUserDraft(userKey);
+    res.json({ draft: draft?.payload || null, updatedAt: draft?.updatedAt || null });
+  });
+
+  app.put("/api/draft", requireAuthorized, async (req: AuthenticatedRequest, res) => {
+    const db = await getDatabase();
+    const session = req.authSession!;
+    const userKey = normalizeAccountKey(session.email || session.username, session.uid);
+    const payload = req.body?.draft;
+    if (!payload || typeof payload !== "object") {
+      return res.status(400).json({ error: "Data draf tidak valid." });
+    }
+    const now = new Date().toISOString();
+    await db.saveUserDraft({
+      userKey,
+      ownerUid: session.uid,
+      ownerEmail: normalizeAccountKey(session.email || session.username),
+      updatedAt: now,
+      payload,
+    });
+    res.json({ ok: true, updatedAt: now });
+  });
+
+  app.delete("/api/draft", requireAuthorized, async (req: AuthenticatedRequest, res) => {
+    const db = await getDatabase();
+    const session = req.authSession!;
+    const userKey = normalizeAccountKey(session.email || session.username, session.uid);
+    await db.deleteUserDraft(userKey);
     res.json({ deleted: true });
   });
 
   // --- PROTECTED CONFIGS ROUTES ---
 
-  app.get("/api/configs", requireAuthorized, (_req, res) => {
-    res.json({ configs: getConfigsStore(), ephemeral: isEphemeralStorage() });
+  app.get("/api/configs", requireAuthorized, async (_req, res) => {
+    const db = await getDatabase();
+    const configs = await db.listConfigs();
+    const dbInfo = await db.getInfo();
+    res.json({ configs, ephemeral: dbInfo.ephemeral, dbInfo });
   });
 
-  app.post("/api/configs", requireAuthorized, (req, res) => {
+  app.post("/api/configs", requireAuthorized, async (req: AuthenticatedRequest, res) => {
     const id = sanitizeId(req.body?.id);
     const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 200) : "";
     const suratData = req.body?.suratData;
     if (!id || !name || !suratData || typeof suratData !== "object") {
       return res.status(400).json({ error: "Data konfigurasi tidak valid." });
     }
-    const list = getConfigsStore();
-    const entry = { id, name, suratData };
-    const idx = list.findIndex((c) => c.id === id);
-    if (idx >= 0) {
-      list[idx] = entry;
-    } else {
-      list.unshift(entry);
-    }
-    saveConfigsStore(list);
+    const db = await getDatabase();
+    const entry = {
+      id,
+      name,
+      ownerEmail: normalizeAccountKey(req.authSession?.email || req.authSession?.username),
+      suratData,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.upsertConfig(entry);
     res.json({ config: entry });
   });
 
-  app.delete("/api/configs/:id", requireAuthorized, (req, res) => {
+  app.delete("/api/configs/:id", requireAuthorized, async (req, res) => {
     const id = sanitizeId(req.params.id);
     if (!id) return res.status(400).json({ error: "ID konfigurasi tidak valid." });
-    const filtered = getConfigsStore().filter((c) => c.id !== id);
-    saveConfigsStore(filtered);
+    const db = await getDatabase();
+    await db.deleteConfig(id);
     res.json({ deleted: true });
   });
 

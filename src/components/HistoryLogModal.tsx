@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { HistoryItem, ActivityLog } from "@/types";
 import { formatTanggal } from "@/lib/utils";
 import { Clock, User, Calendar, FileText, CheckCircle2, Edit3, PlusCircle, Trash2, X, Shield, ArrowRight } from "lucide-react";
@@ -11,6 +11,15 @@ interface Props {
 }
 
 export function HistoryLogModal({ isOpen, onClose, item }: Props) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !item) return null;
 
   const logs: ActivityLog[] = item.activityLogs && item.activityLogs.length > 0
@@ -33,20 +42,28 @@ export function HistoryLogModal({ isOpen, onClose, item }: Props) {
     : Object.values(item.biayaMap || {}).flat().reduce((s: number, cur: any) => s + (cur.jumlah || 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px] animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/50">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Log Riwayat & Perubahan Surat</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Log Riwayat &amp; Perubahan Surat</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Catatan audit pembuatan dan pembaruan oleh pengguna</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} className="h-8 w-8 p-0 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <Button variant="ghost" size="sm" aria-label="Tutup log riwayat" onClick={onClose} className="h-8 w-8 p-0 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
             <X className="w-4 h-4" />
           </Button>
         </div>

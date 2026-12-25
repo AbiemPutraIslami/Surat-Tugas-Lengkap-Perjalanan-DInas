@@ -10,6 +10,10 @@ export function generateId() {
   return Math.random().toString(36).substring(2, 9);
 }
 
+export function formatCurrency(amount: number): string {
+  return `Rp ${(Number.isFinite(amount) ? Math.round(amount) : 0).toLocaleString("id-ID")}`;
+}
+
 // Robust local date parsing to prevent UTC timezone day-shifting on YYYY-MM-DD strings
 export function parseLocalDate(dateString: string): Date {
   if (!dateString) return new Date();

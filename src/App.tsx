@@ -6,7 +6,7 @@ import React, { useState, useEffect } from "react";
 import { 
   Users, FileText, Banknote, History, RefreshCw, AlertTriangle, 
   ShieldCheck, LogOut, Calculator, 
-  PanelLeftClose, PanelLeftOpen, Save
+  PanelLeftClose, PanelLeftOpen, Save, Database, MapPin
 } from "lucide-react";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { TabPegawai } from "./components/TabPegawai";
@@ -14,7 +14,7 @@ import { TabSuratTugas } from "./components/TabSuratTugas";
 import { TabRincianBiaya } from "./components/TabRincianBiaya";
 import { TabRiwayat } from "./components/TabRiwayat";
 import { TabManajemenUser } from "./components/TabManajemenUser";
-import { cn, getPenggunaAnggaran, getPPTK, calculateDuration } from "./lib/utils";
+import { cn, getPenggunaAnggaran, getPPTK, calculateDuration, formatCurrency } from "./lib/utils";
 import { KOMINFO_LOGO_BASE64 } from "./lib/logo-kominfo";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { toast } from "sonner";
@@ -56,7 +56,7 @@ function createEmptySuratData(): SuratData {
 }
 
   export default function App() {
-  const { user, role, logout } = useAuth();
+  const { user, role, dbInfo, logout } = useAuth();
 
   // Enforce clean light mode
   useEffect(() => {
@@ -514,78 +514,125 @@ function createEmptySuratData(): SuratData {
   }, 0);
 
   const travelDays = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
+  const hasDraftSummary = selectedEmployees.length > 0 || Boolean(suratData.tempatTujuan) || grandTotalBiaya > 0;
+  const dbEngineLabel = dbInfo?.persistent
+    ? dbInfo.engine === "turso"
+      ? "Turso Cloud"
+      : dbInfo.engine === "upstash"
+        ? "Cloud Sync"
+        : "SQLite Server"
+    : "Lokal";
 
   return (
-    <div className="fixed inset-0 flex flex-col md:flex-row bg-slate-100/70 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="fixed inset-0 flex flex-col md:flex-row bg-slate-100/80 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       
       {/* MOBILE TOP HEADER */}
-      <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 z-40 px-3 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
+      <header className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 shrink-0 z-40 px-3 py-2 flex items-center justify-between shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200 shadow-2xs">
             <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
           </div>
-          <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate whitespace-nowrap">SPPD Kominfo</h1>
+          <div className="min-w-0">
+            <h1 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
+            <div className="flex items-center gap-1 text-[10px] font-medium text-emerald-700 leading-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="truncate">{dbEngineLabel}</span>
+            </div>
+          </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button onClick={() => setGlobalCalcOpen(true)} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-600 border-slate-200" title="Kalkulator">
-            <Calculator className="w-3.5 h-3.5" />
+          <Button
+            onClick={() => setGlobalCalcOpen(true)}
+            variant="outline"
+            size="sm"
+            aria-label="Buka Kalkulator Cepat"
+            className="w-9 h-9 p-0 text-slate-600 border-slate-200"
+            title="Kalkulator"
+          >
+            <Calculator className="w-4 h-4" />
           </Button>
-          <Button onClick={handleManualSave} variant="outline" size="sm" className="h-8 px-2.5 text-xs text-slate-700 border-slate-200 whitespace-nowrap" title="Simpan Draf">
-            <Save className="w-3.5 h-3.5 mr-1" />
+          <Button
+            onClick={handleManualSave}
+            variant="primary"
+            size="sm"
+            className="h-9 px-3 text-xs whitespace-nowrap"
+            title="Simpan Draf"
+          >
+            <Save className="w-3.5 h-3.5 mr-1.5" />
             Simpan
           </Button>
-          <Button onClick={logout} variant="outline" size="sm" className="w-8 h-8 p-0 text-slate-500 border-slate-200 hover:text-red-600" title="Keluar Akun">
-            <LogOut className="w-3.5 h-3.5" />
+          <Button
+            onClick={logout}
+            variant="outline"
+            size="sm"
+            aria-label="Keluar Akun"
+            className="w-9 h-9 p-0 text-slate-500 border-slate-200 hover:text-red-600 hover:border-red-200"
+            title="Keluar Akun"
+          >
+            <LogOut className="w-4 h-4" />
           </Button>
         </div>
       </header>
 
       {/* DESKTOP SIDEBAR */}
       {isSidebarOpen ? (
-        <aside className="hidden md:flex flex-col w-[240px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 z-40">
+        <aside className="hidden md:flex flex-col w-[256px] bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 shrink-0 z-40 shadow-[1px_0_4px_rgba(15,23,42,0.02)]">
           {/* Header Brand */}
-          <div className="px-3.5 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <div className="h-14 px-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200">
+              <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shrink-0 flex items-center justify-center p-0.5 border border-slate-200 shadow-2xs">
                 <img src={KOMINFO_LOGO_BASE64} alt="Logo Kominfo" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Diskominfo Kab. Jember</p>
+                <h1 className="text-sm font-extrabold tracking-[-0.015em] text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Diskominfo Kab. Jember</p>
               </div>
             </div>
-            <Button onClick={() => setIsSidebarOpen(false)} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 shrink-0" title="Tutup Sidebar">
+            <Button
+              onClick={() => setIsSidebarOpen(false)}
+              variant="ghost"
+              size="sm"
+              aria-label="Tutup Sidebar"
+              className="w-8 h-8 p-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 shrink-0"
+              title="Tutup Sidebar"
+            >
               <PanelLeftClose className="w-4 h-4" />
             </Button>
           </div>
 
           {/* Nav items */}
-          <nav className="flex-1 overflow-y-auto p-2.5 space-y-4">
+          <nav aria-label="Navigasi Utama" className="flex-1 overflow-y-auto p-3 space-y-4">
             {/* Group 1: Alur Kerja Utama */}
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 px-2.5 mb-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2.5 mb-1.5">
                 Alur Kerja Dinas
               </div>
               
               <button
                 onClick={() => setActiveTab("surat")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-colors text-left cursor-pointer",
+                  "w-full px-2.5 py-2.5 text-xs font-semibold flex items-center justify-between rounded-xl transition-all duration-150 text-left cursor-pointer",
                   activeTab === "surat"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-blue-600 text-white shadow-xs"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 shrink-0" />
-                  <span className="truncate whitespace-nowrap">1. Surat Tugas</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className={cn(
+                    "w-5 h-5 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0",
+                    activeTab === "surat" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  )}>
+                    01
+                  </span>
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate whitespace-nowrap">Surat Tugas</span>
                 </div>
                 {selectedEmployees.length > 0 && (
                   <span className={cn(
-                    "text-[11px] font-mono tabular-nums shrink-0",
-                    activeTab === "surat" ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
+                    "text-[10px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded-md shrink-0",
+                    activeTab === "surat" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
                   )}>
-                    {selectedEmployees.length} org
+                    {selectedEmployees.length}
                   </span>
                 )}
               </button>
@@ -593,20 +640,26 @@ function createEmptySuratData(): SuratData {
               <button
                 onClick={() => setActiveTab("biaya")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center justify-between rounded-lg transition-colors text-left cursor-pointer",
+                  "w-full px-2.5 py-2.5 text-xs font-semibold flex items-center justify-between rounded-xl transition-all duration-150 text-left cursor-pointer",
                   activeTab === "biaya"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-blue-600 text-white shadow-xs"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Banknote className="w-4 h-4 shrink-0" />
-                  <span className="truncate whitespace-nowrap">2. Rincian Biaya</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className={cn(
+                    "w-5 h-5 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0",
+                    activeTab === "biaya" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  )}>
+                    02
+                  </span>
+                  <Banknote className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate whitespace-nowrap">Rincian Biaya</span>
                 </div>
                 {grandTotalBiaya > 0 && (
                   <span className={cn(
-                    "text-[11px] font-mono tabular-nums shrink-0",
-                    activeTab === "biaya" ? "text-blue-100" : "text-emerald-700 dark:text-emerald-400"
+                    "text-[10px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded-md shrink-0",
+                    activeTab === "biaya" ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
                   )}>
                     {grandTotalBiaya >= 1000000 ? `${(grandTotalBiaya / 1000000).toFixed(1)}jt` : `${(grandTotalBiaya / 1000).toFixed(0)}rb`}
                   </span>
@@ -616,29 +669,35 @@ function createEmptySuratData(): SuratData {
               <button
                 onClick={() => setActiveTab("riwayat")}
                 className={cn(
-                  "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
+                  "w-full px-2.5 py-2.5 text-xs font-semibold flex items-center gap-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer",
                   activeTab === "riwayat"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-blue-600 text-white shadow-xs"
                     : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                 )}
               >
-                <History className="w-4 h-4 shrink-0" />
-                <span className="truncate whitespace-nowrap">3. Riwayat & Arsip</span>
+                <span className={cn(
+                  "w-5 h-5 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0",
+                  activeTab === "riwayat" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                )}>
+                  03
+                </span>
+                <History className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate whitespace-nowrap">Riwayat &amp; Arsip</span>
               </button>
             </div>
 
-            {/* Group 2: Master Data & Admin (Direct 1-Click Access) */}
+            {/* Group 2: Master Data & Admin */}
             {isAdminUI && (
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
-                <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 px-2.5 mb-1">
-                  Master & Pengaturan
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2.5 mb-1.5">
+                  Master &amp; Pengaturan
                 </div>
                 <button
                   onClick={() => setActiveTab("pegawai")}
                   className={cn(
-                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
+                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer",
                     activeTab === "pegawai"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                   )}
                 >
@@ -648,9 +707,9 @@ function createEmptySuratData(): SuratData {
                 <button
                   onClick={() => setActiveTab("users")}
                   className={cn(
-                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2 rounded-lg transition-colors text-left cursor-pointer",
+                    "w-full px-2.5 py-2 text-xs font-semibold flex items-center gap-2.5 rounded-xl transition-all duration-150 text-left cursor-pointer",
                     activeTab === "users"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                   )}
                 >
@@ -661,39 +720,91 @@ function createEmptySuratData(): SuratData {
             )}
 
             {/* Group 3: Alat Bantu */}
-            <div className="space-y-1 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+            <div className="space-y-1 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2.5 mb-1.5">
+                Utilitas
+              </div>
               <button
                 onClick={() => setGlobalCalcOpen(true)}
-                className="w-full px-2.5 py-2 text-xs font-medium flex items-center justify-between rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                className="w-full px-2.5 py-2 text-xs font-medium flex items-center justify-between rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span className="truncate whitespace-nowrap">Kalkulator SPPD</span>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400 shrink-0">Alt+C</span>
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200/80 shrink-0">Alt+C</kbd>
               </button>
               <button
                 onClick={() => setResetConfirmOpen(true)}
-                className="w-full px-2.5 py-2 text-xs font-medium flex items-center gap-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                className="w-full px-2.5 py-2 text-xs font-medium flex items-center gap-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4 text-slate-500 shrink-0" />
                 <span className="truncate whitespace-nowrap">Buat Surat Baru</span>
               </button>
             </div>
+
+            {/* Active Draft Summary Card */}
+            {hasDraftSummary && (
+              <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Draf Aktif</span>
+                  {activeHistoryId && (
+                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded">
+                      Arsip
+                    </span>
+                  )}
+                </div>
+                {suratData.tempatTujuan && (
+                  <div className="flex items-start gap-1.5 text-xs font-semibold text-slate-800">
+                    <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                    <span className="line-clamp-2 leading-snug">{suratData.tempatTujuan}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1 border-t border-slate-200/70">
+                  <div>
+                    <div className="text-slate-400">Personel</div>
+                    <div className="font-bold text-slate-800 tabular-nums">{selectedEmployees.length} org</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Durasi</div>
+                    <div className="font-bold text-slate-800 tabular-nums">{travelDays > 0 ? `${travelDays} hari` : "-"}</div>
+                  </div>
+                </div>
+                {grandTotalBiaya > 0 && (
+                  <div className="pt-1.5 border-t border-slate-200/70 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium">Total</span>
+                    <span className="font-mono font-bold text-emerald-700 tabular-nums">{formatCurrency(grandTotalBiaya)}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
           
           {/* User Footer Card */}
-          <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-bold bg-blue-600 text-white text-xs">
+          <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold bg-blue-600 text-white text-xs shadow-2xs">
               {(user?.username || user?.email || "U")[0].toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{user?.username || user?.email}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 capitalize truncate">{role || 'User'}</div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{user?.username || user?.email}</div>
+              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                <span className="capitalize font-medium">{role || 'User'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  {dbEngineLabel}
+                </span>
+              </div>
             </div>
             <Tooltip content="Keluar Akun">
-              <Button onClick={logout} variant="ghost" size="sm" className="w-7 h-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0">
-                <LogOut className="w-3.5 h-3.5" />
+              <Button
+                onClick={logout}
+                variant="ghost"
+                size="sm"
+                aria-label="Keluar Akun"
+                className="w-8 h-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
               </Button>
             </Tooltip>
           </div>
@@ -701,27 +812,27 @@ function createEmptySuratData(): SuratData {
       ) : null}
 
       {/* MOBILE BOTTOM NAVIGATION */}
-      <div className="md:hidden flex items-center justify-around border-t border-slate-200 dark:border-slate-800 py-1.5 px-1 bg-white dark:bg-slate-900 shrink-0 z-40 order-last">
+      <nav aria-label="Navigasi Seluler" className="md:hidden flex items-center justify-around border-t border-slate-200/90 dark:border-slate-800 py-1 px-1 bg-white dark:bg-slate-900 shrink-0 z-40 order-last shadow-[0_-1px_4px_rgba(15,23,42,0.04)]">
         <button 
           onClick={() => setActiveTab("surat")} 
-          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
-            activeTab === "surat" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
+          className={cn("flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[54px] px-2.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer", 
+            activeTab === "surat" ? "text-blue-700 bg-blue-50/90 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:text-slate-400")}
         >
           <FileText className="w-4 h-4" />
           <span>Surat</span>
         </button>
         <button 
           onClick={() => setActiveTab("biaya")} 
-          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
-            activeTab === "biaya" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
+          className={cn("flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[54px] px-2.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer", 
+            activeTab === "biaya" ? "text-blue-700 bg-blue-50/90 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:text-slate-400")}
         >
           <Banknote className="w-4 h-4" />
           <span>Biaya</span>
         </button>
         <button 
           onClick={() => setActiveTab("riwayat")} 
-          className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
-            activeTab === "riwayat" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
+          className={cn("flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[54px] px-2.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer", 
+            activeTab === "riwayat" ? "text-blue-700 bg-blue-50/90 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:text-slate-400")}
         >
           <History className="w-4 h-4" />
           <span>Riwayat</span>
@@ -729,8 +840,8 @@ function createEmptySuratData(): SuratData {
         {isAdminUI && (
           <button 
             onClick={() => setActiveTab("pegawai")} 
-            className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
-              activeTab === "pegawai" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
+            className={cn("flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[54px] px-2.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer", 
+              activeTab === "pegawai" ? "text-blue-700 bg-blue-50/90 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:text-slate-400")}
           >
             <Users className="w-4 h-4" />
             <span>Pegawai</span>
@@ -739,30 +850,31 @@ function createEmptySuratData(): SuratData {
         {isAdminUI && (
           <button 
             onClick={() => setActiveTab("users")} 
-            className={cn("flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap", 
-              activeTab === "users" ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400")}
+            className={cn("flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[54px] px-2.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer", 
+              activeTab === "users" ? "text-blue-700 bg-blue-50/90 dark:text-blue-400" : "text-slate-500 hover:text-slate-800 dark:text-slate-400")}
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Users</span>
           </button>
         )}
-      </div>
+      </nav>
 
       {/* MAIN CONTENT AREA */}
       <main className="w-full flex-1 min-h-0 flex flex-col bg-slate-50 dark:bg-slate-950 overflow-hidden">
         {/* DESKTOP TOP BAR */}
-        <header className="hidden md:flex h-12 px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 items-center justify-between gap-6 shrink-0 z-30">
+        <header className="hidden md:flex h-14 px-5 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 items-center justify-between gap-6 shrink-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              aria-label={isSidebarOpen ? "Sembunyikan Sidebar" : "Tampilkan Sidebar"}
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
               title={isSidebarOpen ? "Sembunyikan Sidebar" : "Tampilkan Sidebar"}
             >
               {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
             </button>
 
-            <div className="flex items-center gap-2 min-w-0 text-sm">
-              <h2 className="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0 text-sm">
+              <h2 className="font-bold tracking-[-0.015em] text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
                 {activeTab === "surat" && "Surat Perintah Tugas"}
                 {activeTab === "biaya" && "Rincian Biaya & Kuitansi SPPD"}
                 {activeTab === "riwayat" && "Riwayat & Arsip Dokumen"}
@@ -772,28 +884,24 @@ function createEmptySuratData(): SuratData {
               {(activeTab === "surat" || activeTab === "biaya") && (
                 <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
                   {suratData.tempatTujuan && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate max-w-[180px]">{suratData.tempatTujuan}</span>
-                    </>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium truncate max-w-[180px]">
+                      {suratData.tempatTujuan}
+                    </span>
                   )}
                   {travelDays > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums whitespace-nowrap">{travelDays} hari</span>
-                    </>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-medium tabular-nums whitespace-nowrap">
+                      {travelDays} hari
+                    </span>
                   )}
                   {selectedEmployees.length > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums whitespace-nowrap">{selectedEmployees.length} pegawai</span>
-                    </>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium tabular-nums whitespace-nowrap">
+                      {selectedEmployees.length} pegawai
+                    </span>
                   )}
                   {activeHistoryId && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-emerald-700 dark:text-emerald-400 font-medium whitespace-nowrap">Tersimpan</span>
-                    </>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 font-semibold whitespace-nowrap">
+                      Tersimpan
+                    </span>
                   )}
                 </div>
               )}
@@ -801,6 +909,10 @@ function createEmptySuratData(): SuratData {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-[11px] font-semibold text-emerald-700 mr-1">
+              <Database className="w-3 h-3" />
+              <span>{dbEngineLabel}</span>
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -815,29 +927,29 @@ function createEmptySuratData(): SuratData {
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleManualSave}
-              className="h-8 px-3 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-              title="Simpan Draf (Ctrl+S)"
-            >
-              <Save className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
-              Simpan Draf
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
               onClick={() => setResetConfirmOpen(true)}
-              className="h-8 px-3 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="h-8 px-3 text-xs whitespace-nowrap shrink-0"
             >
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
               Surat Baru
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleManualSave}
+              className="h-8 px-3.5 text-xs whitespace-nowrap shrink-0"
+              title="Simpan Draf (Ctrl+S)"
+            >
+              <Save className="w-3.5 h-3.5 mr-1.5" />
+              Simpan Draf
             </Button>
           </div>
         </header>
 
         {/* VIEW CONTAINER */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 pb-16 md:pb-4">
-          <div className="w-full h-full max-w-[1380px] mx-auto flex flex-col min-h-0 relative">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-4 pb-16 md:pb-5">
+          <div className="w-full h-full max-w-[1400px] mx-auto flex flex-col min-h-0 relative">
             <div
               className={`flex-1 min-h-0 flex flex-col w-full h-full ${activeTab === "pegawai" || activeTab === "riwayat" ? "overflow-hidden" : "overflow-y-auto"}`}
             >

@@ -410,21 +410,21 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   return (
     <div className="space-y-3 flex-1 flex flex-col min-h-0 pb-2">
       {/* Compact Top Summary & 6-Month Chart */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 shrink-0">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-4 py-3 rounded-xl md:col-span-4 flex items-center justify-between gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 px-4 py-3.5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:col-span-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Arsip Surat Tugas</div>
-            <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">{history.length}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Riwayat & rekap biaya</div>
+            <div className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5 tracking-tight">{history.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Riwayat &amp; rekap biaya</div>
           </div>
-          <div className="h-10 w-10 bg-blue-50 dark:bg-blue-900/30 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+          <div className="h-11 w-11 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 rounded-xl flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <Clock className="w-5 h-5" />
           </div>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-4 py-2.5 rounded-xl md:col-span-8 flex flex-col justify-center">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 px-4 py-3 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:col-span-8 flex flex-col justify-center">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <BarChart3 className="w-3.5 h-3.5 text-blue-500" />
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
               Statistik 6 Bulan Terakhir
             </span>
           </div>
@@ -437,11 +437,11 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                   <RechartsTooltip 
                     cursor={{fill: 'var(--color-slate-100, #f1f5f9)'}}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                    contentStyle={{ borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '12px', boxShadow: '0 4px 12px rgba(15,23,42,0.08)' }}
                   />
-                  <Bar dataKey="total" radius={[3, 3, 0, 0]} maxBarSize={32} name="Jumlah Perjalanan">
+                  <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={32} name="Jumlah Perjalanan">
                     {monthlyStats.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={index === monthlyStats.length - 1 ? "#3b82f6" : "#cbd5e1"} />
+                      <Cell key={`cell-${index}`} fill={index === monthlyStats.length - 1 ? "#2563eb" : "#cbd5e1"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -456,7 +456,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       </div>
 
       {/* Database & Cross-Device Account Sync Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 rounded-xl shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 px-4 py-2.5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] shrink-0 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <div
             className={cn(
@@ -664,20 +664,23 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
         /* View 2: Daftar Surat Disimpan */
         <>
           {/* Compact Filter & Search Bar */}
-          <div className="bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 p-3 rounded-xl border shrink-0 space-y-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
+          <div className="bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 p-3.5 rounded-2xl border shadow-[0_1px_3px_rgba(15,23,42,0.04)] shrink-0 space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
               <div className="relative sm:col-span-2 lg:col-span-4">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
+                  aria-label="Cari riwayat surat"
                   placeholder="Cari judul, no. surat, pembuat, maksud..."
-                  className="pl-8 pr-7 h-8 text-xs bg-white dark:bg-slate-900 rounded-lg"
+                  className="pl-8 pr-8 h-9 text-xs rounded-lg"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
                 {search && (
                   <button
+                    type="button"
+                    aria-label="Hapus kata kunci pencarian"
                     onClick={() => setSearch("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer rounded"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -687,7 +690,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               <div className="relative sm:col-span-1 lg:col-span-3">
                 <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
-                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-7 pr-6 text-xs cursor-pointer"
+                  aria-label="Filter berdasarkan tujuan"
+                  className="flex h-9 w-full rounded-lg border border-slate-300/90 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-6 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/25 focus-visible:border-blue-600"
                   value={selectedDestination}
                   onChange={(e) => setSelectedDestination(e.target.value)}
                 >
@@ -701,7 +705,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               <div className="relative sm:col-span-1 lg:col-span-3">
                 <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
-                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-7 pr-6 text-xs cursor-pointer"
+                  aria-label="Filter berdasarkan pegawai"
+                  className="flex h-9 w-full rounded-lg border border-slate-300/90 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-6 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/25 focus-visible:border-blue-600"
                   value={selectedEmployeeName}
                   onChange={(e) => setSelectedEmployeeName(e.target.value)}
                 >
@@ -714,7 +719,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
 
               <div className="sm:col-span-2 lg:col-span-2">
                 <select
-                  className="flex h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs cursor-pointer"
+                  aria-label="Urutkan riwayat"
+                  className="flex h-9 w-full rounded-lg border border-slate-300/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/25 focus-visible:border-blue-600"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as any)}
                 >
@@ -726,10 +732,11 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2.5">
                 <select
-                  className="h-7 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 text-xs cursor-pointer"
+                  aria-label="Filter berdasarkan bulan"
+                  className="h-8 rounded-lg border border-slate-300/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/25 focus-visible:border-blue-600"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
                 >
@@ -745,14 +752,16 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   <Calendar className="w-3.5 h-3.5 text-slate-400" />
                   <Input
                     type="date"
-                    className="h-7 text-xs px-2 py-0 bg-white dark:bg-slate-900 w-32 rounded-md"
+                    aria-label="Tanggal mulai"
+                    className="h-8 text-xs px-2 py-0 w-32 rounded-lg"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                   />
                   <span className="text-slate-400 text-[11px]">s/d</span>
                   <Input
                     type="date"
-                    className="h-7 text-xs px-2 py-0 bg-white dark:bg-slate-900 w-32 rounded-md"
+                    aria-label="Tanggal akhir"
+                    className="h-8 text-xs px-2 py-0 w-32 rounded-lg"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                   />
@@ -786,11 +795,11 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           </div>
 
           {filteredHistory.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-12 text-center bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border border-dashed rounded-2xl shrink-0">
-              <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
+            <div className="flex flex-col items-center justify-center p-12 text-center bg-white border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 border border-dashed rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.03)] shrink-0">
+              <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mb-4 border border-slate-200/70">
                 <Filter className="w-8 h-8 text-slate-400 dark:text-slate-400" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 {hasActiveFilters ? "Tidak ada surat yang sesuai dengan filter" : "Belum ada riwayat data terdeteksi"}
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md">
@@ -807,7 +816,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   variant="outline"
                   size="sm"
                   onClick={handleResetFilters}
-                  className="mt-4 text-xs h-8"
+                  className="mt-4 text-xs h-9"
                 >
                   <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                   Reset Semua Filter
@@ -820,7 +829,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                     size="sm"
                     disabled={isRestoringBackup}
                     onClick={() => restoreInputRef.current?.click()}
-                    className="mt-4 text-xs h-8 gap-1.5"
+                    className="mt-4 text-xs h-9 gap-1.5"
                   >
                     <Upload className="w-3.5 h-3.5 text-blue-600" />
                     <span>Pulihkan dari Cadangan JSON</span>
@@ -829,17 +838,17 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               )}
             </div>
           ) : (
-            <div className="bg-white/50 border-slate-200/60 dark:bg-slate-900/50 dark:border-slate-800/60 backdrop-blur-sm border rounded-2xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+            <div className="bg-white border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 border rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col flex-1 min-h-0">
               <div className="overflow-auto flex-1 relative w-full h-full">
                  <table className="w-full text-sm text-left">
-                   <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+                   <thead className="text-[11px] font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase bg-slate-50/95 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                      <tr>
-                       <th className="px-5 py-4 font-semibold w-1/4">Judul & Pembuat</th>
-                       <th className="px-5 py-4 font-semibold w-1/4">Maksud Perjalanan</th>
-                       <th className="px-5 py-4 font-semibold w-1/6">Tujuan & Durasi</th>
-                       <th className="px-5 py-4 font-semibold text-center">Pegawai</th>
-                       <th className="px-5 py-4 font-semibold text-right">Total Biaya</th>
-                       <th className="px-5 py-4 font-semibold text-center w-36">Aksi</th>
+                       <th className="px-5 py-3.5 font-bold w-1/4">Judul &amp; Pembuat</th>
+                       <th className="px-5 py-3.5 font-bold w-1/4">Maksud Perjalanan</th>
+                       <th className="px-5 py-3.5 font-bold w-1/6">Tujuan &amp; Durasi</th>
+                       <th className="px-5 py-3.5 font-bold text-center">Pegawai</th>
+                       <th className="px-5 py-3.5 font-bold text-right">Total Biaya</th>
+                       <th className="px-5 py-3.5 font-bold text-center w-36">Aksi</th>
                      </tr>
                    </thead>
                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
@@ -908,22 +917,23 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                              s/d {formatTanggal(surat.tglKembali)}
                            </div>
                          </td>
-                         <td className="px-5 py-3 align-top text-center">
-                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-100 dark:border-blue-800">
+                         <td className="px-5 py-3.5 align-top text-center">
+                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-semibold tabular-nums border border-blue-200/70 dark:border-blue-800">
                              {selectedEmps.length} Orang
                            </span>
                          </td>
-                         <td className="px-5 py-3 align-top text-right">
-                           <span className="inline-flex items-center gap-1 px-2.5 py-1 justify-end text-green-700 dark:text-green-400 text-xs font-semibold min-w-max">
+                         <td className="px-5 py-3.5 align-top text-right">
+                           <span className="inline-flex items-center gap-1 px-2 py-1 justify-end text-emerald-700 dark:text-emerald-400 text-xs font-mono font-bold tabular-nums min-w-max">
                              Rp {totalBiaya.toLocaleString("id-ID")}
                            </span>
                          </td>
-                         <td className="px-5 py-3 align-top text-center">
+                         <td className="px-5 py-3.5 align-top text-center">
                            <div className="flex items-center justify-center gap-1.5">
                              <Tooltip content="Lihat Log Perubahan">
                                <Button
                                  variant="outline"
                                  size="sm"
+                                 aria-label={`Lihat log perubahan ${item.title || "surat"}`}
                                  className="h-8 w-8 p-0 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                                  onClick={() => setSelectedItemForLog(item)}
                                >
@@ -935,6 +945,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                                <Button
                                  variant="outline"
                                  size="sm"
+                                 aria-label={`Muat dan lanjutkan ${item.title || "surat"}`}
                                  className="h-8 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 px-2.5"
                                  onClick={() => handleLoad(item)}
                                >
@@ -947,6 +958,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                                  <Button
                                    variant="ghost"
                                    size="sm"
+                                   aria-label={`Hapus riwayat ${item.title || "surat"}`}
                                    className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                                    onClick={() => handleDelete(item.id, item.title)}
                                  >

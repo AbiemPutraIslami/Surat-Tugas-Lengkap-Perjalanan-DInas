@@ -748,9 +748,9 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
   }).slice(0, 7);
 
   return (
-    <div className="space-y-3 pb-4">
+    <div className="space-y-3.5 pb-4">
       {/* Top Unified Command & Action Bar (Zero Scroll Required) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shadow-2xs">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           {onNavigateToSurat && (
             <button
@@ -886,7 +886,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       })()}
 
       {/* 1-Click Horizontal Employee Switcher Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
         {selectedEmployees.map((emp, i) => {
           const empItems = biayaMap[emp.id] || [];
           const empTotal = empItems.reduce((sum, b) => sum + (b.jumlah || 0), 0);
@@ -897,21 +897,21 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
               key={emp.id}
               type="button"
               onClick={() => setActiveEmpId(emp.id)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
                 isSelected
-                  ? "bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white"
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  ? "bg-blue-600 border-blue-600 text-white shadow-xs"
+                  : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 hover:border-slate-300 dark:hover:bg-slate-800"
               }`}
             >
-              <span className="font-mono text-[11px] opacity-70 tabular-nums">#{i + 1}</span>
+              <span className={`font-mono text-[11px] tabular-nums ${isSelected ? "text-blue-100" : "text-slate-400"}`}>#{i + 1}</span>
               <span>{emp.nama.split(',')[0]}</span>
-              <span className={`font-mono text-[11px] tabular-nums ${isSelected ? "text-slate-200" : hasData ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>
+              <span className={`font-mono text-[11px] tabular-nums ${isSelected ? "text-blue-100" : hasData ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>
                 {hasData ? `· Rp ${empTotal.toLocaleString("id-ID")}` : "· Kosong"}
               </span>
               {hasData ? (
-                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-emerald-300" : "text-emerald-600"}`} />
+                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-emerald-200" : "text-emerald-600"}`} />
               ) : (
-                <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-amber-300" : "text-amber-500"}`} />
+                <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-amber-200" : "text-amber-500"}`} />
               )}
             </button>
           );
@@ -919,7 +919,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       </div>
 
       {/* Full-Width Cost Detail Card */}
-      <Card className="bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 overflow-hidden">
+      <Card className="overflow-hidden">
         <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 space-y-0">
           <div className="min-w-0 flex-1">
             <CardTitle className="text-sm font-bold truncate">
@@ -995,7 +995,8 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                       <tr key={item.id} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-2 px-3">
                           <select 
-                            className="flex h-8 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+                            aria-label={`Kategori biaya untuk ${activeEmp.nama}`}
+                            className="flex h-8 w-full rounded-lg border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 cursor-pointer"
                             value={item.keterangan || "Lainnya"} 
                             onChange={e => updateBiaya(activeEmp.id, item.id, 'keterangan', e.target.value)}
                           >
@@ -1118,6 +1119,7 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                               <Button 
                                 type="button"
                                 variant="outline" 
+                                aria-label={`Hitung biaya ${item.keterangan || "item"} dengan kalkulator`}
                                 className={`p-0 h-8 w-8 shrink-0 border-slate-200 dark:border-slate-700 ${calcTarget?.itemId === item.id ? "bg-blue-100 border-blue-400 text-blue-700" : "bg-white text-slate-500 hover:text-blue-600"}`} 
                                 onClick={() => {
                                   setCalcTarget({
@@ -1139,7 +1141,8 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
                           <Button
                             type="button"
                             variant="ghost"
-                            className="h-7 w-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
+                            aria-label={`Hapus baris ${item.keterangan || "biaya"}`}
+                            className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
                             onClick={() => removeBiaya(activeEmp.id, item.id)}
                             title="Hapus baris"
                           >
@@ -1190,14 +1193,21 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
       </Card>
 
       {showPreviewModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" onClick={() => setShowPreviewModal(false)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4 animate-in fade-in-0 duration-150"
+          onClick={() => setShowPreviewModal(false)}
+        >
           <div 
-            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-2xl w-full p-6 text-left animate-in zoom-in-95 duration-200 border border-slate-100 dark:border-slate-800 relative max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full p-6 text-left animate-in zoom-in-95 duration-150 border border-slate-200/90 dark:border-slate-800 relative max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button 
+              type="button"
+              aria-label="Tutup ringkasan biaya"
               onClick={() => setShowPreviewModal(false)}
-              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors"
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

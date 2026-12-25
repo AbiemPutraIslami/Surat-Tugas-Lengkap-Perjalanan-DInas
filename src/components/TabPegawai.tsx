@@ -125,6 +125,15 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    if (!auditModalOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAuditModalOpen(false);
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [auditModalOpen]);
+
   const handleNipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     if (val === "-" || val.toLowerCase() === "non-pns" || val.toLowerCase() === "non pns") {
@@ -227,51 +236,51 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             
             {/* Total Pegawai */}
-            <div className="p-6 flex flex-col justify-center">
+            <div className="p-5 sm:p-6 flex flex-col justify-center">
               <div className="flex items-center gap-3 mb-2">
-                <div className="bg-blue-100 dark:bg-blue-900/40 p-2.5 rounded-lg border border-blue-200 dark:border-blue-800/50">
-                  <Users2 className="w-5 h-5 text-blue-700 dark:text-blue-400" />
+                <div className="bg-blue-50 dark:bg-blue-900/40 p-2.5 rounded-xl border border-blue-200/80 dark:border-blue-800/50">
+                  <Users2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Pegawai</h4>
-                  <div className="text-3xl font-bold text-slate-900 dark:text-slate-100">{employees.length}</div>
+                  <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Pegawai</h4>
+                  <div className="text-3xl font-extrabold font-mono tabular-nums tracking-tight text-slate-900 dark:text-slate-100">{employees.length}</div>
                 </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 ml-[52px]">Jumlah keseluruhan pegawai terdaftar</p>
             </div>
 
             {/* Total Bidang */}
-            <div className="p-6 flex flex-col justify-center">
+            <div className="p-5 sm:p-6 flex flex-col justify-center">
               <div className="flex items-center gap-3 mb-2">
-                <div className="bg-indigo-100 dark:bg-indigo-900/40 p-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800/50">
-                  <Building2 className="w-5 h-5 text-indigo-700 dark:text-indigo-400" />
+                <div className="bg-indigo-50 dark:bg-indigo-900/40 p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/50">
+                  <Building2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-medium text-slate-500 dark:text-slate-400">Bidang Aktif</h4>
-                  <div className="text-3xl font-bold text-slate-900 dark:text-slate-100">{uniqueBidang.length}</div>
+                  <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400">Bidang Aktif</h4>
+                  <div className="text-3xl font-extrabold font-mono tabular-nums tracking-tight text-slate-900 dark:text-slate-100">{uniqueBidang.length}</div>
                 </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 ml-[52px]">Divisi / bidang dengan anggota</p>
             </div>
 
             {/* Distribusi */}
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <div className="flex items-center gap-2 mb-4">
                 <BarChart3 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Distribusi Terbesar</h4>
+                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-300">Distribusi Terbesar</h4>
               </div>
               <div className="space-y-3">
                 {bidangDistribution.slice(0, 3).map(([namaBidang, count]) => (
                   <div key={namaBidang} className="flex items-center gap-3">
                     <div className="bg-slate-100 dark:bg-slate-800 flex-1 h-1.5 rounded-full overflow-hidden">
                       <div 
-                        className="h-full bg-blue-500 dark:bg-blue-400 rounded-full" 
+                        className="h-full bg-blue-600 dark:bg-blue-400 rounded-full" 
                         style={{ width: `${Math.max((count / employees.length) * 100, 5)}%` }}
                       />
                     </div>
                     <div className="flex justify-between w-[200px] text-xs">
                       <span className="text-slate-600 dark:text-slate-400 truncate pr-2" title={namaBidang}>{namaBidang}</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100 shrink-0">{count} Org</span>
+                      <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100 shrink-0">{count} Org</span>
                     </div>
                   </div>
                 ))}
@@ -285,7 +294,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0">
         <div className="lg:col-span-4 flex flex-col min-h-0">
           <Card className="shadow-sm flex flex-col min-h-0 overflow-y-auto hide-scrollbar">
             <CardHeader className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-row items-center justify-between shrink-0">
@@ -511,7 +520,8 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                         <Tooltip content="Edit Pegawai" className="inline-flex mr-1">
                           <Button
                             variant="ghost" 
-                            className="text-slate-400 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:bg-blue-900/40 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            aria-label={`Edit data ${emp.nama}`}
+                            className="text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:bg-blue-900/40 h-8 w-8 p-0 opacity-80 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 transition-all focus:opacity-100" 
                             onClick={() => handleEditClick(emp)}
                           >
                             <Pencil className="w-4 h-4" />
@@ -520,7 +530,8 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
                         <Tooltip content="Hapus Pegawai" className="inline-flex">
                           <Button 
                             variant="ghost" 
-                            className="text-slate-400 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" 
+                            aria-label={`Hapus data ${emp.nama}`}
+                            className="text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 h-8 w-8 p-0 opacity-80 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 transition-all focus:opacity-100" 
                             onClick={() => handleDelete(emp.id, emp.nama)}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -549,16 +560,20 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
 
       {/* Modal Dialog Audit Integritas Database Pegawai */}
       {auditModalOpen && auditReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px] animate-in fade-in duration-150"
+          onClick={() => setAuditModalOpen(false)}
+        >
           <div 
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
             role="dialog"
             aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -569,6 +584,7 @@ export function TabPegawai({ role, email }: { role?: string, email?: string }) {
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="Tutup dialog audit integritas"
                 className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full"
                 onClick={() => setAuditModalOpen(false)}
               >

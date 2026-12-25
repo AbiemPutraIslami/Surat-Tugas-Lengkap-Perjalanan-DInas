@@ -610,412 +610,438 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       <Toaster position="top-right" richColors closeButton />
 
       {loading && (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-3 p-4">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-          <p className="text-xs font-medium text-slate-500">
+        <div className="min-h-screen civic-portal-bg flex flex-col items-center justify-center gap-3 p-4">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/90 shadow-sm flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+          </div>
+          <p className="text-xs font-semibold text-slate-600">
             Memverifikasi sesi keamanan &amp; akses akun...
           </p>
         </div>
       )}
 
       {!loading && authStatus === "unauthenticated" && (
-        <div className="min-h-screen flex flex-col items-center justify-center overflow-y-auto bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50/40 py-8 px-4">
-          <div className="my-auto max-w-md w-full bg-white p-7 sm:p-8 rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-200/90 text-center relative z-10">
-            <div className="w-16 h-16 rounded-2xl bg-white shadow-xs border border-slate-200 p-2 flex items-center justify-center mx-auto mb-4 ring-4 ring-blue-50">
-              <img
-                src={KOMINFO_LOGO_BASE64}
-                alt="Logo Kominfo"
-                className="w-full h-full object-contain"
-              />
-            </div>
+        <div className="min-h-screen civic-portal-bg flex flex-col items-center justify-center overflow-y-auto py-8 px-4">
+          <div className="my-auto max-w-md w-full bg-white rounded-2xl shadow-xl shadow-slate-900/[0.06] border border-slate-200/90 overflow-hidden text-center relative z-10">
+            <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-blue-500 to-emerald-500" />
+            <div className="p-6 sm:p-8">
+              <div className="w-16 h-16 rounded-2xl bg-white shadow-xs border border-slate-200 p-2 flex items-center justify-center mx-auto mb-4 ring-4 ring-blue-50/90">
+                <img
+                  src={KOMINFO_LOGO_BASE64}
+                  alt="Logo Kominfo"
+                  className="w-full h-full object-contain"
+                />
+              </div>
 
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 rounded-full mb-2">
-              <Lock className="w-3 h-3" />
-              <span>Akses Terbatas &amp; Privat</span>
-            </div>
-
-            <h2 className="text-2xl font-bold text-slate-900 mb-1">SPPD Kominfo</h2>
-            <p className="text-xs text-slate-500 mb-5">
-              Sistem Informasi SPPD &amp; Surat Tugas Diskominfo Kab. Jember
-            </p>
-
-            {authError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-left space-y-2 text-xs text-red-700 leading-relaxed">
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <span>{authError}</span>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 rounded-full">
+                  <Lock className="w-3 h-3" />
+                  <span>Akses Terbatas &amp; Privat</span>
                 </div>
-                {showGoogleConfigHelp && (
-                  <div className="pt-2 border-t border-red-200/80 text-[11px] text-red-800 space-y-1">
-                    <div className="font-semibold">Cara mengaktifkan Login Google:</div>
-                    <p>
-                      1. Buat OAuth Client ID Web (Google Cloud Console) atau proyek Firebase Anda sendiri dengan provider <strong>Google</strong> aktif dan tambahkan domain{" "}
-                      <code className="bg-red-100 px-1 rounded">
-                        {typeof window !== "undefined" ? window.location.origin : ""}
-                      </code>{" "}
-                      ke Authorized Origins / Domains.
-                    </p>
-                    <p>
-                      2. Tambahkan Environment Variable{" "}
-                      <code className="bg-red-100 px-1 rounded">VITE_GOOGLE_CLIENT_ID</code> &amp;{" "}
-                      <code className="bg-red-100 px-1 rounded">GOOGLE_CLIENT_ID</code> (atau{" "}
-                      <code className="bg-red-100 px-1 rounded">VITE_FIREBASE_*</code>) di Vercel lalu redeploy.
-                    </p>
+                {dbInfo?.persistent && (
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>{dbInfo.engine === "turso" ? "Cloud DB Siap" : "SQLite Server Siap"}</span>
                   </div>
                 )}
               </div>
-            )}
 
-            {needsAdminSetup && !showFallbackLoginOnSetup ? (
-              <div className="text-left space-y-4">
-                <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5">
-                  <KeyRound className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-blue-900 mb-0.5">
-                      Aktivasi Akun Admin Pertama
+              <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-slate-900 mb-1">SPPD Kominfo</h1>
+              <p className="text-xs text-slate-500 mb-6">
+                Sistem Informasi SPPD &amp; Surat Tugas Diskominfo Kab. Jember
+              </p>
+
+              {authError && (
+                <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-left space-y-2 text-xs text-red-700 leading-relaxed">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <span>{authError}</span>
+                  </div>
+                  {showGoogleConfigHelp && (
+                    <div className="pt-2 border-t border-red-200/80 text-[11px] text-red-800 space-y-1">
+                      <div className="font-semibold">Cara mengaktifkan Login Google:</div>
+                      <p>
+                        1. Buat OAuth Client ID Web (Google Cloud Console) atau proyek Firebase Anda sendiri dengan provider <strong>Google</strong> aktif dan tambahkan domain{" "}
+                        <code className="bg-red-100 px-1 rounded">
+                          {typeof window !== "undefined" ? window.location.origin : ""}
+                        </code>{" "}
+                        ke Authorized Origins / Domains.
+                      </p>
+                      <p>
+                        2. Tambahkan Environment Variable{" "}
+                        <code className="bg-red-100 px-1 rounded">VITE_GOOGLE_CLIENT_ID</code> &amp;{" "}
+                        <code className="bg-red-100 px-1 rounded">GOOGLE_CLIENT_ID</code> (atau{" "}
+                        <code className="bg-red-100 px-1 rounded">VITE_FIREBASE_*</code>) di pengaturan secrets lalu muat ulang.
+                      </p>
                     </div>
-                    Buat username dan password Administrator utama untuk mengunci aplikasi ini dan mengaktifkan sinkronisasi template lintas PC.
-                  </div>
+                  )}
                 </div>
+              )}
 
-                <form onSubmit={handleSetupAdmin} className="space-y-3.5">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Username Admin
-                    </label>
-                    <input
-                      type="text"
-                      autoComplete="username"
-                      value={setupUsername}
-                      onChange={(e) => setSetupUsername(e.target.value)}
-                      placeholder="admin"
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
-                    />
+              {needsAdminSetup && !showFallbackLoginOnSetup ? (
+                <div className="text-left space-y-4">
+                  <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5">
+                    <KeyRound className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-bold text-blue-900 mb-0.5">
+                        Aktivasi Akun Admin Pertama
+                      </div>
+                      Buat username dan password Administrator utama untuk mengunci aplikasi ini dan mengaktifkan sinkronisasi template lintas PC.
+                    </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Password Baru
-                    </label>
-                    <div className="relative">
+                  <form onSubmit={handleSetupAdmin} className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <label htmlFor="setup-admin-username" className="text-xs font-semibold text-slate-700">
+                        Username Admin
+                      </label>
                       <input
+                        id="setup-admin-username"
+                        type="text"
+                        autoComplete="username"
+                        value={setupUsername}
+                        onChange={(e) => setSetupUsername(e.target.value)}
+                        placeholder="admin"
+                        className="w-full h-10 px-3 bg-white border border-slate-300/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 text-sm text-slate-900 transition-colors"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="setup-admin-password" className="text-xs font-semibold text-slate-700">
+                        Password Baru
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="setup-admin-password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Minimal 6 karakter"
+                          className="w-full h-10 px-3 bg-white border border-slate-300/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 pr-10 text-sm text-slate-900 transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                          className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 focus:outline-none cursor-pointer"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="setup-admin-confirm" className="text-xs font-semibold text-slate-700">
+                        Ulangi Password
+                      </label>
+                      <input
+                        id="setup-admin-confirm"
                         type={showPassword ? "text" : "password"}
                         autoComplete="new-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10 text-sm text-slate-900"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Ketik ulang password"
+                        className="w-full h-10 px-3 bg-white border border-slate-300/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 text-sm text-slate-900 transition-colors"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
                     </div>
-                  </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Ulangi Password
-                    </label>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Ketik ulang password"
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
-                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={authLoading}
+                      className="w-full h-10 text-sm font-semibold gap-2"
+                    >
+                      {authLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <UserCheck className="w-4 h-4" />
+                      )}
+                      <span>Buat Akun Admin &amp; Masuk</span>
+                    </Button>
+                  </form>
+
+                  <div className="relative my-3">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200" />
+                    </div>
+                    <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-wider">
+                      <span className="bg-white px-2.5 text-slate-400">
+                        Atau Masuk Dengan Google
+                      </span>
+                    </div>
                   </div>
 
                   <Button
-                    type="submit"
+                    type="button"
+                    variant="outline"
+                    onClick={handleGoogleAuth}
                     disabled={authLoading}
-                    className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold gap-2"
+                    className="w-full h-10 text-xs font-semibold gap-2"
                   >
-                    {authLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <UserCheck className="w-4 h-4" />
-                    )}
-                    <span>Buat Akun Admin &amp; Masuk</span>
-                  </Button>
-                </form>
-
-                <div className="relative my-3">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-slate-200" />
-                  </div>
-                  <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
-                    <span className="bg-white px-2.5 text-slate-400">
-                      Atau Masuk Dengan Google
+                    <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                        <path
+                          fill="#4285F4"
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                        />
+                      </svg>
                     </span>
-                  </div>
-                </div>
+                    <span>Masuk dengan Google</span>
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleGoogleAuth}
-                  disabled={authLoading}
-                  className="w-full h-10 bg-white hover:bg-slate-50 border-slate-300 text-slate-700 text-xs font-semibold gap-2"
-                >
-                  <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                      />
-                    </svg>
-                  </span>
-                  <span>Masuk dengan Google</span>
-                </Button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowFallbackLoginOnSetup(true);
-                    setAuthError(null);
-                  }}
-                  className="w-full text-center text-xs text-slate-500 hover:text-slate-800 pt-1"
-                >
-                  Sudah ada akun? Masuk dengan Username / Password
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="flex border-b border-slate-200 mb-4">
                   <button
                     type="button"
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition-colors ${
-                      !isRegistering
-                        ? "border-blue-600 text-blue-600"
-                        : "border-transparent text-slate-500 hover:text-slate-700"
-                    }`}
                     onClick={() => {
-                      setIsRegistering(false);
+                      setShowFallbackLoginOnSetup(true);
                       setAuthError(null);
                     }}
+                    className="w-full text-center text-xs text-slate-500 hover:text-slate-800 pt-1 cursor-pointer"
                   >
-                    Masuk
-                  </button>
-                  <button
-                    type="button"
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition-colors ${
-                      isRegistering
-                        ? "border-blue-600 text-blue-600"
-                        : "border-transparent text-slate-500 hover:text-slate-700"
-                    }`}
-                    onClick={() => {
-                      setIsRegistering(true);
-                      setAuthError(null);
-                    }}
-                  >
-                    Daftar Akun Baru
+                    Sudah ada akun? Masuk dengan Username / Password
                   </button>
                 </div>
-
-                <form onSubmit={handleServerPasswordAuth} className="space-y-3.5 text-left">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Username / Email
-                    </label>
-                    <input
-                      type="text"
-                      autoComplete="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder={isRegistering ? "nama_pegawai" : "admin atau username Anda"}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-slate-900"
-                    />
+              ) : (
+                <div>
+                  <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-5 border border-slate-200/70">
+                    <button
+                      type="button"
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                        !isRegistering
+                          ? "bg-white text-blue-700 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                      onClick={() => {
+                        setIsRegistering(false);
+                        setAuthError(null);
+                      }}
+                    >
+                      Masuk
+                    </button>
+                    <button
+                      type="button"
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                        isRegistering
+                          ? "bg-white text-blue-700 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                      onClick={() => {
+                        setIsRegistering(true);
+                        setAuthError(null);
+                      }}
+                    >
+                      Daftar Akun Baru
+                    </button>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Password
-                    </label>
-                    <div className="relative">
+                  <form onSubmit={handleServerPasswordAuth} className="space-y-3.5 text-left">
+                    <div className="space-y-1.5">
+                      <label htmlFor="auth-username" className="text-xs font-semibold text-slate-700">
+                        Username / Email
+                      </label>
                       <input
-                        type={showPassword ? "text" : "password"}
-                        autoComplete={isRegistering ? "new-password" : "current-password"}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10 text-sm text-slate-900"
+                        id="auth-username"
+                        type="text"
+                        autoComplete="username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder={isRegistering ? "nama_pegawai" : "admin atau username Anda"}
+                        className="w-full h-10 px-3 bg-white border border-slate-300/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 text-sm text-slate-900 transition-colors"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
                     </div>
-                  </div>
 
-                  {isRegistering && (
-                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
-                      Akun baru memerlukan persetujuan Administrator di menu Manajemen Pengguna sebelum dapat mengakses data pegawai &amp; dokumen SPPD.
-                    </p>
+                    <div className="space-y-1.5">
+                      <label htmlFor="auth-password" className="text-xs font-semibold text-slate-700">
+                        Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="auth-password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete={isRegistering ? "new-password" : "current-password"}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Minimal 6 karakter"
+                          className="w-full h-10 px-3 bg-white border border-slate-300/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 pr-10 text-sm text-slate-900 transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                          className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 focus:outline-none cursor-pointer"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isRegistering && (
+                      <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+                        Akun baru memerlukan persetujuan Administrator di menu Manajemen Pengguna sebelum dapat mengakses data pegawai &amp; dokumen SPPD.
+                      </p>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={authLoading}
+                      className="w-full h-10 text-sm font-semibold"
+                    >
+                      {authLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                      ) : isRegistering ? (
+                        "Daftar Akun"
+                      ) : (
+                        "Masuk"
+                      )}
+                    </Button>
+                  </form>
+
+                  {needsAdminSetup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowFallbackLoginOnSetup(false);
+                        setAuthError(null);
+                      }}
+                      className="mt-3 w-full text-center text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    >
+                      Kembali ke Aktivasi Admin Pertama
+                    </button>
                   )}
 
+                  <div className="relative my-5">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200" />
+                    </div>
+                    <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-wider">
+                      <span className="bg-white px-2.5 text-slate-400">
+                        Atau Masuk Dengan Google
+                      </span>
+                    </div>
+                  </div>
+
                   <Button
-                    type="submit"
-                    disabled={authLoading}
-                    className="w-full bg-slate-900 hover:bg-slate-800 h-10 text-sm text-white font-semibold"
-                  >
-                    {authLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-                    ) : isRegistering ? (
-                      "Daftar Akun"
-                    ) : (
-                      "Masuk"
-                    )}
-                  </Button>
-                </form>
-
-                {needsAdminSetup && (
-                  <button
                     type="button"
-                    onClick={() => {
-                      setShowFallbackLoginOnSetup(false);
-                      setAuthError(null);
-                    }}
-                    className="mt-3 w-full text-center text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    variant="outline"
+                    onClick={handleGoogleAuth}
+                    disabled={authLoading}
+                    className="w-full h-10 text-xs font-semibold gap-2"
                   >
-                    Kembali ke Aktivasi Admin Pertama
-                  </button>
-                )}
-
-                <div className="relative my-5">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-slate-200" />
-                  </div>
-                  <div className="relative flex justify-center text-[10px] font-semibold uppercase tracking-wider">
-                    <span className="bg-white px-2.5 text-slate-400">
-                      Atau Masuk Dengan Google
+                    <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                        <path
+                          fill="#4285F4"
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                        />
+                      </svg>
                     </span>
-                  </div>
+                    <span>Masuk dengan Google</span>
+                  </Button>
                 </div>
+              )}
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleGoogleAuth}
-                  disabled={authLoading}
-                  className="w-full h-10 bg-white hover:bg-slate-50 border-slate-300 text-slate-700 text-xs font-semibold gap-2"
-                >
-                  <span className="w-4 h-4 rounded-full bg-white flex items-center justify-center shrink-0">
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                      />
-                    </svg>
-                  </span>
-                  <span>Masuk dengan Google</span>
-                </Button>
-              </div>
-            )}
-
-            <p className="mt-5 text-[11px] text-slate-400 leading-relaxed">
-              Template dokumen Word, riwayat surat, dan database pegawai tersinkron aman melalui akun yang telah diotorisasi di semua laptop/PC.
-            </p>
+              <p className="mt-6 text-[11px] text-slate-400 leading-relaxed">
+                Template dokumen Word, riwayat surat, dan database pegawai tersinkron aman melalui akun yang telah diotorisasi di semua laptop/PC.
+              </p>
+            </div>
           </div>
         </div>
       )}
 
       {!loading && authStatus === "pending" && user && (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-amber-50/40 p-4">
-          <div className="max-w-md w-full bg-white p-7 sm:p-8 rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-200 text-center space-y-5">
-            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
-              <Clock className="w-7 h-7 text-amber-600" />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Verifikasi Privasi Data</span>
+        <div className="min-h-screen civic-portal-bg flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl shadow-slate-900/[0.06] border border-slate-200/90 overflow-hidden text-center">
+            <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 to-orange-500" />
+            <div className="p-7 sm:p-8 space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+                <Clock className="w-7 h-7 text-amber-600" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900">
-                Menunggu Persetujuan Admin
-              </h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Akun Anda sudah terdaftar, namun belum mendapatkan izin untuk mengakses database pegawai dan dokumen SPPD Diskominfo.
-              </p>
-            </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Akun Login Saat Ini
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Verifikasi Privasi Data</span>
+                </div>
+                <h1 className="text-xl font-bold tracking-tight text-slate-900">
+                  Menunggu Persetujuan Admin
+                </h1>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Akun Anda sudah terdaftar, namun belum mendapatkan izin untuk mengakses database pegawai dan dokumen SPPD Diskominfo.
+                </p>
               </div>
-              <div className="text-sm font-semibold text-slate-800 break-all">
-                {user.username || user.email || user.uid}
-              </div>
-              <div className="text-[11px] text-slate-500 pt-1">
-                Hubungi Administrator untuk menyetujui akun Anda melalui menu{" "}
-                <span className="font-semibold text-slate-700">Manajemen Pengguna</span>.
-              </div>
-            </div>
 
-            <div className="space-y-2.5">
-              <Button
-                type="button"
-                onClick={handleCheckApproval}
-                disabled={checkingAccess}
-                className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold gap-2"
-              >
-                {checkingAccess ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-4 h-4" />
-                )}
-                <span>Periksa Status Persetujuan</span>
-              </Button>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Akun Login Saat Ini
+                </div>
+                <div className="text-sm font-semibold text-slate-800 break-all">
+                  {user.username || user.email || user.uid}
+                </div>
+                <div className="text-[11px] text-slate-500 pt-1">
+                  Hubungi Administrator untuk menyetujui akun Anda melalui menu{" "}
+                  <span className="font-semibold text-slate-700">Manajemen Pengguna</span>.
+                </div>
+              </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleLogout}
-                className="w-full h-10 border-slate-300 text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-sm font-medium gap-2"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Keluar / Ganti Akun</span>
-              </Button>
+              <div className="space-y-2.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleCheckApproval}
+                  disabled={checkingAccess}
+                  className="w-full h-10 text-sm font-semibold gap-2"
+                >
+                  {checkingAccess ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4" />
+                  )}
+                  <span>Periksa Status Persetujuan</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleLogout}
+                  className="w-full h-10 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-sm font-medium gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Keluar / Ganti Akun</span>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

@@ -142,53 +142,54 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
     <div className="space-y-4 flex-1 flex flex-col min-h-0">
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-        <div className="bg-white/60 dark:bg-slate-900/60 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 backdrop-blur-xs flex items-center justify-between">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Aktivitas</p>
-            <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats.total}</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">{stats.total}</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
             <Clock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-4 rounded-xl border border-emerald-100 dark:border-emerald-900/40 flex items-center justify-between">
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/20 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/40 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Surat Dibuat</p>
-            <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-0.5">{stats.creates}</p>
+            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Surat Dibuat</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">{stats.creates}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
             <PlusCircle className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-blue-50/50 dark:bg-blue-950/20 p-4 rounded-xl border border-blue-100 dark:border-blue-900/40 flex items-center justify-between">
+        <div className="bg-blue-50/70 dark:bg-blue-950/20 p-4 rounded-2xl border border-blue-200/80 dark:border-blue-900/40 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Perubahan / Revisi</p>
-            <p className="text-2xl font-black text-blue-700 dark:text-blue-300 mt-0.5">{stats.updates}</p>
+            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Perubahan / Revisi</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums text-blue-800 dark:text-blue-300 mt-0.5">{stats.updates}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-400 flex items-center justify-center">
             <Edit3 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-xl border border-purple-100 dark:border-purple-900/40 flex items-center justify-between">
+        <div className="bg-purple-50/70 dark:bg-purple-950/20 p-4 rounded-2xl border border-purple-200/80 dark:border-purple-900/40 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Pengguna Aktif</p>
-            <p className="text-2xl font-black text-purple-700 dark:text-purple-300 mt-0.5">{stats.userCount}</p>
+            <p className="text-[11px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">Pengguna Aktif</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums text-purple-800 dark:text-purple-300 mt-0.5">{stats.userCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-400 flex items-center justify-center">
             <User className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/60 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] shrink-0">
         <div className="flex flex-wrap items-center gap-2.5 flex-1">
           {/* Action Filter */}
           <select
-            className="h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            aria-label="Filter berdasarkan jenis aksi"
+            className="h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300/90 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 cursor-pointer"
             value={selectedAction}
             onChange={(e) => setSelectedAction(e.target.value)}
           >
@@ -200,7 +201,8 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
 
           {/* User Filter */}
           <select
-            className="h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 max-w-[200px]"
+            aria-label="Filter berdasarkan pengguna"
+            className="h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-300/90 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 max-w-[200px] cursor-pointer"
             value={selectedUser}
             onChange={(e) => setSelectedUser(e.target.value)}
           >
@@ -214,12 +216,13 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
 
           {/* Search input */}
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
+              aria-label="Cari catatan aktivitas"
               placeholder="Cari kata kunci, email, no. surat..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9 text-xs bg-white dark:bg-slate-900"
+              className="pl-9 h-9 text-xs"
             />
           </div>
         </div>
@@ -242,11 +245,11 @@ export function ActivityLogTable({ history, onLoadHistory, currentUserEmail }: P
 
       {/* Logs Table / List */}
       {filteredLogs.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 text-center bg-white/40 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex-1">
-          <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-3">
+        <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 border border-dashed border-slate-200/90 dark:border-slate-800 rounded-2xl flex-1">
+          <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mb-3">
             <Clock className="w-6 h-6 text-slate-400" />
           </div>
-          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Tidak ada catatan aktivitas yang cocok</h4>
+          <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Tidak ada catatan aktivitas yang cocok</h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
             Setiap kali surat dibuat, diubah, atau disimpan, aktivitas akan otomatis tercatat di sini.
           </p>

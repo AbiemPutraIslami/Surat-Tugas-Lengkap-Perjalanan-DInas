@@ -508,27 +508,27 @@ export function TabSuratTugas({
       {/* Balanced 2-Column Cockpit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT: DATA SURAT TUGAS */}
-        <Card className="lg:col-span-6 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 flex flex-col">
-          <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">Data Surat Tugas</CardTitle>
+        <Card className="lg:col-span-6 flex flex-col">
+          <CardHeader className="py-3 px-5 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">Data Surat Tugas</CardTitle>
             {!isViewer && (
               <div className="relative">
-                <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1.5" onClick={() => setConfigLoadOpen(!configLoadOpen)}>
+                <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs gap-1.5" onClick={() => setConfigLoadOpen(!configLoadOpen)}>
                   <BookOpen className="w-3.5 h-3.5 text-slate-500" />
                   <span>Preset Config</span>
                 </Button>
                 {configLoadOpen && (
-                  <div className="absolute right-0 top-full mt-1 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg rounded-xl z-50 p-2.5">
-                    <div className="mb-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div className="absolute right-0 top-full mt-1.5 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl rounded-xl z-50 p-3">
+                    <div className="mb-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Simpan Config Saat Ini</div>
                       <div className="flex gap-1.5">
                         <Input 
-                          className="h-7 text-xs flex-1" 
+                          className="h-8 text-xs flex-1" 
                           placeholder="Nama preset baru..." 
                           value={newConfigName} 
                           onChange={(e) => setNewConfigName(e.target.value)} 
                         />
-                        <Button size="sm" className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white" onClick={handleSaveConfig}>
+                        <Button size="sm" variant="primary" className="h-8 px-2.5 text-xs" onClick={handleSaveConfig}>
                           Simpan
                         </Button>
                       </div>
@@ -541,12 +541,13 @@ export function TabSuratTugas({
                         configs.map(c => (
                           <div key={c.id} className="flex items-center justify-between group p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-md transition-colors">
                             <button 
+                              type="button"
                               className="text-xs text-left font-medium text-slate-700 dark:text-slate-300 flex-1 px-1 overflow-hidden text-ellipsis whitespace-nowrap cursor-pointer" 
                               onClick={() => handleLoadConfig(c)}
                             >
                               {c.name}
                             </button>
-                            <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-red-500" onClick={() => handleDeleteConfig(c.id, c.name)}>
+                            <Button variant="ghost" size="sm" aria-label={`Hapus preset ${c.name}`} className="h-7 w-7 p-0 text-slate-400 hover:text-red-500" onClick={() => handleDeleteConfig(c.id, c.name)}>
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
                           </div>
@@ -747,15 +748,15 @@ export function TabSuratTugas({
         </Card>
 
         {/* RIGHT: SEGMENTED PANEL (PEGAWAI DITUGASKAN | LAPORAN KUNJUNGAN) */}
-        <Card className="lg:col-span-6 bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 flex flex-col">
-          <CardHeader className="py-2 px-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-2 space-y-0">
-            <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
+        <Card className="lg:col-span-6 flex flex-col">
+          <CardHeader className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/70">
               <button
                 type="button"
                 onClick={() => setRightSubTab("pegawai")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                   rightSubTab === "pegawai"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                    ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 }`}
               >
@@ -764,7 +765,7 @@ export function TabSuratTugas({
               <button
                 type="button"
                 onClick={() => setRightSubTab("laporan")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                   rightSubTab === "laporan"
                     ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
@@ -839,6 +840,7 @@ export function TabSuratTugas({
                             <Tooltip content="Jadikan Ketua Tim">
                               <button
                                 type="button"
+                                aria-label={`Jadikan ${emp.nama} sebagai Ketua Tim`}
                                 onClick={() => promoteToKetua(index)}
                                 className="p-0.5 text-slate-400 hover:text-blue-600 rounded cursor-pointer"
                               >
@@ -848,6 +850,7 @@ export function TabSuratTugas({
                           )}
                           <button
                             type="button"
+                            aria-label={`Hapus ${emp.nama} dari tim`}
                             onClick={() => {
                               const next = [...selectedEmployees];
                               next.splice(index, 1);
@@ -873,18 +876,20 @@ export function TabSuratTugas({
 
                 {/* Search Input */}
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
+                    aria-label="Cari pegawai untuk ditugaskan"
                     placeholder="Cari nama, NIP, jabatan, atau bidang..."
-                    className="pl-8 pr-8 h-8 text-xs"
+                    className="pl-8 pr-8 h-9 text-xs"
                     value={searchPegawai}
                     onChange={(e) => setSearchPegawai(e.target.value)}
                   />
                   {searchPegawai && (
                     <button
                       type="button"
+                      aria-label="Hapus pencarian pegawai"
                       onClick={() => setSearchPegawai("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -970,9 +975,9 @@ export function TabSuratTugas({
             Tambah Pegawai Baru Langsung
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleQuickAddEmployee} className="space-y-3 py-2">
-          <div className="space-y-1">
-            <Label className="text-xs" requiredIndicator>Nama Lengkap & Gelar</Label>
+        <form onSubmit={handleQuickAddEmployee} className="space-y-3.5 p-6 pt-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs" requiredIndicator>Nama Lengkap &amp; Gelar</Label>
             <Input 
               required
               placeholder="Contoh: Budi Santoso, S.Kom" 
@@ -983,16 +988,16 @@ export function TabSuratTugas({
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label className="text-xs">NIP / NIK</Label>
               <Input 
                 placeholder="Contoh: 19850101... atau -" 
-                className="h-9 text-sm"
+                className="h-9 text-sm font-mono"
                 value={quickAddForm.nip}
                 onChange={e => setQuickAddForm({...quickAddForm, nip: e.target.value})}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label className="text-xs">Golongan / Ruang</Label>
               <Input 
                 placeholder="Contoh: III/a atau -" 
@@ -1003,7 +1008,7 @@ export function TabSuratTugas({
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label className="text-xs">Pangkat</Label>
               <Input 
                 placeholder="Contoh: Penata Muda" 
@@ -1012,7 +1017,7 @@ export function TabSuratTugas({
                 onChange={e => setQuickAddForm({...quickAddForm, pangkat: e.target.value})}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label className="text-xs">Jabatan</Label>
               <Input 
                 placeholder="Contoh: Staf Teknis" 
@@ -1022,7 +1027,7 @@ export function TabSuratTugas({
               />
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label className="text-xs">Bidang / Unit Kerja</Label>
             <Input 
               placeholder="Contoh: Sekretariat / Bidang Informatika" 
@@ -1031,13 +1036,13 @@ export function TabSuratTugas({
               onChange={e => setQuickAddForm({...quickAddForm, bidang: e.target.value})}
             />
           </div>
-          <DialogFooter className="pt-2 gap-2">
+          <DialogFooter className="px-0 pb-0 pt-3 mt-2 bg-transparent">
             <Button type="button" variant="outline" size="sm" onClick={() => setIsQuickAddOpen(false)}>
               Batal
             </Button>
-            <Button type="submit" size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5">
+            <Button type="submit" variant="primary" size="sm" className="gap-1.5">
               <UserPlus className="w-3.5 h-3.5" />
-              Simpan & Pilih Pegawai
+              Simpan &amp; Pilih Pegawai
             </Button>
           </DialogFooter>
         </form>

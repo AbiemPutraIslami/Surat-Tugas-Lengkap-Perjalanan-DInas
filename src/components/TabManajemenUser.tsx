@@ -278,8 +278,9 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
                   />
                   <button
                     type="button"
+                    aria-label={showNewUserPassword ? "Sembunyikan password" : "Tampilkan password"}
                     onClick={() => setShowNewUserPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
                     {showNewUserPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -288,9 +289,10 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
               <div className="sm:col-span-2 space-y-1">
                 <Label className="text-xs">Hak Akses</Label>
                 <select
+                  aria-label="Hak akses akun baru"
                   value={newUserRole}
                   onChange={(e) => setNewUserRole(e.target.value as "user" | "admin")}
-                  className="h-9 w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-md px-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="h-9 w-full bg-white border border-slate-300/90 text-slate-900 text-sm rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600 cursor-pointer"
                 >
                   <option value="user">User (Staf SPPD)</option>
                   <option value="admin">Admin</option>
@@ -299,8 +301,9 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
               <div className="sm:col-span-2">
                 <Button
                   type="submit"
+                  variant="primary"
                   disabled={creatingUser}
-                  className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold gap-1.5"
+                  className="w-full h-9 text-xs font-semibold gap-1.5"
                 >
                   {creatingUser ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -440,7 +443,7 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left text-slate-600">
-              <thead className="text-xs text-slate-700 uppercase bg-slate-50 border-b border-slate-200">
+              <thead className="text-[11px] font-bold tracking-wider text-slate-500 uppercase bg-slate-50/95 border-b border-slate-200">
                 <tr>
                   <th className="px-6 py-3.5">Username / Email</th>
                   <th className="px-6 py-3.5 w-48">Status</th>
@@ -532,7 +535,8 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
                             <Button
                               type="button"
                               variant="ghost"
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 h-7"
+                              aria-label={`Hapus pengguna ${displayLabel}`}
+                              className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 h-8 w-8"
                               onClick={() => setDeleteTarget({ id: u.id, label: displayLabel })}
                               title="Hapus Pengguna"
                             >
@@ -589,8 +593,9 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
                   />
                   <button
                     type="button"
+                    aria-label={showResetPassword ? "Sembunyikan password baru" : "Tampilkan password baru"}
                     onClick={() => setShowResetPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
                     {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -610,8 +615,8 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
               </Button>
               <Button
                 type="submit"
+                variant="primary"
                 disabled={resettingPassword}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
               >
                 {resettingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : "Simpan Password"}
               </Button>

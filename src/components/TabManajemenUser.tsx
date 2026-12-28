@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { RoleDB, AllowedEmailEntry } from "@/lib/database";
 import { ServerAPI, hasServerToken } from "@/lib/server-api";
+import { RealtimeSync } from "@/lib/realtime-sync";
 import {
   Card,
   CardHeader,
@@ -73,7 +74,12 @@ export function TabManajemenUser({ currentUserEmail }: { currentUserEmail?: stri
   useEffect(() => {
     if (isServerAuth) {
       loadServerUsers();
-      return;
+      const unsubRealtime = RealtimeSync.subscribe("users", () => {
+        loadServerUsers();
+      });
+      return () => {
+        unsubRealtime();
+      };
     }
 
     const unsubRoles = RoleDB.subscribeAll((data) => {

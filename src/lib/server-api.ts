@@ -57,6 +57,11 @@ let memoryBearerToken: string | null = null;
 let memoryServerUser: ServerUserInfo | null = null;
 let memoryServerSessionActive = false;
 
+export const CLIENT_ORIGIN_ID =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+
 export function setServerUser(user: ServerUserInfo | null) {
   memoryServerUser = user;
 }
@@ -116,6 +121,7 @@ async function apiRequest<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "X-Client-Id": CLIENT_ORIGIN_ID,
     ...(options.headers as Record<string, string> | undefined),
   };
 
@@ -330,6 +336,14 @@ export const ServerAPI = {
     apiRequest<{ deleted: boolean }>(`/api/configs/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+
+  getSyncVersion: () =>
+    apiRequest<{
+      version: number;
+      channels: Record<string, number>;
+      connectedClients?: number;
+      serverTime?: string;
+    }>("/api/sync/version", { method: "GET" }),
 
   // AI Laporan Kunjungan Kerja
   generateLaporan: (payload: {

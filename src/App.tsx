@@ -23,6 +23,8 @@ import { EmployeeDB, HistoryDB, DraftDB } from "@/lib/database";
 import { verifyAndLogEmployeeDatabaseIntegrity } from "./lib/employee-integrity";
 import { useAuth } from "./lib/AuthContext";
 import { CalculatorModal } from "./components/CalculatorModal";
+import { RealtimeSync, RealtimeStatus } from "./lib/realtime-sync";
+import { hasServerToken } from "./lib/server-api";
 
 function createEmptySuratData(): SuratData {
   const today = new Date().toISOString().split("T")[0];
@@ -57,6 +59,9 @@ function createEmptySuratData(): SuratData {
 
   export default function App() {
   const { user, role, dbInfo, logout } = useAuth();
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>(() => RealtimeSync.getStatus());
+  const lastLocalEditAtRef = React.useRef<number>(0);
+  const suppressNextDraftSaveRef = React.useRef<boolean>(false);
 
   // Enforce clean light mode
   useEffect(() => {
@@ -395,6 +400,13 @@ function createEmptySuratData(): SuratData {
   }, [activeTab, isAdminUI, suratData, selectedEmployees, biayaMap, activeHistoryId]);
 
   useEffect(() => {
+    if (suppressNextDraftSaveRef.current) {
+      suppressNextDraftSaveRef.current = false;
+      return;
+    }
+
+    lastLocalEditAtRef.current = Date.now();
+
     const performAutoSave = () => {
       // Must have some meaningful form input
       if (selectedEmployees.length === 0 && !suratData.maksudPerjalanan) return;
@@ -416,13 +428,67 @@ function createEmptySuratData(): SuratData {
       }
     };
 
-    // Auto-save debounced after 3 seconds of typing/state changes
-    const timeoutId = setTimeout(performAutoSave, 3000);
+    // Auto-save debounced after 1.5 seconds of typing/state changes for snappy real-time sync
+    const timeoutId = setTimeout(performAutoSave, 1500);
 
     return () => {
       clearTimeout(timeoutId);
     };
   }, [suratData, selectedEmployees, biayaMap, user?.uid]);
+
+  // Real-time connection & background database sync across all tabs/devices
+  useEffect(() => {
+    RealtimeSync.ensureStarted();
+    const unsubStatus = RealtimeSync.subscribeStatus(setRealtimeStatus);
+
+    if (hasServerToken()) {
+      HistoryDB.syncNow().catch(() => {});
+    }
+
+    const unsubDraft = RealtimeSync.subscribe("draft", (event) => {
+      if (!user?.uid) return;
+      // Avoid overwriting user's active typing within the last 3.5 seconds
+      if (Date.now() - lastLocalEditAtRef.current < 3500) return;
+
+      if (event.action === "delete") {
+        suppressNextDraftSaveRef.current = true;
+        setSuratData(createEmptySuratData());
+        setSelectedEmployees([]);
+        setBiayaMap({});
+        setActiveHistoryId(null);
+        return;
+      }
+
+      DraftDB.getUserDraft(user.uid)
+        .then((draft) => {
+          if (!draft) return;
+          if (Date.now() - lastLocalEditAtRef.current < 3500) return;
+          suppressNextDraftSaveRef.current = true;
+          if (draft.suratData && typeof draft.suratData === "object") {
+            setSuratData((prev) => ({ ...prev, ...draft.suratData }));
+          }
+          if (Array.isArray(draft.selectedEmployees)) {
+            setSelectedEmployees(draft.selectedEmployees);
+          }
+          if (draft.biayaMap && typeof draft.biayaMap === "object") {
+            setBiayaMap(draft.biayaMap);
+          }
+        })
+        .catch(() => {});
+    });
+
+    const unsubReconnect = RealtimeSync.onReconnect(() => {
+      if (hasServerToken()) {
+        HistoryDB.syncNow().catch(() => {});
+      }
+    });
+
+    return () => {
+      unsubStatus();
+      unsubDraft();
+      unsubReconnect();
+    };
+  }, [user?.uid]);
 
   // Restore user's cloud draft when logging in on a fresh computer/browser
   const draftHydratedForRef = React.useRef<string | null>(null);
@@ -523,6 +589,26 @@ function createEmptySuratData(): SuratData {
         : "SQLite Server"
     : "Lokal";
 
+  const isRealtimeLive = realtimeStatus.state === "live";
+  const isRealtimePolling = realtimeStatus.state === "polling";
+  const isRealtimeOffline = realtimeStatus.state === "offline";
+  const realtimeBadgeText = isRealtimeLive
+    ? `Live · ${dbEngineLabel}`
+    : isRealtimePolling
+      ? `Auto-Sync · ${dbEngineLabel}`
+      : isRealtimeOffline
+        ? "Offline · Antre Lokal"
+        : realtimeStatus.state === "reconnecting" || realtimeStatus.state === "connecting"
+          ? "Menyambungkan..."
+          : dbEngineLabel;
+  const realtimeDotClass = isRealtimeLive
+    ? "bg-emerald-500 animate-pulse"
+    : isRealtimePolling
+      ? "bg-blue-500"
+      : isRealtimeOffline
+        ? "bg-red-500"
+        : "bg-amber-500 animate-pulse";
+
   return (
     <div className="fixed inset-0 flex flex-col md:flex-row bg-slate-100/80 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
       
@@ -534,9 +620,12 @@ function createEmptySuratData(): SuratData {
           </div>
           <div className="min-w-0">
             <h1 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">SPPD Kominfo</h1>
-            <div className="flex items-center gap-1 text-[10px] font-medium text-emerald-700 leading-none">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="truncate">{dbEngineLabel}</span>
+            <div className={cn(
+              "flex items-center gap-1 text-[10px] font-medium leading-none",
+              isRealtimeLive ? "text-emerald-700" : isRealtimePolling ? "text-blue-700" : isRealtimeOffline ? "text-red-600" : "text-amber-700"
+            )}>
+              <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", realtimeDotClass)} />
+              <span className="truncate">{realtimeBadgeText}</span>
             </div>
           </div>
         </div>
@@ -790,9 +879,12 @@ function createEmptySuratData(): SuratData {
               <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400 truncate">
                 <span className="capitalize font-medium">{role || 'User'}</span>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold truncate">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  {dbEngineLabel}
+                <span className={cn(
+                  "inline-flex items-center gap-1 font-semibold truncate",
+                  isRealtimeLive ? "text-emerald-700" : isRealtimePolling ? "text-blue-700" : isRealtimeOffline ? "text-red-600" : "text-amber-700"
+                )}>
+                  <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", realtimeDotClass)} />
+                  {isRealtimeLive ? "Live Sync" : isRealtimePolling ? "Auto-Sync" : isRealtimeOffline ? "Offline" : "Sync..."}
                 </span>
               </div>
             </div>
@@ -909,10 +1001,31 @@ function createEmptySuratData(): SuratData {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-[11px] font-semibold text-emerald-700 mr-1">
+            <button
+              type="button"
+              onClick={() => RealtimeSync.reconnectNow()}
+              title={
+                isRealtimeLive
+                  ? `Tersambung real-time ke ${dbEngineLabel} (klik untuk segarkan koneksi)`
+                  : isRealtimePolling
+                    ? `Sinkronisasi otomatis aktif ke ${dbEngineLabel} (klik untuk sambungkan stream live)`
+                    : "Klik untuk menyambungkan ulang ke database server"
+              }
+              className={cn(
+                "hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold mr-1 transition-colors cursor-pointer",
+                isRealtimeLive
+                  ? "bg-emerald-50/90 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/80"
+                  : isRealtimePolling
+                    ? "bg-blue-50/90 border-blue-200/80 text-blue-700 hover:bg-blue-100/80"
+                    : isRealtimeOffline
+                      ? "bg-red-50/90 border-red-200/80 text-red-700 hover:bg-red-100/80"
+                      : "bg-amber-50/90 border-amber-200/80 text-amber-700 hover:bg-amber-100/80"
+              )}
+            >
+              <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", realtimeDotClass)} />
               <Database className="w-3 h-3" />
-              <span>{dbEngineLabel}</span>
-            </div>
+              <span>{realtimeBadgeText}</span>
+            </button>
             <Button
               type="button"
               variant="ghost"

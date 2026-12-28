@@ -356,6 +356,156 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     res.json({ status: "ok" });
   });
 
+  // --- REAL-TIME SYNC HUB (SSE + Version Polling Fallback) ---
+  type SyncChannel = "history" | "employees" | "configs" | "templates" | "draft" | "users" | "activity_logs";
+  interface RealtimeClient {
+    id: string;
+    uid: string;
+    emailKey: string;
+    role: UserRole;
+    res: Response;
+  }
+
+  const realtimeClients = new Set<RealtimeClient>();
+  let globalSyncVersion = Date.now();
+  const channelVersions: Record<SyncChannel, number> = {
+    history: globalSyncVersion,
+    employees: globalSyncVersion,
+    configs: globalSyncVersion,
+    templates: globalSyncVersion,
+    draft: globalSyncVersion,
+    users: globalSyncVersion,
+    activity_logs: globalSyncVersion,
+  };
+  const draftVersionsByAccount = new Map<string, number>();
+
+  function writeSseEvent(res: Response, eventName: string, data: Record<string, unknown>) {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {
+      // Connection closed; cleanup handled in close/error handlers
+    }
+  }
+
+  function broadcastSync(
+    channel: SyncChannel,
+    options?: {
+      action?: string;
+      id?: string;
+      actorUid?: string;
+      actorEmail?: string;
+      targetEmailKey?: string;
+      adminOnly?: boolean;
+      clientOriginId?: string;
+    }
+  ) {
+    const version = Date.now();
+    globalSyncVersion = version <= globalSyncVersion ? globalSyncVersion + 1 : version;
+
+    if (channel === "draft" && options?.targetEmailKey) {
+      draftVersionsByAccount.set(options.targetEmailKey, globalSyncVersion);
+    } else {
+      channelVersions[channel] = globalSyncVersion;
+    }
+
+    const payload = {
+      channel,
+      version: globalSyncVersion,
+      action: options?.action || "update",
+      id: options?.id || null,
+      actorEmail: options?.actorEmail || null,
+      clientOriginId: options?.clientOriginId || null,
+      timestamp: new Date().toISOString(),
+    };
+
+    for (const client of realtimeClients) {
+      if (options?.adminOnly && client.role !== "admin") continue;
+      if (channel === "draft" && options?.targetEmailKey && client.emailKey !== options.targetEmailKey) {
+        continue;
+      }
+      writeSseEvent(client.res, "sync", payload);
+    }
+  }
+
+  app.get("/api/sync/version", requireAuthorized, (req: AuthenticatedRequest, res) => {
+    const session = req.authSession!;
+    const emailKey = normalizeAccountKey(session.email || session.username, session.uid);
+    const channels: Record<string, number> = {
+      history: channelVersions.history,
+      employees: channelVersions.employees,
+      configs: channelVersions.configs,
+      templates: channelVersions.templates,
+      activity_logs: channelVersions.activity_logs,
+      draft: draftVersionsByAccount.get(emailKey) || 0,
+    };
+    if (session.role === "admin") {
+      channels.users = channelVersions.users;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      version: globalSyncVersion,
+      channels,
+      connectedClients: realtimeClients.size,
+      serverTime: new Date().toISOString(),
+    });
+  });
+
+  app.get("/api/events", requireAuthorized, (req: AuthenticatedRequest, res) => {
+    const session = req.authSession!;
+    const emailKey = normalizeAccountKey(session.email || session.username, session.uid);
+
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+
+    const client: RealtimeClient = {
+      id: crypto.randomUUID(),
+      uid: session.uid,
+      emailKey,
+      role: session.role,
+      res,
+    };
+    realtimeClients.add(client);
+
+    writeSseEvent(res, "connected", {
+      version: globalSyncVersion,
+      clientId: client.id,
+      user: session.email || session.username,
+      channels: {
+        history: channelVersions.history,
+        employees: channelVersions.employees,
+        configs: channelVersions.configs,
+        templates: channelVersions.templates,
+        activity_logs: channelVersions.activity_logs,
+        draft: draftVersionsByAccount.get(emailKey) || 0,
+        ...(session.role === "admin" ? { users: channelVersions.users } : {}),
+      },
+      connectedClients: realtimeClients.size,
+      serverTime: new Date().toISOString(),
+    });
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(`: ping ${Date.now()}\n\n`);
+      } catch {
+        clearInterval(heartbeat);
+        realtimeClients.delete(client);
+      }
+    }, 20000);
+
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      realtimeClients.delete(client);
+    };
+
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    res.on("error", cleanup);
+  });
+
   // --- AUTHENTICATION ROUTES ---
 
   app.get("/api/auth/status", async (_req, res) => {
@@ -559,6 +709,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     };
 
     await db.upsertUser(newRecord);
+    broadcastSync("users", { action: "register", id: uid, adminOnly: true });
 
     const token = signSessionToken({
       uid,
@@ -776,6 +927,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       updatedAt: now,
     };
     await db.upsertUser(record);
+    broadcastSync("users", { action: "create", id: record.id, adminOnly: true });
     return res.status(201).json({ user: toPublicUser(record) });
   });
 
@@ -808,6 +960,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
 
     target.updatedAt = new Date().toISOString();
     await db.upsertUser(target);
+    broadcastSync("users", { action: "update", id: target.id, adminOnly: true });
     return res.json({ user: toPublicUser(target) });
   });
 
@@ -820,6 +973,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
 
     const db = await getDatabase();
     await db.deleteUser(id);
+    broadcastSync("users", { action: "delete", id, adminOnly: true });
     return res.json({ deleted: true });
   });
 
@@ -855,6 +1009,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     const db = await getDatabase();
     const entry = { id, name, content, createdAt, sizeBytes };
     await db.upsertTemplate(entry);
+    broadcastSync("templates", { action: "upsert", id, clientOriginId: String(req.headers["x-client-id"] || "") });
     res.status(201).json({ template: entry });
   });
 
@@ -868,6 +1023,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     const db = await getDatabase();
     const updated = await db.renameTemplate(id, name);
     if (!updated) return res.status(404).json({ error: "Template tidak ditemukan." });
+    broadcastSync("templates", { action: "rename", id, clientOriginId: String(req.headers["x-client-id"] || "") });
     res.json({ template: updated });
   });
 
@@ -876,6 +1032,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     if (!id) return res.status(400).json({ error: "ID template tidak valid." });
     const db = await getDatabase();
     await db.deleteTemplate(id);
+    broadcastSync("templates", { action: "delete", id, clientOriginId: String(req.headers["x-client-id"] || "") });
     res.json({ deleted: true });
   });
 
@@ -893,6 +1050,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     if (!clean) return res.status(400).json({ error: "Data pegawai tidak valid." });
     const db = await getDatabase();
     await db.upsertEmployee(clean);
+    broadcastSync("employees", { action: "upsert", id: clean.id, clientOriginId: String(req.headers["x-client-id"] || "") });
     res.json({ employee: clean });
   });
 
@@ -903,6 +1061,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       .filter((x: Record<string, string> | null): x is Record<string, string> => Boolean(x));
     const db = await getDatabase();
     const count = await db.bulkUpsertEmployees(cleaned);
+    broadcastSync("employees", { action: "bulk", clientOriginId: String(req.headers["x-client-id"] || "") });
     res.json({ count });
   });
 
@@ -911,6 +1070,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     if (!id) return res.status(400).json({ error: "ID pegawai tidak valid." });
     const db = await getDatabase();
     await db.deleteEmployee(id);
+    broadcastSync("employees", { action: "delete", id, clientOriginId: String(req.headers["x-client-id"] || "") });
     res.json({ deleted: true });
   });
 
@@ -951,6 +1111,15 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       { uid: session.uid, email: session.email || session.username }
     );
     const dbInfo = await db.getInfo();
+    const clientOriginId = String(req.headers["x-client-id"] || "");
+    broadcastSync("history", {
+      action: "upsert",
+      id,
+      actorUid: session.uid,
+      actorEmail: session.email || session.username,
+      clientOriginId,
+    });
+    broadcastSync("activity_logs", { action: "update", id, clientOriginId });
     res.json({ item: savedItem, dbInfo });
   });
 
@@ -969,6 +1138,17 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       if (!id || deletedSet.has(id)) continue;
       await db.upsertHistoryItem({ ...raw, id }, actor);
       syncedCount++;
+    }
+
+    if (syncedCount > 0) {
+      const clientOriginId = String(req.headers["x-client-id"] || "");
+      broadcastSync("history", {
+        action: "sync",
+        actorUid: session.uid,
+        actorEmail: session.email || session.username,
+        clientOriginId,
+      });
+      broadcastSync("activity_logs", { action: "update", clientOriginId });
     }
 
     const latest = await db.listHistory();
@@ -1008,6 +1188,15 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       email: session.email || session.username,
       name: session.username,
     });
+    const clientOriginId = String(req.headers["x-client-id"] || "");
+    broadcastSync("history", {
+      action: "delete",
+      id,
+      actorUid: session.uid,
+      actorEmail: session.email || session.username,
+      clientOriginId,
+    });
+    broadcastSync("activity_logs", { action: "delete", id, clientOriginId });
     res.json({ deleted: true });
   });
 
@@ -1045,6 +1234,13 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       updatedAt: now,
       payload,
     });
+    broadcastSync("draft", {
+      action: "update",
+      targetEmailKey: userKey,
+      actorUid: session.uid,
+      actorEmail: session.email || session.username,
+      clientOriginId: String(req.headers["x-client-id"] || ""),
+    });
     res.json({ ok: true, updatedAt: now });
   });
 
@@ -1053,6 +1249,13 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     const session = req.authSession!;
     const userKey = normalizeAccountKey(session.email || session.username, session.uid);
     await db.deleteUserDraft(userKey);
+    broadcastSync("draft", {
+      action: "delete",
+      targetEmailKey: userKey,
+      actorUid: session.uid,
+      actorEmail: session.email || session.username,
+      clientOriginId: String(req.headers["x-client-id"] || ""),
+    });
     res.json({ deleted: true });
   });
 
@@ -1081,6 +1284,12 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       updatedAt: new Date().toISOString(),
     };
     await db.upsertConfig(entry);
+    broadcastSync("configs", {
+      action: "upsert",
+      id,
+      actorEmail: req.authSession?.email || req.authSession?.username,
+      clientOriginId: String(req.headers["x-client-id"] || ""),
+    });
     res.json({ config: entry });
   });
 
@@ -1089,6 +1298,11 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     if (!id) return res.status(400).json({ error: "ID konfigurasi tidak valid." });
     const db = await getDatabase();
     await db.deleteConfig(id);
+    broadcastSync("configs", {
+      action: "delete",
+      id,
+      clientOriginId: String(req.headers["x-client-id"] || ""),
+    });
     res.json({ deleted: true });
   });
 

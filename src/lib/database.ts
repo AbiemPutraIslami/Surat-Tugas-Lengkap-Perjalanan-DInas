@@ -28,6 +28,7 @@ import {
 } from "./employee-integrity";
 import { TemplateStorage, TemplateItem, SaveTemplateResult } from "./template-storage";
 import { ServerAPI, hasServerToken, getServerUser } from "./server-api";
+import { RealtimeSync } from "./realtime-sync";
 
 export { DEFAULT_EMPLOYEES, validateEmployeeDatabaseIntegrity, verifyAndLogEmployeeDatabaseIntegrity };
 export type { TemplateItem, SaveTemplateResult };
@@ -646,6 +647,26 @@ export const EmployeeDB = {
     };
     window.addEventListener("sppd_employees_updated", onUpdate);
 
+    const pullEmployeesFromServer = async (preferServerAuthoritative = false) => {
+      try {
+        const res = await ServerAPI.listEmployees();
+        const serverEmployees: Employee[] = Array.isArray(res.employees) ? res.employees : [];
+        if (preferServerAuthoritative && serverEmployees.length > 0) {
+          saveLocalEmployees(serverEmployees);
+          callback(serverEmployees);
+          return;
+        }
+        const consolidated = consolidateAllEmployees(getLocalEmployees(), serverEmployees);
+        saveLocalEmployees(consolidated);
+        callback(consolidated);
+        if (serverEmployees.length === 0 && consolidated.length > 0 && getServerUser()?.role === "admin") {
+          ServerAPI.bulkSaveEmployees(consolidated).catch(() => {});
+        }
+      } catch (err) {
+        console.warn("[EmployeeDB] Server sync notice:", err);
+      }
+    };
+
     const unsubDual = bindDualListener(
       () => {
         const q = query(collection(db, "employees"));
@@ -663,24 +684,25 @@ export const EmployeeDB = {
           }
         );
       },
-      async () => {
-        try {
-          const res = await ServerAPI.listEmployees();
-          const serverEmployees: Employee[] = Array.isArray(res.employees) ? res.employees : [];
-          const consolidated = consolidateAllEmployees(getLocalEmployees(), serverEmployees);
-          saveLocalEmployees(consolidated);
-          callback(consolidated);
-          if (serverEmployees.length === 0 && consolidated.length > 0 && getServerUser()?.role === "admin") {
-            ServerAPI.bulkSaveEmployees(consolidated).catch(() => {});
-          }
-        } catch (err) {
-          console.warn("[EmployeeDB] Server sync notice:", err);
-        }
-      }
+      () => pullEmployeesFromServer(false)
     );
+
+    const unsubRealtime = RealtimeSync.subscribe("employees", (event) => {
+      if (hasServerToken()) {
+        pullEmployeesFromServer(event.action === "delete" || event.action === "upsert" || event.action === "bulk").catch(() => {});
+      }
+    });
+
+    const unsubReconnect = RealtimeSync.onReconnect(() => {
+      if (hasServerToken()) {
+        pullEmployeesFromServer(true).catch(() => {});
+      }
+    });
 
     return () => {
       window.removeEventListener("sppd_employees_updated", onUpdate);
+      unsubRealtime();
+      unsubReconnect();
       unsubDual();
     };
   },
@@ -702,6 +724,7 @@ export const EmployeeDB = {
     if (hasServerToken()) {
       try {
         await ServerAPI.saveEmployee(cleanEmp);
+        RealtimeSync.emitLocal("employees", "upsert", cleanEmp.id);
       } catch (e) {
         handleFirestoreError(e, OperationType.CREATE, `api/employees/${cleanEmp.id}`);
       }
@@ -731,6 +754,7 @@ export const EmployeeDB = {
     if (hasServerToken()) {
       try {
         await ServerAPI.saveEmployee(mergedClean);
+        RealtimeSync.emitLocal("employees", "upsert", mergedClean.id);
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `api/employees/${mergedClean.id}`);
       }
@@ -756,6 +780,7 @@ export const EmployeeDB = {
     if (hasServerToken()) {
       try {
         await ServerAPI.deleteEmployee(id);
+        RealtimeSync.emitLocal("employees", "delete", id);
       } catch (e) {
         handleFirestoreError(e, OperationType.DELETE, `api/employees/${id}`);
       }
@@ -816,7 +841,9 @@ export const EmployeeDB = {
     saveLocalEmployees(finalList);
 
     if (hasServerToken()) {
-      ServerAPI.bulkSaveEmployees(sanitizedToSync).catch(() => {});
+      ServerAPI.bulkSaveEmployees(sanitizedToSync)
+        .then(() => RealtimeSync.emitLocal("employees", "bulk", null))
+        .catch(() => {});
     } else if (auth.currentUser) {
       Promise.allSettled(
         sanitizedToSync.map((emp) =>
@@ -1416,12 +1443,26 @@ export const HistoryDB = {
       }
     );
 
+    const unsubRealtimeHistory = RealtimeSync.subscribe("history", () => {
+      if (hasServerToken()) {
+        syncServerHistoryImpl(callback).catch(() => {});
+      }
+    });
+
+    const unsubReconnectHistory = RealtimeSync.onReconnect(() => {
+      if (hasServerToken()) {
+        syncServerHistoryImpl(callback).catch(() => {});
+      }
+    });
+
     return () => {
       window.removeEventListener("sppd_history_updated", onUpdate);
       if (typeof window !== "undefined") {
         window.removeEventListener("focus", onWindowFocusOrVisible);
         document.removeEventListener("visibilitychange", onWindowFocusOrVisible);
       }
+      unsubRealtimeHistory();
+      unsubReconnectHistory();
       unsubDual();
     };
   },
@@ -1515,6 +1556,7 @@ export const HistoryDB = {
           lastSyncedAt: new Date().toISOString(),
           errorMessage: null,
         });
+        RealtimeSync.emitLocal("history", "upsert", safeId);
         return { synced: true };
       } catch (e: any) {
         handleFirestoreError(e, OperationType.CREATE, `api/history/${safeId}`);
@@ -1668,6 +1710,7 @@ export const HistoryDB = {
           lastSyncedAt: new Date().toISOString(),
           errorMessage: null,
         });
+        RealtimeSync.emitLocal("history", "upsert", safeId);
         return { synced: true };
       } catch (e: any) {
         handleFirestoreError(e, OperationType.UPDATE, `api/history/${safeId}`);
@@ -1759,6 +1802,7 @@ export const HistoryDB = {
         totalRemote: updated.length,
         lastSyncedAt: new Date().toISOString(),
       });
+      RealtimeSync.emitLocal("history", "delete", id);
       return;
     }
 
@@ -2039,8 +2083,15 @@ export const ActivityLogDB = {
       }
     );
 
+    const unsubRealtimeLogs = RealtimeSync.subscribe("activity_logs", () => {
+      if (hasServerToken()) {
+        onHistoryUpdate();
+      }
+    });
+
     return () => {
       window.removeEventListener("sppd_history_updated", onHistoryUpdate);
+      unsubRealtimeLogs();
       unsubDual();
     };
   },
@@ -2088,6 +2139,7 @@ export const DraftDB = {
     if (hasServerToken()) {
       try {
         await ServerAPI.saveDraft(stripUndefined(draftPayload));
+        RealtimeSync.emitLocal("draft", "update", userId);
       } catch {}
       return;
     }
@@ -2162,6 +2214,7 @@ export const DraftDB = {
     if (hasServerToken()) {
       try {
         await ServerAPI.clearDraft();
+        RealtimeSync.emitLocal("draft", "delete", userId);
       } catch {}
       return;
     }
@@ -2261,6 +2314,56 @@ export const ConfigDB = {
     };
     window.addEventListener("sppd_configs_updated", onUpdate);
 
+    const pullConfigsFromServer = async (authoritativeDelete = false) => {
+      try {
+        const res = await ServerAPI.listConfigs();
+        const remoteConfigs: SuratConfigItem[] = Array.isArray(res.configs) ? res.configs : [];
+        const isEphemeralServer = Boolean(res.ephemeral);
+        const deletedIds = getIdSetFromStorage("sppd_deleted_config_ids");
+        const prevSyncedIds = getIdSetFromStorage("sppd_synced_config_ids");
+        const remoteIds = new Set(remoteConfigs.map((r) => r.id).filter(Boolean));
+
+        if (authoritativeDelete && !isEphemeralServer) {
+          const cleanRemote = remoteConfigs.filter((c) => c?.id && !deletedIds.has(c.id));
+          saveIdSetToStorage("sppd_synced_config_ids", new Set(cleanRemote.map((c) => c.id)));
+          saveLocalConfigs(cleanRemote);
+          callback(cleanRemote);
+          return;
+        }
+
+        const localNow = getLocalConfigs();
+        const mergedMap = new Map<string, SuratConfigItem>();
+        localNow.forEach((c) => {
+          if (!c?.id) return;
+          if (deletedIds.has(c.id)) return;
+          if (!isEphemeralServer && remoteConfigs.length > 0 && prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
+          mergedMap.set(c.id, c);
+        });
+        remoteConfigs.forEach((c) => {
+          if (c?.id && !deletedIds.has(c.id)) mergedMap.set(c.id, c);
+        });
+        const merged = Array.from(mergedMap.values());
+        if (!isEphemeralServer && remoteConfigs.length > 0) {
+          saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
+        }
+        saveLocalConfigs(merged);
+        callback(merged);
+
+        for (const loc of merged) {
+          if (
+            loc?.id &&
+            !remoteIds.has(loc.id) &&
+            !deletedIds.has(loc.id) &&
+            (isEphemeralServer || remoteConfigs.length === 0 || !prevSyncedIds.has(loc.id))
+          ) {
+            ServerAPI.saveConfig(stripUndefined(loc))
+              .then(() => addIdToStorageSet("sppd_synced_config_ids", loc.id))
+              .catch(() => {});
+          }
+        }
+      } catch {}
+    };
+
     const unsubDual = bindDualListener(
       () => {
         const q = query(collection(db, "configs"));
@@ -2297,51 +2400,25 @@ export const ConfigDB = {
           () => {}
         );
       },
-      async () => {
-        try {
-          const res = await ServerAPI.listConfigs();
-          const remoteConfigs: SuratConfigItem[] = Array.isArray(res.configs) ? res.configs : [];
-          const isEphemeralServer = Boolean(res.ephemeral);
-          const deletedIds = getIdSetFromStorage("sppd_deleted_config_ids");
-          const prevSyncedIds = getIdSetFromStorage("sppd_synced_config_ids");
-          const remoteIds = new Set(remoteConfigs.map((r) => r.id).filter(Boolean));
-
-          const localNow = getLocalConfigs();
-          const mergedMap = new Map<string, SuratConfigItem>();
-          localNow.forEach((c) => {
-            if (!c?.id) return;
-            if (deletedIds.has(c.id)) return;
-            if (!isEphemeralServer && remoteConfigs.length > 0 && prevSyncedIds.has(c.id) && !remoteIds.has(c.id)) return;
-            mergedMap.set(c.id, c);
-          });
-          remoteConfigs.forEach((c) => {
-            if (c?.id && !deletedIds.has(c.id)) mergedMap.set(c.id, c);
-          });
-          const merged = Array.from(mergedMap.values());
-          if (!isEphemeralServer && remoteConfigs.length > 0) {
-            saveIdSetToStorage("sppd_synced_config_ids", remoteIds);
-          }
-          saveLocalConfigs(merged);
-          callback(merged);
-
-          for (const loc of merged) {
-            if (
-              loc?.id &&
-              !remoteIds.has(loc.id) &&
-              !deletedIds.has(loc.id) &&
-              (isEphemeralServer || remoteConfigs.length === 0 || !prevSyncedIds.has(loc.id))
-            ) {
-              ServerAPI.saveConfig(stripUndefined(loc))
-                .then(() => addIdToStorageSet("sppd_synced_config_ids", loc.id))
-                .catch(() => {});
-            }
-          }
-        } catch {}
-      }
+      () => pullConfigsFromServer(false)
     );
+
+    const unsubRealtimeConfigs = RealtimeSync.subscribe("configs", (event) => {
+      if (hasServerToken()) {
+        pullConfigsFromServer(event.action === "delete").catch(() => {});
+      }
+    });
+
+    const unsubReconnectConfigs = RealtimeSync.onReconnect(() => {
+      if (hasServerToken()) {
+        pullConfigsFromServer(false).catch(() => {});
+      }
+    });
 
     return () => {
       window.removeEventListener("sppd_configs_updated", onUpdate);
+      unsubRealtimeConfigs();
+      unsubReconnectConfigs();
       unsubDual();
     };
   },
@@ -2364,6 +2441,7 @@ export const ConfigDB = {
       try {
         await ServerAPI.saveConfig(stripUndefined(safeConfig));
         addIdToStorageSet("sppd_synced_config_ids", safeConfig.id);
+        RealtimeSync.emitLocal("configs", "upsert", safeConfig.id);
       } catch (e) {
         handleFirestoreError(e, OperationType.WRITE, `api/configs/${safeConfig.id}`);
       }
@@ -2390,6 +2468,7 @@ export const ConfigDB = {
       try {
         await ServerAPI.deleteConfig(id);
         removeIdFromStorageSet("sppd_deleted_config_ids", id);
+        RealtimeSync.emitLocal("configs", "delete", id);
       } catch (e) {
         handleFirestoreError(e, OperationType.DELETE, `api/configs/${id}`);
       }

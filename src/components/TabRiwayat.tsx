@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { BackupDB, ConfigDB, EmployeeDB, HistoryDB, HistorySyncStatus } from "@/lib/database";
+import { RealtimeSync, RealtimeStatus } from "@/lib/realtime-sync";
 import { useAuth } from "@/lib/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
 import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2, Upload, ArchiveRestore, Database, RefreshCw, CheckCircle2, AlertTriangle, CloudOff } from "lucide-react";
@@ -34,6 +35,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const { user, dbInfo } = useAuth();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [syncStatus, setSyncStatus] = useState<HistorySyncStatus>(() => HistoryDB.getSyncStatus());
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>(() => RealtimeSync.getStatus());
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<"surat" | "logs">("surat");
   const [ownerScope, setOwnerScope] = useState<"all" | "mine">("all");
@@ -74,10 +76,14 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
     const unsubSync = HistoryDB.subscribeSyncStatus((status) => {
       setSyncStatus(status);
     });
+    const unsubRealtime = RealtimeSync.subscribeStatus((rt) => {
+      setRealtimeStatus(rt);
+    });
     HistoryDB.syncNow().catch(() => {});
     return () => {
       unsub();
       unsubSync();
+      unsubRealtime();
     };
   }, []);
 
@@ -461,33 +467,57 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           <div
             className={cn(
               "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border",
-              syncStatus.status === "error"
+              syncStatus.status === "error" || realtimeStatus.state === "offline"
                 ? "bg-red-50 border-red-200 text-red-700"
                 : syncStatus.ephemeral
                 ? "bg-amber-50 border-amber-200 text-amber-800"
+                : realtimeStatus.state === "polling"
+                ? "bg-blue-50 border-blue-200 text-blue-700"
                 : "bg-emerald-50 border-emerald-200 text-emerald-700"
             )}
           >
             {syncStatus.status === "syncing" || isManualSyncing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-            ) : syncStatus.status === "error" ? (
+            ) : syncStatus.status === "error" || realtimeStatus.state === "offline" ? (
               <CloudOff className="w-3.5 h-3.5 text-red-600" />
             ) : syncStatus.ephemeral ? (
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
             ) : (
-              <Database className="w-3.5 h-3.5 text-emerald-600" />
+              <span
+                className={cn(
+                  "w-2 h-2 rounded-full shrink-0",
+                  realtimeStatus.state === "live"
+                    ? "bg-emerald-500 animate-pulse"
+                    : realtimeStatus.state === "polling"
+                    ? "bg-blue-500"
+                    : "bg-emerald-500"
+                )}
+              />
             )}
-            <span>{syncStatus.backendLabel || dbInfo?.label || "Database Server"}</span>
+            <span>
+              {realtimeStatus.state === "live"
+                ? "Real-Time Live"
+                : realtimeStatus.state === "polling"
+                ? "Auto-Sync Aktif"
+                : realtimeStatus.state === "offline"
+                ? "Offline"
+                : "Menyambungkan..."}{" "}
+              · {syncStatus.backendLabel || dbInfo?.label || "Database Server"}
+            </span>
           </div>
 
           <div className="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-500 hidden lg:inline">
+              Perubahan tersimpan &amp; tersinkron otomatis lintas perangkat tanpa backup JSON
+            </span>
+            <span className="text-slate-300 hidden lg:inline">·</span>
             <span className="text-slate-400">Akun:</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
               {user?.username || user?.email || email || "-"}
             </span>
             {syncStatus.lastSyncedAt && (
               <span className="text-slate-400 hidden sm:inline">
-                · Sinkron:{" "}
+                ·{" "}
                 {new Date(syncStatus.lastSyncedAt).toLocaleTimeString("id-ID", {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -496,12 +526,12 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
             )}
             {syncStatus.pendingCount > 0 && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                {syncStatus.pendingCount} menunggu sinkron
+                {syncStatus.pendingCount} antre kirim otomatis
               </span>
             )}
             {syncStatus.ephemeral && (
               <span className="text-[10px] text-amber-700">
-                (Server sementara — aktifkan Turso/Upstash di env untuk sinkron permanen lintas hosting)
+                (Penyimpanan sementara — aktifkan Turso/Upstash untuk sinkron permanen lintas hosting)
               </span>
             )}
             {syncStatus.status === "error" && syncStatus.errorMessage && (
@@ -602,11 +632,11 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               variant="outline"
               size="sm"
               onClick={handleBackupJSON}
-              className="h-7 px-2.5 text-xs gap-1 border-slate-200 dark:border-slate-700 whitespace-nowrap"
-              title="Unduh file cadangan lengkap (JSON)"
+              className="h-7 px-2.5 text-xs gap-1 border-slate-200 text-slate-600 dark:border-slate-700 whitespace-nowrap"
+              title="Opsional: Unduh salinan arsip offline dalam format JSON"
             >
-              <ArchiveRestore className="w-3.5 h-3.5 text-blue-600" />
-              <span>Cadangkan JSON</span>
+              <ArchiveRestore className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden sm:inline">Arsip JSON</span>
             </Button>
             <Button
               type="button"
@@ -614,15 +644,15 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               size="sm"
               disabled={isRestoringBackup}
               onClick={() => restoreInputRef.current?.click()}
-              className="h-7 px-2.5 text-xs gap-1 border-slate-200 dark:border-slate-700 whitespace-nowrap"
-              title="Pulihkan riwayat & arsip dari file cadangan JSON"
+              className="h-7 px-2.5 text-xs gap-1 border-slate-200 text-slate-600 dark:border-slate-700 whitespace-nowrap"
+              title="Opsional: Impor file arsip JSON lama ke database real-time"
             >
               {isRestoringBackup ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
               ) : (
-                <Upload className="w-3.5 h-3.5 text-blue-600" />
+                <Upload className="w-3.5 h-3.5 text-slate-500" />
               )}
-              <span>Pulihkan JSON</span>
+              <span className="hidden sm:inline">Impor JSON</span>
             </Button>
             <Button
               type="button"
@@ -808,10 +838,10 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                     Coba sesuaikan kata kunci pencarian, filter tujuan, atau rentang tanggal perjalanan Anda.
                   </>
                 ) : (
-                  "Data riwayat akan muncul di sini setelah Anda menyimpan draf surat pada saat menyusun Rincian Biaya. Jika Anda memiliki file cadangan (.json), Anda dapat memulihkannya di sini."
+                  "Semua surat yang Anda simpan akan langsung tersinkronisasi secara real-time ke database server dan otomatis muncul di semua komputer saat masuk dengan akun yang sama."
                 )}
               </p>
-              {hasActiveFilters ? (
+              {hasActiveFilters && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -821,20 +851,6 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                   <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
                   Reset Semua Filter
                 </Button>
-              ) : (
-                isAdmin && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRestoringBackup}
-                    onClick={() => restoreInputRef.current?.click()}
-                    className="mt-4 text-xs h-9 gap-1.5"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Pulihkan dari Cadangan JSON</span>
-                  </Button>
-                )
               )}
             </div>
           ) : (

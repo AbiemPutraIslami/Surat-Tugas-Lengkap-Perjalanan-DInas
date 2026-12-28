@@ -12,6 +12,7 @@ import {
   Unsubscribe,
 } from "firebase/firestore";
 import { ServerAPI, hasServerToken } from "./server-api";
+import { RealtimeSync } from "./realtime-sync";
 
 export interface TemplateItem {
   id: string;
@@ -750,6 +751,20 @@ function ensureAuthBoundListener() {
     });
   }
 
+  RealtimeSync.subscribe("templates", () => {
+    if (hasServerToken()) {
+      syncFromServerTemplates().catch((err) => {
+        console.warn("[TemplateStorage] Realtime sync warning:", err?.message || err);
+      });
+    }
+  });
+
+  RealtimeSync.onReconnect(() => {
+    if (hasServerToken()) {
+      syncFromServerTemplates().catch(() => {});
+    }
+  });
+
   if (auth.currentUser) {
     lastBoundUid = auth.currentUser.uid;
     attachFirestoreTemplateListener();
@@ -828,6 +843,7 @@ export const TemplateStorage = {
         saveToUniqueLocalStorageKey(syncedItem);
         cachedTemplates = cachedTemplates.map((t) => (t.id === uniqueId ? syncedItem : t));
         notifySubscribers();
+        RealtimeSync.emitLocal("templates", "upsert", uniqueId);
       } catch (e: any) {
         cloudError = e?.message || "Gagal sinkron template ke Server";
         console.warn("[TemplateStorage] Server upload failed:", cloudError);
@@ -878,6 +894,7 @@ export const TemplateStorage = {
     if (hasServerToken()) {
       try {
         await ServerAPI.renameTemplate(sanitizeTemplateId(id), updated.name);
+        RealtimeSync.emitLocal("templates", "rename", id);
       } catch (e) {
         console.warn("[TemplateStorage] Failed to rename template on server:", e);
       }
@@ -908,6 +925,7 @@ export const TemplateStorage = {
     if (hasServerToken()) {
       try {
         await ServerAPI.deleteTemplate(sanitizeTemplateId(id));
+        RealtimeSync.emitLocal("templates", "delete", id);
       } catch (e) {
         console.warn("[TemplateStorage] Failed to delete template on server:", e);
       }

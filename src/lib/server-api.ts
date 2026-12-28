@@ -19,6 +19,9 @@ export interface DbStatusInfo {
   persistent: boolean;
   ephemeral: boolean;
   totalHistory?: number;
+  tursoConfigured?: boolean;
+  tursoHost?: string;
+  tursoError?: string;
 }
 
 export interface ServerAuthStatusResponse {
@@ -345,6 +348,19 @@ export const ServerAPI = {
       serverTime?: string;
       dbInfo?: DbStatusInfo;
     }>("/api/sync/version", { method: "GET" }),
+
+  getDbDiagnostics: () =>
+    apiRequest<{
+      dbInfo: DbStatusInfo;
+      turso: { configured: boolean; host?: string; error?: string };
+    }>("/api/db/diagnostics", { method: "GET" }),
+
+  retryTurso: () =>
+    apiRequest<{
+      ok: boolean;
+      dbInfo: DbStatusInfo;
+      turso: { configured: boolean; host?: string; error?: string };
+    }>("/api/db/retry-turso", { method: "POST" }),
 
   // AI Laporan Kunjungan Kerja
   generateLaporan: (payload: {

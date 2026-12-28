@@ -1044,11 +1044,15 @@ function createEmptySuratData(): SuratData {
               type="button"
               onClick={() => RealtimeSync.reconnectNow()}
               title={
-                isRealtimeLive
-                  ? `Tersambung real-time ke ${dbEngineLabel} (klik untuk segarkan koneksi)`
-                  : isRealtimePolling
-                    ? `Sinkronisasi otomatis aktif ke ${dbEngineLabel} (klik untuk sambungkan stream live)`
-                    : "Klik untuk menyambungkan ulang ke database server"
+                effectiveDbInfo?.tursoConfigured &&
+                effectiveDbInfo.engine !== "turso" &&
+                effectiveDbInfo.tursoError
+                  ? `${dbEngineLabel} aktif — Turso gagal: ${effectiveDbInfo.tursoError}`
+                  : isRealtimeLive
+                    ? `Tersambung real-time ke ${effectiveDbInfo?.label || dbEngineLabel} (klik untuk segarkan koneksi)`
+                    : isRealtimePolling
+                      ? `Sinkronisasi otomatis aktif ke ${effectiveDbInfo?.label || dbEngineLabel} (klik untuk sambungkan stream live)`
+                      : "Klik untuk menyambungkan ulang ke database server"
               }
               className={cn(
                 "hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold mr-1 transition-colors cursor-pointer",

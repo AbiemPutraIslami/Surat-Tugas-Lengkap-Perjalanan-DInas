@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { HistoryItem, SuratData, Employee, BiayaPegawaiMap } from "@/types";
 import { BackupDB, ConfigDB, EmployeeDB, HistoryDB, HistorySyncStatus } from "@/lib/database";
 import { RealtimeSync, RealtimeStatus } from "@/lib/realtime-sync";
+import { ServerAPI } from "@/lib/server-api";
 import { useAuth } from "@/lib/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Tooltip } from "./ui";
 import { Search, Clock, Trash2, ArrowRightCircle, BarChart3, FileText, Activity, User, History, MapPin, Calendar, Filter, RotateCcw, X, FileSpreadsheet, Download, Loader2, Upload, ArchiveRestore, Database, RefreshCw, CheckCircle2, AlertTriangle, CloudOff } from "lucide-react";
@@ -37,6 +38,7 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
   const [syncStatus, setSyncStatus] = useState<HistorySyncStatus>(() => HistoryDB.getSyncStatus());
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>(() => RealtimeSync.getStatus());
   const [isManualSyncing, setIsManualSyncing] = useState(false);
+  const [isRetryingTurso, setIsRetryingTurso] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<"surat" | "logs">("surat");
   const [ownerScope, setOwnerScope] = useState<"all" | "mine">("all");
   const [search, setSearch] = useState("");
@@ -102,6 +104,32 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       }
     } finally {
       setIsManualSyncing(false);
+    }
+  };
+
+  const handleRetryTurso = async () => {
+    setIsRetryingTurso(true);
+    try {
+      const res = await ServerAPI.retryTurso();
+      if (res.ok && res.dbInfo?.engine === "turso") {
+        toast.success("Terhubung ke Turso Cloud SQLite!", {
+          description: res.dbInfo.label,
+        });
+        RealtimeSync.reconnectNow();
+        await HistoryDB.syncNow();
+      } else {
+        toast.error("Koneksi Turso Belum Berhasil", {
+          description:
+            res.turso?.error ||
+            "Pastikan TURSO_DATABASE_URL dan TURSO_AUTH_TOKEN sudah benar di Secrets.",
+        });
+      }
+    } catch (err: any) {
+      toast.error("Gagal Menguji Koneksi Turso", {
+        description: err?.message || "Periksa koneksi jaringan atau konfigurasi server.",
+      });
+    } finally {
+      setIsRetryingTurso(false);
     }
   };
 
@@ -548,6 +576,13 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
                     (Penyimpanan sementara — aktifkan Turso/Upstash untuk sinkron permanen lintas hosting)
                   </span>
                 )}
+                {effectiveDbInfo?.tursoConfigured &&
+                  effectiveDbInfo.engine !== "turso" &&
+                  effectiveDbInfo.tursoError && (
+                    <span className="inline-flex items-center gap-1.5 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">
+                      <span>Turso gagal: {effectiveDbInfo.tursoError}</span>
+                    </span>
+                  )}
                 {syncStatus.status === "error" && syncStatus.errorMessage && (
                   <span className="text-[10px] text-red-600">{syncStatus.errorMessage}</span>
                 )}
@@ -581,6 +616,21 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
               Akun Saya
             </button>
           </div>
+
+          {isAdmin && effectiveDbInfo?.tursoConfigured && effectiveDbInfo.engine !== "turso" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRetryTurso}
+              disabled={isRetryingTurso}
+              className="h-7 px-2.5 text-xs gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 whitespace-nowrap"
+              title="Uji ulang koneksi ke Turso Cloud SQLite"
+            >
+              <Database className={cn("w-3.5 h-3.5", isRetryingTurso && "animate-pulse")} />
+              <span>{isRetryingTurso ? "Menghubungkan..." : "Sambung Turso"}</span>
+            </Button>
+          )}
 
           <Button
             type="button"

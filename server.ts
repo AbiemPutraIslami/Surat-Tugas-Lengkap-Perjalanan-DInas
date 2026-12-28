@@ -18,7 +18,12 @@ import {
   verifyPasswordHash,
   verifySessionToken,
 } from "./server-store.js";
-import { getDatabase, normalizeAccountKey } from "./server-db.js";
+import {
+  getDatabase,
+  getTursoDiagnostics,
+  normalizeAccountKey,
+  resetDatabaseConnection,
+} from "./server-db.js";
 
 interface AuthenticatedRequest extends Request {
   authSession?: SessionPayload;
@@ -538,6 +543,67 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
       dbInfo,
       googleClientId: getConfiguredGoogleClientId() || undefined,
     });
+  });
+
+  app.get("/api/db/diagnostics", requireAdmin, async (_req, res) => {
+    const db = await getDatabase();
+    const dbInfo = await db.getInfo();
+    const turso = getTursoDiagnostics();
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      dbInfo,
+      turso,
+    });
+  });
+
+  app.post("/api/db/retry-turso", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      resetDatabaseConnection();
+      const db = await getDatabase();
+      const dbInfo = await db.getInfo();
+      const actor = req.authSession;
+      const clientOriginId =
+        typeof req.headers["x-client-id"] === "string" ? req.headers["x-client-id"] : undefined;
+
+      if (dbInfo.engine === "turso") {
+        broadcastSync("history", {
+          action: "reconnect-sync",
+          actorUid: actor?.uid,
+          actorEmail: actor?.email,
+          clientOriginId,
+        });
+        broadcastSync("employees", {
+          action: "reconnect-sync",
+          actorUid: actor?.uid,
+          actorEmail: actor?.email,
+          clientOriginId,
+        });
+        broadcastSync("configs", {
+          action: "reconnect-sync",
+          actorUid: actor?.uid,
+          actorEmail: actor?.email,
+          clientOriginId,
+        });
+        broadcastSync("templates", {
+          action: "reconnect-sync",
+          actorUid: actor?.uid,
+          actorEmail: actor?.email,
+          clientOriginId,
+        });
+      }
+
+      return res.json({
+        ok: dbInfo.engine === "turso",
+        dbInfo,
+        turso: getTursoDiagnostics(),
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        ok: false,
+        error: err?.message || "Gagal menyambungkan ulang ke Turso.",
+        turso: getTursoDiagnostics(),
+      });
+    }
   });
 
   // First-run one-time admin claim route (locked once claimed or ADMIN_PASSCODE is configured)

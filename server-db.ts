@@ -12,6 +12,9 @@ export interface DatabaseStatusInfo {
   persistent: boolean;
   ephemeral: boolean;
   totalHistory?: number;
+  tursoConfigured?: boolean;
+  tursoHost?: string;
+  tursoError?: string;
 }
 
 export interface StoredHistoryRecord {
@@ -946,18 +949,237 @@ async function migrateLegacyJsonToAdapter(dir: string, adapter: DbAdapter) {
 
 // ---------- 2. Turso / LibSQL Cloud HTTP Driver ----------
 
-async function createTursoAdapter(): Promise<DbAdapter | null> {
-  const cleanEnv = (v?: string) => (v || "").trim().replace(/^["']|["']$/g, "").trim();
-  const rawUrl = cleanEnv(process.env.TURSO_DATABASE_URL);
-  const authToken = cleanEnv(process.env.TURSO_AUTH_TOKEN);
-  if (!rawUrl || !authToken) return null;
+interface TursoMetaState {
+  configured: boolean;
+  host?: string;
+  error?: string;
+}
 
-  const httpBase = rawUrl.replace(/^libsql:\/\//i, "https://").replace(/\/+$/, "");
+let lastTursoMeta: TursoMetaState = { configured: false };
+
+function cleanEnvValue(v?: string): string {
+  return (v || "").trim().replace(/^["']|["']$/g, "").trim();
+}
+
+export function normalizeTursoHttpBase(rawUrl: string): { httpBase: string; host: string } | null {
+  let cleaned = cleanEnvValue(rawUrl);
+  if (!cleaned) return null;
+
+  // Reject dashboard links like https://app.turso.tech/... since they are not libSQL endpoints
+  if (/^https?:\/\/app\.turso\.tech(\/|$)/i.test(cleaned)) {
+    return null;
+  }
+
+  if (/^libsql:\/\//i.test(cleaned)) {
+    cleaned = cleaned.replace(/^libsql:\/\//i, "https://");
+  } else if (/^turso:\/\//i.test(cleaned)) {
+    cleaned = cleaned.replace(/^turso:\/\//i, "https://");
+  } else if (/^wss:\/\//i.test(cleaned)) {
+    cleaned = cleaned.replace(/^wss:\/\//i, "https://");
+  } else if (!/^https?:\/\//i.test(cleaned)) {
+    cleaned = `https://${cleaned}`;
+  }
+
+  cleaned = cleaned.replace(/\/v2\/pipeline\/?$/i, "").replace(/\/+$/, "");
+
+  try {
+    const parsed = new URL(cleaned);
+    if (!parsed.hostname || !parsed.hostname.includes(".")) return null;
+    const base = `${parsed.protocol}//${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "")}`;
+    return { httpBase: base, host: parsed.host };
+  } catch {
+    return null;
+  }
+}
+
+async function migrateLocalSqliteToTurso(tursoAdapter: DbAdapter): Promise<void> {
+  try {
+    const localSqlitePath = path.resolve(LOCAL_DATA_DIR, "sppd.db");
+    if (!fs.existsSync(localSqlitePath)) return;
+
+    const sqliteMod: any = await import("node:sqlite");
+    const DatabaseSync = sqliteMod.DatabaseSync;
+    if (!DatabaseSync) return;
+
+    const localDb = new DatabaseSync(localSqlitePath, { readOnly: true });
+    try {
+      const readRows = (sql: string): SqlRow[] => {
+        try {
+          return (localDb.prepare(sql).all() as SqlRow[]) || [];
+        } catch {
+          return [];
+        }
+      };
+
+      const remoteUsers = await tursoAdapter.listUsers();
+      if (remoteUsers.length === 0) {
+        const localUsers = readRows(
+          "SELECT id, username, email, role, password_hash, created_at, updated_at FROM users"
+        );
+        for (const r of localUsers) {
+          if (r.id && r.email && r.password_hash) {
+            await tursoAdapter.upsertUser({
+              id: String(r.id),
+              username: String(r.username || r.email),
+              email: String(r.email),
+              role: (r.role === "admin" || r.role === "user" ? r.role : "viewer") as ServerUserRecord["role"],
+              passwordHash: String(r.password_hash),
+              createdAt: String(r.created_at || new Date().toISOString()),
+              ...(r.updated_at ? { updatedAt: String(r.updated_at) } : {}),
+            });
+          }
+        }
+      }
+
+      const remoteEmps = await tursoAdapter.listEmployees();
+      if (remoteEmps.length === 0) {
+        const localEmps = readRows(
+          "SELECT id, nama, nip, pangkat, golongan, jabatan, bidang FROM employees"
+        );
+        if (localEmps.length > 0) {
+          await tursoAdapter.bulkUpsertEmployees(localEmps);
+        }
+      }
+
+      const remoteHist = await tursoAdapter.listHistory();
+      if (remoteHist.items.length === 0 && remoteHist.deletedIds.length === 0) {
+        const localHist = readRows(
+          "SELECT id, owner_uid, owner_email, created_at, deleted_at, payload_json FROM history_documents WHERE deleted_at IS NULL"
+        );
+        for (const r of localHist) {
+          if (!r.id || !r.payload_json) continue;
+          try {
+            const payload = JSON.parse(String(r.payload_json));
+            await tursoAdapter.upsertHistoryItem(
+              {
+                ...payload,
+                id: String(r.id),
+                ownerUid: r.owner_uid ? String(r.owner_uid) : payload.ownerUid,
+                ownerEmail: r.owner_email ? String(r.owner_email) : payload.ownerEmail,
+                createdAt: String(r.created_at || payload.createdAt || new Date().toISOString()),
+              },
+              {
+                uid: String(r.owner_uid || "migrated"),
+                email: String(r.owner_email || payload.createdBy?.email || "admin@sppd.local"),
+              }
+            );
+          } catch {}
+        }
+      }
+
+      const remoteConfigs = await tursoAdapter.listConfigs();
+      if (remoteConfigs.length === 0) {
+        const localConfigs = readRows(
+          "SELECT id, name, owner_email, surat_data_json, updated_at FROM configs"
+        );
+        for (const r of localConfigs) {
+          if (!r.id || !r.name || !r.surat_data_json) continue;
+          try {
+            await tursoAdapter.upsertConfig({
+              id: String(r.id),
+              name: String(r.name),
+              ownerEmail: String(r.owner_email || ""),
+              suratData: JSON.parse(String(r.surat_data_json)),
+              updatedAt: String(r.updated_at || new Date().toISOString()),
+            });
+          } catch {}
+        }
+      }
+
+      const remoteTpls = await tursoAdapter.listTemplates();
+      if (remoteTpls.length === 0) {
+        const localTpls = readRows(
+          "SELECT id, name, content, created_at, size_bytes FROM templates"
+        );
+        for (const r of localTpls) {
+          if (!r.id || !r.name || !r.content) continue;
+          await tursoAdapter.upsertTemplate({
+            id: String(r.id),
+            name: String(r.name),
+            content: String(r.content),
+            createdAt: String(r.created_at || new Date().toISOString()),
+            sizeBytes: Number(r.size_bytes || 0),
+          });
+        }
+      }
+    } finally {
+      try {
+        localDb.close?.();
+      } catch {}
+    }
+  } catch (err) {
+    console.warn("[DB] Local SQLite -> Turso migration notice:", err);
+  }
+}
+
+async function createTursoAdapter(): Promise<DbAdapter | null> {
+  const rawDbUrlFallback = cleanEnvValue(process.env.DATABASE_URL);
+  const looksLikeTursoFallback =
+    rawDbUrlFallback &&
+    (/^(libsql|turso):\/\//i.test(rawDbUrlFallback) || /turso\.io/i.test(rawDbUrlFallback));
+
+  const rawUrl = cleanEnvValue(
+    process.env.TURSO_DATABASE_URL ||
+      process.env.TURSO_URL ||
+      process.env.TURSO_DB_URL ||
+      process.env.LIBSQL_URL ||
+      process.env.LIBSQL_DATABASE_URL ||
+      (looksLikeTursoFallback ? rawDbUrlFallback : "")
+  );
+  const authToken = cleanEnvValue(
+    process.env.TURSO_AUTH_TOKEN ||
+      process.env.TURSO_TOKEN ||
+      process.env.LIBSQL_AUTH_TOKEN
+  );
+
+  if (!rawUrl && !authToken) {
+    lastTursoMeta = { configured: false };
+    return null;
+  }
+
+  if (!rawUrl || !authToken) {
+    lastTursoMeta = {
+      configured: true,
+      error: !rawUrl
+        ? "TURSO_DATABASE_URL belum diisi di Secrets (contoh: libsql://nama-db-org.region.turso.io)."
+        : "TURSO_AUTH_TOKEN belum diisi di Secrets.",
+    };
+    console.info("[DB] Turso pending configuration:", lastTursoMeta.error);
+    return null;
+  }
+
+  if (
+    /^eyJ[a-zA-Z0-9_-]+\./.test(rawUrl) &&
+    (/^(libsql|turso|wss?|https?):\/\//i.test(authToken) || /turso\.io/i.test(authToken))
+  ) {
+    lastTursoMeta = {
+      configured: true,
+      error: "Nilai TURSO_DATABASE_URL dan TURSO_AUTH_TOKEN tampak tertukar. Tukar kembali di panel Secrets.",
+    };
+    console.info("[DB] Turso config notice:", lastTursoMeta.error);
+    return null;
+  }
+
+  const normalized = normalizeTursoHttpBase(rawUrl);
+  if (!normalized) {
+    const isDashboardUrl = /^https?:\/\/app\.turso\.tech/i.test(rawUrl);
+    lastTursoMeta = {
+      configured: true,
+      error: isDashboardUrl
+        ? "URL yang diisi adalah link dashboard app.turso.tech. Gunakan Database URL berawalan libsql:// dari database Turso Anda."
+        : "Format TURSO_DATABASE_URL tidak valid (contoh: libsql://nama-db-kamaaru.aws-ap-southeast-1.turso.io).",
+    };
+    throw new Error(lastTursoMeta.error);
+  }
+
+  const { httpBase, host } = normalized;
+  lastTursoMeta = { configured: true, host };
   const pipelineUrl = `${httpBase}/v2/pipeline`;
 
   function toHranaArg(v: string | number | null) {
     if (v === null || v === undefined) return { type: "null" };
     if (typeof v === "number") {
+      if (!Number.isFinite(v)) return { type: "null" };
       return Number.isInteger(v) ? { type: "integer", value: String(v) } : { type: "float", value: v };
     }
     return { type: "text", value: String(v) };
@@ -966,23 +1188,43 @@ async function createTursoAdapter(): Promise<DbAdapter | null> {
   async function executePipeline(
     queries: Array<{ sql: string; params?: Array<string | number | null> }>
   ): Promise<SqlRow[][]> {
-    const res = await fetch(pipelineUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        requests: [
-          ...queries.map((q) => ({
-            type: "execute",
-            stmt: { sql: q.sql, args: (q.params || []).map(toHranaArg) },
-          })),
-          { type: "close" },
-        ],
-      }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    let res: Response;
+    try {
+      res = await fetch(pipelineUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          requests: [
+            ...queries.map((q) => ({
+              type: "execute",
+              stmt: { sql: q.sql, args: (q.params || []).map(toHranaArg) },
+            })),
+            { type: "close" },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } catch (fetchErr: any) {
+      if (fetchErr?.name === "AbortError") {
+        throw new Error(`Koneksi ke Turso (${host}) timeout setelah 12 detik.`);
+      }
+      throw new Error(`Gagal menghubungi Turso (${host}): ${fetchErr?.message || "Kesalahan jaringan"}`);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
     if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("TURSO_AUTH_TOKEN tidak valid atau kedaluwarsa (HTTP " + res.status + ").");
+      }
+      if (res.status === 404) {
+        throw new Error(`Database Turso (${host}) tidak ditemukan — periksa TURSO_DATABASE_URL (HTTP 404).`);
+      }
       const errText = await res.text().catch(() => "");
       throw new Error(`Turso HTTP error ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ""}`);
     }
@@ -1020,7 +1262,7 @@ async function createTursoAdapter(): Promise<DbAdapter | null> {
 
   const driver: SqlDriver = {
     engine: "turso",
-    label: "Turso Cloud SQLite",
+    label: `Turso Cloud SQLite (${host})`,
     persistent: true,
     async execBatch(stmts) {
       if (stmts.length === 0) return;
@@ -1045,7 +1287,10 @@ async function createTursoAdapter(): Promise<DbAdapter | null> {
   };
 
   await driver.execBatch(SQL_INIT_STATEMENTS);
-  return createSqlBackedAdapter(driver);
+  const adapter = createSqlBackedAdapter(driver);
+  await migrateLocalSqliteToTurso(adapter);
+  lastTursoMeta = { configured: true, host, error: undefined };
+  return adapter;
 }
 
 // ---------- 3. Upstash Redis / Vercel KV REST Adapter ----------
@@ -1470,7 +1715,31 @@ function createJsonFallbackAdapter(): DbAdapter {
   };
 }
 
+function wrapAdapterWithTursoMeta(adapter: DbAdapter): DbAdapter {
+  const originalGetInfo = adapter.getInfo.bind(adapter);
+  return {
+    ...adapter,
+    async getInfo(): Promise<DatabaseStatusInfo> {
+      const info = await originalGetInfo();
+      return {
+        ...info,
+        tursoConfigured: lastTursoMeta.configured,
+        ...(lastTursoMeta.host ? { tursoHost: lastTursoMeta.host } : {}),
+        ...(lastTursoMeta.error && info.engine !== "turso" ? { tursoError: lastTursoMeta.error } : {}),
+      };
+    },
+  };
+}
+
 let dbPromise: Promise<DbAdapter> | null = null;
+
+export function resetDatabaseConnection(): void {
+  dbPromise = null;
+}
+
+export function getTursoDiagnostics(): TursoMetaState {
+  return { ...lastTursoMeta };
+}
 
 export function getDatabase(): Promise<DbAdapter> {
   if (!dbPromise) {
@@ -1479,17 +1748,23 @@ export function getDatabase(): Promise<DbAdapter> {
         const turso = await createTursoAdapter();
         if (turso) {
           console.log("[DB] Active backend: Turso Cloud SQLite");
-          return turso;
+          return wrapAdapterWithTursoMeta(turso);
         }
-      } catch (err) {
-        console.warn("[DB] Turso init failed:", err);
+      } catch (err: any) {
+        const message = err?.message || "Gagal terhubung ke Turso Cloud SQLite.";
+        lastTursoMeta = {
+          ...lastTursoMeta,
+          configured: true,
+          error: message,
+        };
+        console.warn("[DB] Turso init failed:", message);
       }
 
       try {
         const upstash = await createUpstashAdapter();
         if (upstash) {
           console.log("[DB] Active backend: Upstash Redis / Vercel KV");
-          return upstash;
+          return wrapAdapterWithTursoMeta(upstash);
         }
       } catch (err) {
         console.warn("[DB] Upstash init failed:", err);
@@ -1498,11 +1773,11 @@ export function getDatabase(): Promise<DbAdapter> {
       const sqlite = await createLocalSqliteAdapter();
       if (sqlite) {
         console.log("[DB] Active backend: Local SQLite (node:sqlite)");
-        return sqlite;
+        return wrapAdapterWithTursoMeta(sqlite);
       }
 
       console.log("[DB] Active backend: JSON Store Fallback");
-      return createJsonFallbackAdapter();
+      return wrapAdapterWithTursoMeta(createJsonFallbackAdapter());
     })();
   }
   return dbPromise;

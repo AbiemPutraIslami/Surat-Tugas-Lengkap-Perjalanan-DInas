@@ -427,7 +427,16 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     }
   }
 
-  app.get("/api/sync/version", requireAuthorized, (req: AuthenticatedRequest, res) => {
+  async function safeGetDbInfo() {
+    try {
+      const db = await getDatabase();
+      return await db.getInfo();
+    } catch {
+      return undefined;
+    }
+  }
+
+  app.get("/api/sync/version", requireAuthorized, async (req: AuthenticatedRequest, res) => {
     const session = req.authSession!;
     const emailKey = normalizeAccountKey(session.email || session.username, session.uid);
     const channels: Record<string, number> = {
@@ -441,16 +450,18 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     if (session.role === "admin") {
       channels.users = channelVersions.users;
     }
+    const dbInfo = await safeGetDbInfo();
     res.setHeader("Cache-Control", "no-store");
     res.json({
       version: globalSyncVersion,
       channels,
       connectedClients: realtimeClients.size,
       serverTime: new Date().toISOString(),
+      ...(dbInfo ? { dbInfo } : {}),
     });
   });
 
-  app.get("/api/events", requireAuthorized, (req: AuthenticatedRequest, res) => {
+  app.get("/api/events", requireAuthorized, async (req: AuthenticatedRequest, res) => {
     const session = req.authSession!;
     const emailKey = normalizeAccountKey(session.email || session.username, session.uid);
 
@@ -470,23 +481,6 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     };
     realtimeClients.add(client);
 
-    writeSseEvent(res, "connected", {
-      version: globalSyncVersion,
-      clientId: client.id,
-      user: session.email || session.username,
-      channels: {
-        history: channelVersions.history,
-        employees: channelVersions.employees,
-        configs: channelVersions.configs,
-        templates: channelVersions.templates,
-        activity_logs: channelVersions.activity_logs,
-        draft: draftVersionsByAccount.get(emailKey) || 0,
-        ...(session.role === "admin" ? { users: channelVersions.users } : {}),
-      },
-      connectedClients: realtimeClients.size,
-      serverTime: new Date().toISOString(),
-    });
-
     const heartbeat = setInterval(() => {
       try {
         res.write(`: ping ${Date.now()}\n\n`);
@@ -504,6 +498,30 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     req.on("close", cleanup);
     res.on("close", cleanup);
     res.on("error", cleanup);
+
+    const dbInfo = await safeGetDbInfo();
+    if (res.writableEnded || res.destroyed) {
+      cleanup();
+      return;
+    }
+
+    writeSseEvent(res, "connected", {
+      version: globalSyncVersion,
+      clientId: client.id,
+      user: session.email || session.username,
+      channels: {
+        history: channelVersions.history,
+        employees: channelVersions.employees,
+        configs: channelVersions.configs,
+        templates: channelVersions.templates,
+        activity_logs: channelVersions.activity_logs,
+        draft: draftVersionsByAccount.get(emailKey) || 0,
+        ...(session.role === "admin" ? { users: channelVersions.users } : {}),
+      },
+      connectedClients: realtimeClients.size,
+      serverTime: new Date().toISOString(),
+      ...(dbInfo ? { dbInfo } : {}),
+    });
   });
 
   // --- AUTHENTICATION ROUTES ---
@@ -868,9 +886,10 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
     return res.json({ ok: true });
   });
 
-  app.get("/api/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
+  app.get("/api/auth/me", requireAuth, async (req: AuthenticatedRequest, res) => {
     const s = req.authSession!;
     const status = s.role === "admin" || s.role === "user" ? "authorized" : "pending";
+    const dbInfo = await safeGetDbInfo();
     return res.json({
       status,
       user: {
@@ -880,6 +899,7 @@ export async function createServerApp(options?: { enableFrontend?: boolean }) {
         displayName: s.uid === "admin-env" ? "Administrator" : s.username,
         role: s.role,
       },
+      ...(dbInfo ? { dbInfo } : {}),
     });
   });
 

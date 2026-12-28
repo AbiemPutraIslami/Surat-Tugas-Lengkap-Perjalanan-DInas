@@ -462,83 +462,97 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
       </div>
 
       {/* Database & Cross-Device Account Sync Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 px-4 py-2.5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] shrink-0 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border",
-              syncStatus.status === "error" || realtimeStatus.state === "offline"
-                ? "bg-red-50 border-red-200 text-red-700"
-                : syncStatus.ephemeral
-                ? "bg-amber-50 border-amber-200 text-amber-800"
-                : realtimeStatus.state === "polling"
-                ? "bg-blue-50 border-blue-200 text-blue-700"
-                : "bg-emerald-50 border-emerald-200 text-emerald-700"
-            )}
-          >
-            {syncStatus.status === "syncing" || isManualSyncing ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-            ) : syncStatus.status === "error" || realtimeStatus.state === "offline" ? (
-              <CloudOff className="w-3.5 h-3.5 text-red-600" />
-            ) : syncStatus.ephemeral ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-            ) : (
-              <span
-                className={cn(
-                  "w-2 h-2 rounded-full shrink-0",
-                  realtimeStatus.state === "live"
-                    ? "bg-emerald-500 animate-pulse"
-                    : realtimeStatus.state === "polling"
-                    ? "bg-blue-500"
-                    : "bg-emerald-500"
-                )}
-              />
-            )}
-            <span>
-              {realtimeStatus.state === "live"
-                ? "Real-Time Live"
-                : realtimeStatus.state === "polling"
-                ? "Auto-Sync Aktif"
-                : realtimeStatus.state === "offline"
-                ? "Offline"
-                : "Menyambungkan..."}{" "}
-              · {syncStatus.backendLabel || dbInfo?.label || "Database Server"}
-            </span>
-          </div>
+      {(() => {
+        const effectiveDbInfo = realtimeStatus.dbInfo || dbInfo;
+        const effectiveEphemeral = effectiveDbInfo?.ephemeral ?? syncStatus.ephemeral;
+        const isPlaceholderLabel =
+          syncStatus.backend === "local" ||
+          syncStatus.backendLabel === "Memeriksa koneksi database...";
+        const displayBackendLabel = !isPlaceholderLabel
+          ? syncStatus.backendLabel
+          : effectiveDbInfo?.label ||
+            (realtimeStatus.state === "live" || realtimeStatus.state === "polling"
+              ? "SQLite Database Server"
+              : "Menghubungkan database...");
 
-          <div className="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1.5">
-            <span className="text-slate-500 hidden lg:inline">
-              Perubahan tersimpan &amp; tersinkron otomatis lintas perangkat tanpa backup JSON
-            </span>
-            <span className="text-slate-300 hidden lg:inline">·</span>
-            <span className="text-slate-400">Akun:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
-              {user?.username || user?.email || email || "-"}
-            </span>
-            {syncStatus.lastSyncedAt && (
-              <span className="text-slate-400 hidden sm:inline">
-                ·{" "}
-                {new Date(syncStatus.lastSyncedAt).toLocaleTimeString("id-ID", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            )}
-            {syncStatus.pendingCount > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                {syncStatus.pendingCount} antre kirim otomatis
-              </span>
-            )}
-            {syncStatus.ephemeral && (
-              <span className="text-[10px] text-amber-700">
-                (Penyimpanan sementara — aktifkan Turso/Upstash untuk sinkron permanen lintas hosting)
-              </span>
-            )}
-            {syncStatus.status === "error" && syncStatus.errorMessage && (
-              <span className="text-[10px] text-red-600">{syncStatus.errorMessage}</span>
-            )}
-          </div>
-        </div>
+        return (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 px-4 py-2.5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <div
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border",
+                  syncStatus.status === "error" || realtimeStatus.state === "offline"
+                    ? "bg-red-50 border-red-200 text-red-700"
+                    : effectiveEphemeral
+                    ? "bg-amber-50 border-amber-200 text-amber-800"
+                    : realtimeStatus.state === "polling"
+                    ? "bg-blue-50 border-blue-200 text-blue-700"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                )}
+              >
+                {syncStatus.status === "syncing" || isManualSyncing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                ) : syncStatus.status === "error" || realtimeStatus.state === "offline" ? (
+                  <CloudOff className="w-3.5 h-3.5 text-red-600" />
+                ) : effectiveEphemeral ? (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                ) : (
+                  <span
+                    className={cn(
+                      "w-2 h-2 rounded-full shrink-0",
+                      realtimeStatus.state === "live"
+                        ? "bg-emerald-500 animate-pulse"
+                        : realtimeStatus.state === "polling"
+                        ? "bg-blue-500"
+                        : "bg-emerald-500"
+                    )}
+                  />
+                )}
+                <span>
+                  {realtimeStatus.state === "live"
+                    ? "Real-Time Live"
+                    : realtimeStatus.state === "polling"
+                    ? "Auto-Sync Aktif"
+                    : realtimeStatus.state === "offline"
+                    ? "Offline"
+                    : "Menyambungkan..."}{" "}
+                  · {displayBackendLabel}
+                </span>
+              </div>
+
+              <div className="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1.5">
+                <span className="text-slate-500 hidden lg:inline">
+                  Perubahan tersimpan &amp; tersinkron otomatis lintas perangkat tanpa backup JSON
+                </span>
+                <span className="text-slate-300 hidden lg:inline">·</span>
+                <span className="text-slate-400">Akun:</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]">
+                  {user?.username || user?.email || email || "-"}
+                </span>
+                {syncStatus.lastSyncedAt && (
+                  <span className="text-slate-400 hidden sm:inline">
+                    ·{" "}
+                    {new Date(syncStatus.lastSyncedAt).toLocaleTimeString("id-ID", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                )}
+                {syncStatus.pendingCount > 0 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                    {syncStatus.pendingCount} antre kirim otomatis
+                  </span>
+                )}
+                {effectiveEphemeral && (
+                  <span className="text-[10px] text-amber-700">
+                    (Penyimpanan sementara — aktifkan Turso/Upstash untuk sinkron permanen lintas hosting)
+                  </span>
+                )}
+                {syncStatus.status === "error" && syncStatus.errorMessage && (
+                  <span className="text-[10px] text-red-600">{syncStatus.errorMessage}</span>
+                )}
+              </div>
+            </div>
 
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800/60">
@@ -587,6 +601,8 @@ export function TabRiwayat({ onLoadHistory, role, email }: Props) {
           </Button>
         </div>
       </div>
+        );
+      })()}
 
       {/* Sub-tab Navigation & Backup Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 shrink-0">

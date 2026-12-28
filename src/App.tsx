@@ -19,7 +19,7 @@ import { KOMINFO_LOGO_BASE64 } from "./lib/logo-kominfo";
 import { JEMBER_LOGO_BASE64 } from "./lib/logo-jember";
 import { toast } from "sonner";
 import { Button, ConfirmDialog, Tooltip } from "./components/ui";
-import { EmployeeDB, HistoryDB, DraftDB } from "@/lib/database";
+import { EmployeeDB, HistoryDB, HistorySyncStatus, DraftDB } from "@/lib/database";
 import { verifyAndLogEmployeeDatabaseIntegrity } from "./lib/employee-integrity";
 import { useAuth } from "./lib/AuthContext";
 import { CalculatorModal } from "./components/CalculatorModal";
@@ -60,8 +60,10 @@ function createEmptySuratData(): SuratData {
   export default function App() {
   const { user, role, dbInfo, logout } = useAuth();
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>(() => RealtimeSync.getStatus());
+  const [historySyncStatus, setHistorySyncStatus] = useState<HistorySyncStatus>(() => HistoryDB.getSyncStatus());
   const lastLocalEditAtRef = React.useRef<number>(0);
   const suppressNextDraftSaveRef = React.useRef<boolean>(false);
+  const hasMountedDraftEffectRef = React.useRef<boolean>(false);
 
   // Enforce clean light mode
   useEffect(() => {
@@ -249,6 +251,7 @@ function createEmptySuratData(): SuratData {
         ? { ...emp, nama: "Akhmad Helmi Luqman, S.Sos., M.M" }
         : emp
     );
+    suppressNextDraftSaveRef.current = true;
     setSuratData(updatedSurat);
     setSelectedEmployees(normalizedEmps);
     setBiayaMap(biaya);
@@ -400,6 +403,11 @@ function createEmptySuratData(): SuratData {
   }, [activeTab, isAdminUI, suratData, selectedEmployees, biayaMap, activeHistoryId]);
 
   useEffect(() => {
+    if (!hasMountedDraftEffectRef.current) {
+      hasMountedDraftEffectRef.current = true;
+      return;
+    }
+
     if (suppressNextDraftSaveRef.current) {
       suppressNextDraftSaveRef.current = false;
       return;
@@ -440,6 +448,7 @@ function createEmptySuratData(): SuratData {
   useEffect(() => {
     RealtimeSync.ensureStarted();
     const unsubStatus = RealtimeSync.subscribeStatus(setRealtimeStatus);
+    const unsubHistorySync = HistoryDB.subscribeSyncStatus(setHistorySyncStatus);
 
     if (hasServerToken()) {
       HistoryDB.syncNow().catch(() => {});
@@ -485,6 +494,7 @@ function createEmptySuratData(): SuratData {
 
     return () => {
       unsubStatus();
+      unsubHistorySync();
       unsubDraft();
       unsubReconnect();
     };
@@ -514,6 +524,7 @@ function createEmptySuratData(): SuratData {
           Boolean(draft.suratData?.noSurat?.trim());
         if (!hasDraftContent) return;
 
+        suppressNextDraftSaveRef.current = true;
         if (draft.suratData && typeof draft.suratData === "object") {
           setSuratData((prev) => ({ ...prev, ...draft.suratData }));
         }
@@ -531,6 +542,8 @@ function createEmptySuratData(): SuratData {
   }, [user?.uid, user?.email]);
 
   const confirmReset = () => {
+    suppressNextDraftSaveRef.current = true;
+    lastLocalEditAtRef.current = 0;
     setSuratData(createEmptySuratData());
     setSelectedEmployees([]);
     setBiayaMap({});
@@ -581,17 +594,41 @@ function createEmptySuratData(): SuratData {
 
   const travelDays = calculateDuration(suratData.tglBerangkat, suratData.tglKembali);
   const hasDraftSummary = selectedEmployees.length > 0 || Boolean(suratData.tempatTujuan) || grandTotalBiaya > 0;
-  const dbEngineLabel = dbInfo?.persistent
-    ? dbInfo.engine === "turso"
-      ? "Turso Cloud"
-      : dbInfo.engine === "upstash"
-        ? "Cloud Sync"
-        : "SQLite Server"
-    : "Lokal";
+  const effectiveDbInfo = realtimeStatus.dbInfo || dbInfo;
+  const resolvedEngine =
+    effectiveDbInfo?.engine ||
+    (historySyncStatus.backend !== "local" ? historySyncStatus.backend : null);
+  const resolvedPersistent =
+    effectiveDbInfo?.persistent ??
+    (historySyncStatus.backend !== "local" ? historySyncStatus.persistent : undefined);
+  const resolvedEphemeral =
+    effectiveDbInfo?.ephemeral ??
+    (historySyncStatus.backend !== "local" ? historySyncStatus.ephemeral : false);
 
   const isRealtimeLive = realtimeStatus.state === "live";
   const isRealtimePolling = realtimeStatus.state === "polling";
   const isRealtimeOffline = realtimeStatus.state === "offline";
+  const isServerConnected = isRealtimeLive || isRealtimePolling;
+
+  const dbEngineLabel =
+    resolvedEngine === "turso"
+      ? "Turso Cloud"
+      : resolvedEngine === "upstash"
+        ? "Cloud Sync"
+        : resolvedEngine === "firestore-admin" || resolvedEngine === "firestore"
+          ? "Cloud Firestore"
+          : resolvedEngine === "sqlite"
+            ? resolvedPersistent === false || resolvedEphemeral
+              ? "SQLite Sementara"
+              : "SQLite Server"
+            : resolvedEngine === "json"
+              ? resolvedPersistent === false || resolvedEphemeral
+                ? "Server Sementara"
+                : "File Store Server"
+              : isServerConnected
+                ? "Database Server"
+                : "Lokal";
+
   const realtimeBadgeText = isRealtimeLive
     ? `Live · ${dbEngineLabel}`
     : isRealtimePolling
@@ -602,7 +639,9 @@ function createEmptySuratData(): SuratData {
           ? "Menyambungkan..."
           : dbEngineLabel;
   const realtimeDotClass = isRealtimeLive
-    ? "bg-emerald-500 animate-pulse"
+    ? resolvedEphemeral
+      ? "bg-amber-500 animate-pulse"
+      : "bg-emerald-500 animate-pulse"
     : isRealtimePolling
       ? "bg-blue-500"
       : isRealtimeOffline
@@ -1014,7 +1053,9 @@ function createEmptySuratData(): SuratData {
               className={cn(
                 "hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold mr-1 transition-colors cursor-pointer",
                 isRealtimeLive
-                  ? "bg-emerald-50/90 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/80"
+                  ? resolvedEphemeral
+                    ? "bg-amber-50/90 border-amber-200/80 text-amber-800 hover:bg-amber-100/80"
+                    : "bg-emerald-50/90 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/80"
                   : isRealtimePolling
                     ? "bg-blue-50/90 border-blue-200/80 text-blue-700 hover:bg-blue-100/80"
                     : isRealtimeOffline

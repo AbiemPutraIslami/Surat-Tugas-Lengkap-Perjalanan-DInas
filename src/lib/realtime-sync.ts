@@ -1,4 +1,4 @@
-import { CLIENT_ORIGIN_ID, ServerAPI, getServerToken, hasServerToken } from "./server-api";
+import { ApiHttpError, CLIENT_ORIGIN_ID, DbStatusInfo, ServerAPI, getServerToken, hasServerToken } from "./server-api";
 
 export type SyncChannel =
   | "history"
@@ -16,6 +16,7 @@ export interface RealtimeStatus {
   connectedClients: number;
   lastEventAt: string | null;
   lastError: string | null;
+  dbInfo: DbStatusInfo | null;
 }
 
 export interface RealtimeSyncEvent {
@@ -41,6 +42,7 @@ let status: RealtimeStatus = {
   connectedClients: 0,
   lastEventAt: null,
   lastError: null,
+  dbInfo: null,
 };
 
 const statusListeners = new Set<StatusHandler>();
@@ -53,6 +55,7 @@ let sseRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let retryAttempt = 0;
 let isPollingActive = false;
+let authBlocked = false;
 let lastKnownChannels: Record<string, number> = {};
 let broadcastChannel: BroadcastChannel | null = null;
 
@@ -135,14 +138,14 @@ function stopStreamOnly() {
 }
 
 function startPollingFallback() {
-  if (isPollingActive || !hasServerToken()) return;
+  if (isPollingActive || authBlocked || !hasServerToken()) return;
   isPollingActive = true;
   if (status.state !== "live") {
     notifyStatus({ state: "polling" });
   }
 
   const runPoll = async () => {
-    if (!hasServerToken()) {
+    if (!hasServerToken() || authBlocked) {
       stopAll();
       return;
     }
@@ -161,7 +164,10 @@ function startPollingFallback() {
           state: "polling",
           connectedClients: res.connectedClients ?? status.connectedClients,
           lastError: null,
+          ...(res.dbInfo ? { dbInfo: res.dbInfo } : {}),
         });
+      } else if (res.dbInfo) {
+        notifyStatus({ dbInfo: res.dbInfo });
       }
       const nextChannels = res.channels || {};
       const firstSeed = Object.keys(lastKnownChannels).length === 0;
@@ -186,7 +192,11 @@ function startPollingFallback() {
           });
         }
       }
-    } catch {
+    } catch (err: any) {
+      if (err instanceof ApiHttpError && (err.status === 401 || err.status === 403)) {
+        stopForAuthError(`Sesi tidak valid (${err.status})`);
+        return;
+      }
       if (status.state !== "live") {
         notifyStatus({ state: typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "reconnecting" });
       }
@@ -254,6 +264,7 @@ function parseSseChunk(rawEvent: string) {
         connectedClients: Number(parsed?.connectedClients || 1),
         lastEventAt: parsed?.serverTime || new Date().toISOString(),
         lastError: null,
+        ...(parsed?.dbInfo ? { dbInfo: parsed.dbInfo as DbStatusInfo } : {}),
       });
       return;
     }
@@ -276,8 +287,8 @@ function parseSseChunk(rawEvent: string) {
 }
 
 async function connectSse() {
-  if (!hasServerToken()) {
-    stopAll();
+  if (!hasServerToken() || authBlocked) {
+    if (!hasServerToken()) stopAll();
     return;
   }
 
@@ -312,8 +323,13 @@ async function connectSse() {
       cache: "no-store",
     });
 
+    if (res.status === 401 || res.status === 403) {
+      stopForAuthError(`Sesi tidak valid (${res.status})`);
+      return;
+    }
+
     if (!res.ok || !res.body) {
-      throw new Error(`SSE unavailable (${res.status})`);
+      throw new ApiHttpError(`SSE unavailable (${res.status})`, res.status);
     }
 
     const contentType = res.headers.get("content-type") || "";
@@ -346,6 +362,10 @@ async function connectSse() {
     }
   } catch (err: any) {
     if (controller.signal.aborted) return;
+    if (err instanceof ApiHttpError && (err.status === 401 || err.status === 403)) {
+      stopForAuthError(`Sesi tidak valid (${err.status})`);
+      return;
+    }
 
     retryAttempt += 1;
     notifyStatus({
@@ -360,19 +380,28 @@ async function connectSse() {
     if (sseRetryTimer) clearTimeout(sseRetryTimer);
     sseRetryTimer = setTimeout(() => {
       sseRetryTimer = null;
-      if (hasServerToken()) {
+      if (hasServerToken() && !authBlocked) {
         connectSse().catch(() => {});
       }
     }, delay);
   }
 }
 
+function stopForAuthError(reason: string) {
+  authBlocked = true;
+  clearTimers();
+  stopStreamOnly();
+  retryAttempt = 0;
+  notifyStatus({ state: "idle", connectedClients: 0, lastError: reason });
+}
+
 function stopAll() {
+  authBlocked = false;
   clearTimers();
   stopStreamOnly();
   retryAttempt = 0;
   lastKnownChannels = {};
-  notifyStatus({ state: "idle", connectedClients: 0, lastError: null });
+  notifyStatus({ state: "idle", connectedClients: 0, lastError: null, dbInfo: null });
 }
 
 function ensureInitialized() {
@@ -395,6 +424,7 @@ function ensureInitialized() {
 
   window.addEventListener("sppd_server_auth_changed", (e: any) => {
     if (e?.detail?.active && hasServerToken()) {
+      authBlocked = false;
       retryAttempt = 0;
       connectSse().catch(() => {});
     } else {
@@ -403,7 +433,7 @@ function ensureInitialized() {
   });
 
   window.addEventListener("online", () => {
-    if (hasServerToken()) {
+    if (hasServerToken() && !authBlocked) {
       retryAttempt = 0;
       connectSse().catch(() => {});
     }
@@ -415,7 +445,7 @@ function ensureInitialized() {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && hasServerToken()) {
+    if (document.visibilityState === "visible" && hasServerToken() && !authBlocked) {
       if (status.state !== "live") {
         retryAttempt = 0;
         connectSse().catch(() => {});
@@ -431,7 +461,7 @@ function ensureInitialized() {
 export const RealtimeSync = {
   ensureStarted: () => {
     ensureInitialized();
-    if (hasServerToken() && status.state === "idle") {
+    if (hasServerToken() && !authBlocked && status.state === "idle") {
       connectSse().catch(() => {});
     }
   },
@@ -439,6 +469,7 @@ export const RealtimeSync = {
   reconnectNow: () => {
     ensureInitialized();
     if (hasServerToken()) {
+      authBlocked = false;
       retryAttempt = 0;
       connectSse().catch(() => {});
     }

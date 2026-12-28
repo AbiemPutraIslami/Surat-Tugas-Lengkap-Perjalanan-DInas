@@ -34,6 +34,7 @@ import {
 } from "./server-api";
 import { ensureGISLoaded } from "./google-drive";
 import { KOMINFO_LOGO_BASE64 } from "./logo-kominfo";
+import { RealtimeSync } from "./realtime-sync";
 
 function toFirebaseLoginEmail(rawIdentifier: string): string {
   const clean = rawIdentifier.trim().toLowerCase();
@@ -166,6 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const meRes = await ServerAPI.getMe();
           if (isMounted && meRes?.user) {
+            if (meRes.dbInfo) {
+              setDbInfo(meRes.dbInfo);
+            }
             setServerUser(meRes.user);
             setServerSessionActive(true);
             setUser({
@@ -231,6 +235,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshServerAuthStatus, verifyFirebaseUserAccess]);
 
+  // Keep dbInfo synchronized whenever RealtimeSync receives live server metadata
+  useEffect(() => {
+    const unsubRealtime = RealtimeSync.subscribeStatus((rt) => {
+      if (rt.dbInfo) {
+        setDbInfo(rt.dbInfo);
+      } else if ((rt.state === "live" || rt.state === "polling") && !dbInfo) {
+        refreshServerAuthStatus().catch(() => {});
+      }
+    });
+    return () => {
+      unsubRealtime();
+    };
+  }, [dbInfo, refreshServerAuthStatus]);
+
   const applyServerAuthSuccess = (res: {
     token: string;
     status: "authorized" | "pending";
@@ -252,6 +270,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPassword("");
     setConfirmPassword("");
     setAuthError(null);
+    if (!dbInfo) {
+      refreshServerAuthStatus().catch(() => {});
+    }
   };
 
   const handleSetupAdmin = async (e: React.FormEvent) => {
@@ -641,7 +662,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 {dbInfo?.persistent && (
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span>{dbInfo.engine === "turso" ? "Cloud DB Siap" : "SQLite Server Siap"}</span>
+                    <span>
+                      {dbInfo.engine === "turso"
+                        ? "Turso Cloud Siap"
+                        : dbInfo.engine === "upstash"
+                        ? "Cloud Sync Siap"
+                        : dbInfo.engine === "firestore-admin"
+                        ? "Firestore Siap"
+                        : dbInfo.engine === "json"
+                        ? "File Server Siap"
+                        : "SQLite Server Siap"}
+                    </span>
                   </div>
                 )}
               </div>

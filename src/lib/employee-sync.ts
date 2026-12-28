@@ -292,8 +292,12 @@ export function smartMergeEmployees(
 export function consolidateAllEmployees(
   currentLocalEmployees: Employee[] = [],
   firestoreEmployees: Employee[] = [],
-  forceResetDeleted: boolean = false
+  forceResetDeleted: boolean = false,
+  options: { persist?: boolean; dispatchEvent?: boolean } = {}
 ): Employee[] {
+  const shouldPersist = options.persist ?? true;
+  const shouldDispatch = options.dispatchEvent ?? shouldPersist;
+
   if (forceResetDeleted) {
     clearDeletedEmployeeKeys();
   }
@@ -317,12 +321,18 @@ export function consolidateAllEmployees(
     forceResetDeleted
   );
 
-  // Save to localStorage and backup
-  if (typeof window !== "undefined" && window.localStorage) {
+  // Save to localStorage and backup only when requested and data actually changed
+  if (shouldPersist && typeof window !== "undefined" && window.localStorage) {
     try {
-      localStorage.setItem("sppd_employees", JSON.stringify(merged));
-      localStorage.setItem("sppd_employees_backup", JSON.stringify(merged));
-      window.dispatchEvent(new CustomEvent("sppd_employees_updated", { detail: merged }));
+      const nextSerialized = JSON.stringify(merged);
+      const prevSerialized = localStorage.getItem("sppd_employees");
+      if (forceResetDeleted || prevSerialized !== nextSerialized) {
+        localStorage.setItem("sppd_employees", nextSerialized);
+        localStorage.setItem("sppd_employees_backup", nextSerialized);
+        if (shouldDispatch) {
+          window.dispatchEvent(new CustomEvent("sppd_employees_updated", { detail: merged }));
+        }
+      }
     } catch (e) {}
   }
 

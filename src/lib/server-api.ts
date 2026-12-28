@@ -201,7 +201,7 @@ export const ServerAPI = {
     apiRequest<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
   getMe: () =>
-    apiRequest<{ status: "authorized" | "pending"; user: ServerUserInfo }>(
+    apiRequest<{ status: "authorized" | "pending"; user: ServerUserInfo; dbInfo?: DbStatusInfo }>(
       "/api/auth/me",
       { method: "GET" }
     ),
@@ -343,6 +343,7 @@ export const ServerAPI = {
       channels: Record<string, number>;
       connectedClients?: number;
       serverTime?: string;
+      dbInfo?: DbStatusInfo;
     }>("/api/sync/version", { method: "GET" }),
 
   // AI Laporan Kunjungan Kerja

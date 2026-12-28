@@ -232,9 +232,9 @@ function getLocalEmployees(): Employee[] {
       const p = JSON.parse(saved);
       if (Array.isArray(p)) parsed = p;
     }
-    return consolidateAllEmployees(parsed);
+    return consolidateAllEmployees(parsed, [], false, { persist: false, dispatchEvent: false });
   } catch (e) {
-    return consolidateAllEmployees([]);
+    return consolidateAllEmployees([], [], false, { persist: false, dispatchEvent: false });
   }
 }
 
@@ -656,7 +656,10 @@ export const EmployeeDB = {
           callback(serverEmployees);
           return;
         }
-        const consolidated = consolidateAllEmployees(getLocalEmployees(), serverEmployees);
+        const consolidated = consolidateAllEmployees(getLocalEmployees(), serverEmployees, false, {
+          persist: false,
+          dispatchEvent: false,
+        });
         saveLocalEmployees(consolidated);
         callback(consolidated);
         if (serverEmployees.length === 0 && consolidated.length > 0 && getServerUser()?.role === "admin") {
@@ -876,7 +879,10 @@ export const EmployeeDB = {
       } catch (e) {}
     }
 
-    const consolidated = consolidateAllEmployees(getLocalEmployees(), cloudEmployees, true);
+    const consolidated = consolidateAllEmployees(getLocalEmployees(), cloudEmployees, true, {
+      persist: false,
+      dispatchEvent: false,
+    });
     saveLocalEmployees(consolidated);
 
     if (hasServerToken()) {

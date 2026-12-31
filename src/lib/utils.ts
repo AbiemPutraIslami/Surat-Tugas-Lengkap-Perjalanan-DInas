@@ -301,4 +301,146 @@ export function formatGunaMembayar(maksud?: string): string {
   return `Menghadiri ${clean}`;
 }
 
+/**
+ * Format bulan & tahun Title Case untuk tanggal Kwitansi, misal: "Desember 2026".
+ */
+export function formatBulanTahunKwitansi(dateStr?: string): string {
+  if (!dateStr) return "................";
+  const date = parseLocalDate(dateStr);
+  const months = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+  if (isNaN(date.getTime())) return "................";
+  return `${months[date.getMonth()]} ${date.getFullYear()}`;
+}
 
+/**
+ * Format rentang tanggal untuk kalimat 'Untuk Pembayaran' pada Kwitansi:
+ * - 1 hari: "29 Desember 2026"
+ * - Bulan & tahun sama: "29 s.d. 30 Desember 2026"
+ * - Beda bulan/tahun: "29 Desember 2026 s.d. 2 Januari 2027"
+ */
+export function formatKwitansiDateRange(start?: string, end?: string): string {
+  if (!start && !end) return "";
+  const dStart = parseLocalDate(start || end || "");
+  const dEnd = end ? parseLocalDate(end) : dStart;
+  if (isNaN(dStart.getTime())) return "";
+  const months = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+
+  const sameDay =
+    dStart.getDate() === dEnd.getDate() &&
+    dStart.getMonth() === dEnd.getMonth() &&
+    dStart.getFullYear() === dEnd.getFullYear();
+  if (sameDay) {
+    return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
+  }
+
+  if (dStart.getMonth() === dEnd.getMonth() && dStart.getFullYear() === dEnd.getFullYear()) {
+    return `${dStart.getDate()} s.d. ${dEnd.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()}`;
+  }
+
+  if (dStart.getFullYear() !== dEnd.getFullYear()) {
+    return `${dStart.getDate()} ${months[dStart.getMonth()]} ${dStart.getFullYear()} s.d. ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dEnd.getFullYear()}`;
+  }
+
+  return `${dStart.getDate()} ${months[dStart.getMonth()]} s.d. ${dEnd.getDate()} ${months[dEnd.getMonth()]} ${dStart.getFullYear()}`;
+}
+
+/**
+ * Hilangkan imbuhan golongan Romawi di akhir pangkat (mis. "Pembina Utama Muda IV.c" -> "Pembina Utama Muda").
+ */
+export function formatPangkatTanpaGolongan(pangkat?: string | null): string {
+  const clean = (pangkat || "").trim();
+  if (!clean) return "";
+  return clean.replace(/\s+(?:IV|I{1,3}|V)\.?[a-e]$/i, "").replace(/\s*\/\s*(?:IV|I{1,3}|V)\.?[a-e]$/i, "").trim();
+}
+
+/**
+ * Susun teks dinamis untuk baris 'Untuk Pembayaran' pada Kwitansi sesuai format resmi:
+ * Line 1: Pembayaran Biaya Perjalanan Dinas (<komponen>) dalam rangka mengikuti kegiatan <maksud>, pada tanggal <tgl> di <tujuan>
+ * Line 2: (Sub Kegiatan Penyediaan Jasa Pelayanan Umum Kantor)
+ */
+export function formatUntukPembayaranKwitansi(
+  surat: {
+    maksudPerjalanan?: string;
+    tglBerangkat?: string;
+    tglKembali?: string;
+    tempatTujuan?: string;
+    tempat?: string;
+  },
+  biayaItems: Array<{ keterangan?: string; detail?: string; jumlah?: number }> = []
+): { mainLine: string; subLine: string } {
+  const komponenSet: string[] = [];
+  const addKomponen = (label: string) => {
+    if (!komponenSet.some((k) => k.toLowerCase() === label.toLowerCase())) {
+      komponenSet.push(label);
+    }
+  };
+
+  for (const item of biayaItems) {
+    if ((Number(item?.jumlah) || 0) <= 0) continue;
+    const raw = `${item.keterangan || ""} ${item.detail || ""}`.toLowerCase();
+    if (raw.includes("uang harian") || raw.includes("harian")) {
+      addKomponen("Uang harian");
+    } else if (raw.includes("hotel") || raw.includes("penginapan") || raw.includes("inap")) {
+      addKomponen("Hotel");
+    } else if (raw.includes("representatif") || raw.includes("representasi")) {
+      addKomponen("Uang Representatif");
+    } else if (
+      raw.includes("transport") ||
+      raw.includes("tiket") ||
+      raw.includes("pesawat") ||
+      raw.includes("kereta") ||
+      raw.includes("travel") ||
+      raw.includes("bbm") ||
+      raw.includes("tol") ||
+      raw.includes("taksi")
+    ) {
+      addKomponen("Transportasi");
+    } else {
+      const { perincian } = formatRincianBiayaItem(item);
+      if (perincian) addKomponen(perincian);
+    }
+  }
+
+  let komponenText = "";
+  if (komponenSet.length === 1) {
+    komponenText = ` (${komponenSet[0]})`;
+  } else if (komponenSet.length === 2) {
+    komponenText = ` (${komponenSet[0]} dan ${komponenSet[1]})`;
+  } else if (komponenSet.length > 2) {
+    komponenText = ` (${komponenSet.slice(0, -1).join(", ")}, dan ${komponenSet[komponenSet.length - 1]})`;
+  }
+
+  let maksudClean = (surat.maksudPerjalanan || "").trim().replace(/\s+/g, " ");
+  maksudClean = maksudClean
+    .replace(/^pembayaran biaya perjalanan dinas\s*/i, "")
+    .replace(/^dalam rangka\s+/i, "")
+    .replace(/^mengikuti kegiatan\s+/i, "")
+    .replace(/^mengikuti\s+/i, "")
+    .replace(/^untuk\s+/i, "")
+    .trim();
+
+  const dateRange = formatKwitansiDateRange(surat.tglBerangkat, surat.tglKembali);
+  const destination = (surat.tempatTujuan || surat.tempat || "").trim();
+
+  let mainLine = `Pembayaran Biaya Perjalanan Dinas${komponenText}`;
+  if (maksudClean) {
+    mainLine += ` dalam rangka mengikuti kegiatan ${maksudClean}`;
+  }
+  if (dateRange) {
+    mainLine += `, pada tanggal ${dateRange}`;
+  }
+  if (destination) {
+    mainLine += ` di ${destination}`;
+  }
+
+  return {
+    mainLine,
+    subLine: "(Sub Kegiatan Penyediaan Jasa Pelayanan Umum Kantor)",
+  };
+}

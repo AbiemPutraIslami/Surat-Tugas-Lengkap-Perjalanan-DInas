@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "./utils";
+import { formatTanggal, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatBulanTahunKwitansi, formatPangkatTanpaGolongan, formatUntukPembayaranKwitansi, getBulanString, formatDateRange, parseLocalDate } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 import { isJemberDestination } from "./rate-standards";
@@ -291,148 +291,194 @@ export const generateExcel = async (
       const sheetNameKwitansi = getUniqueSheetName(rawName ? `Kwitansi_${rawName}` : `Kwitansi_${i + 1}`);
       const wsKwitansi = wb.addWorksheet(sheetNameKwitansi);
 
-      // Columns Configuration - Lebarkan border dan kolom agar leluasa
       wsKwitansi.columns = [
-        { key: "a", width: 2 },   // margin
-        { key: "b", width: 4 },   // inner left spacer
-        { key: "c", width: 36 },  // Sign 1 (Pengguna Anggaran)
-        { key: "d", width: 34 },  // Sign 2 (PPTK)
-        { key: "e", width: 34 },  // Sign 3 (Bendahara)
-        { key: "f", width: Math.max(38, emp.nama ? Math.floor(emp.nama.length * 1.25) : 38) },  // Sign 4 (Penerima)
-        { key: "g", width: 4 },   // inner right spacer
+        { key: "a", width: 2 },   // outer margin
+        { key: "b", width: 3 },   // inner left spacer
+        { key: "c", width: 28 },  // Col 1: labels / Bendahara
+        { key: "d", width: 4 },   // Colon
+        { key: "e", width: 28 },  // Col 2: PPTK
+        { key: "f", width: Math.max(30, emp.nama ? Math.floor(emp.nama.length * 1.15) : 30) },  // Col 3: Penerima
+        { key: "g", width: 3 },   // inner right spacer
       ];
 
       wsKwitansi.columns.forEach(col => {
-        if (col) col.font = { name: 'Arial', size: 10 };
+        if (col) col.font = { name: "Arial", size: 10 };
       });
 
       const setKVal = (cellAddress: string, val: any) => { wsKwitansi.getCell(cellAddress).value = val; };
-      const setKAlign = (cellAddress: string, h: any, v?: any) => { wsKwitansi.getCell(cellAddress).alignment = { horizontal: h, vertical: v || 'middle', wrapText: true }; };
+      const setKAlign = (cellAddress: string, h: any, v?: any) => {
+        wsKwitansi.getCell(cellAddress).alignment = { horizontal: h, vertical: v || "middle", wrapText: true };
+      };
 
-      const isJember = isJemberDestination(surat.tempatTujuan, surat.tempat);
-      const kodeRekening = isJember ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001";
+      // Title
+      wsKwitansi.mergeCells("C3:F3");
+      setKVal("C3", "KWITANSI");
+      wsKwitansi.getCell("C3").font = { name: "Arial", size: 14, bold: true };
+      setKAlign("C3", "center");
+      wsKwitansi.getRow(3).height = 24;
 
-      setKVal('E2', "No. Rekening"); setKVal('F2', `: ${kodeRekening}`);
-      setKVal('E3', "Tahun Anggaran"); setKVal('F3', `: ${suratYear}`);
-      setKVal('E4', "Nomor Bukti"); setKVal('F4', ":");
+      // Row 1: Sudah Terima Dari
+      setKVal("C5", "Sudah Terima Dari");
+      setKVal("D5", ":");
+      setKAlign("D5", "center");
+      wsKwitansi.mergeCells("E5:F5");
+      setKVal("E5", "Pengguna Anggaran Dinas Komunikasi dan Informatika");
+      wsKwitansi.getRow(5).height = 20;
 
-      wsKwitansi.mergeCells("C6:F6");
-      setKVal('C6', "KWITANSI / BUKTI PEMBAYARAN");
-      wsKwitansi.getCell('C6').font = { name: 'Arial', size: 11, bold: true };
-      setKAlign('C6', 'center');
-
-      setKVal('C8', "Telah terima dari");
-      wsKwitansi.mergeCells("D8:F8");
-      setKVal('D8', ": Pengguna Anggaran Dinas Kominfo");
-
-      setKVal('C10', "Uang sebanyak.");
-      wsKwitansi.mergeCells("D10:F11");
-      setKVal('D10', `${terbilang(grandTotal)} Rupiah`);
-      wsKwitansi.getCell('D10').font = { name: 'Arial', size: 11, bold: true, italic: true };
-      setKAlign('D10', 'center');
-      
-      // Draw thick border around Uang Sebanyak box
-      ['D10','E10','F10','D11','E11','F11'].forEach(c => {
-        wsKwitansi.getCell(c).border = { top: {style:'medium'}, bottom:{style:'medium'}, left:{style:'medium'}, right:{style:'medium'} };
-      }); 
-
-      // Terbilang box (Gray background)
-      setKVal('C13', "Terbilang :");
-      wsKwitansi.mergeCells("D13:F13");
-      setKVal('D13', grandTotal);
-      wsKwitansi.getCell('D13').numFmt = '"Rp. " #,##0';
-      
-      ['C13', 'D13', 'E13', 'F13'].forEach(c => {
+      // Row 2: Jumlah Uang
+      setKVal("C7", "Jumlah Uang");
+      setKVal("D7", ":");
+      setKAlign("D7", "center");
+      wsKwitansi.mergeCells("E7:F7");
+      setKVal("E7", grandTotal);
+      wsKwitansi.getCell("E7").numFmt = '"Rp. "#,##0';
+      wsKwitansi.getRow(7).height = 26;
+      ["E7", "F7"].forEach(c => {
         const cell = wsKwitansi.getCell(c);
-        cell.font = { name: 'Arial', size: 11, bold: true };
-        if (c === 'C13') cell.font.italic = true;
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
-        cell.border = { top: {style:'thin'}, bottom: {style:'thin'}, left: {style:'thin'}, right: {style:'thin'} };
+        cell.font = { name: "Arial", size: 12, bold: true };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEBF3E8" } };
+        cell.border = {
+          top: { style: "thin", color: { argb: "FF5B6570" } },
+          bottom: { style: "thin", color: { argb: "FF5B6570" } },
+          left: c === "E7" ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+          right: c === "F7" ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+        };
       });
-      setKAlign('C13', 'center');
-      setKAlign('D13', 'left');
+      setKAlign("E7", "left", "middle");
 
-      // Maksud Perjalanan
-      setKVal('C15', "Guna membayar");
-      wsKwitansi.mergeCells("D15:F16");
-      setKVal('D15', `: ${formatGunaMembayar(surat.maksudPerjalanan)}`);
-      setKAlign('D15', 'left', 'top');
+      // Row 3: Untuk Pembayaran
+      const { mainLine, subLine } = formatUntukPembayaranKwitansi(surat, biaya);
+      setKVal("C9", "Untuk Pembayaran");
+      setKVal("D9", ":");
+      setKAlign("D9", "center", "top");
+      setKAlign("C9", "left", "top");
+      wsKwitansi.mergeCells("E9:F11");
+      setKVal("E9", `${mainLine}\n${subLine}`);
+      setKAlign("E9", "left", "top");
+      wsKwitansi.getRow(9).height = 24;
+      wsKwitansi.getRow(10).height = 24;
+      wsKwitansi.getRow(11).height = 20;
 
-      // Signatures Header
-      const tglKwitansiExcel = surat.tglKembali ? formatTanggal(surat.tglKembali) : "................";
-      setKVal('C19', "Mengetahui / Menyetujui :"); setKVal('C20', "Pengguna Anggaran");
-      setKVal('D19', "Setuju dibayar,"); setKVal('D20', "Pejabat Pelaksana"); setKVal('D21', "Teknis Kegiatan");
-      setKVal('E19', "Lunas dibayar"); setKVal('E20', `Tanggal : ${tglKwitansiExcel}`); setKVal('E21', "Bendahara Pengeluaran");
-      setKVal('F19', `Jember, ${tglKwitansiExcel}`); setKVal('F21', "Yang Menerima");
+      // Row 4: Terbilang
+      setKVal("C13", "Terbilang");
+      setKVal("D13", ":");
+      setKAlign("D13", "center", "middle");
+      wsKwitansi.mergeCells("E13:F14");
+      setKVal("E13", `${terbilang(grandTotal)} Rupiah,-`);
+      wsKwitansi.getRow(13).height = 20;
+      wsKwitansi.getRow(14).height = 20;
+      ["E13", "F13", "E14", "F14"].forEach(c => {
+        const cell = wsKwitansi.getCell(c);
+        cell.font = { name: "Arial", size: 10, bold: true, italic: true };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEBF3E8" } };
+        cell.border = {
+          top: c.endsWith("13") ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+          bottom: c.endsWith("14") ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+          left: c.startsWith("E") ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+          right: c.startsWith("F") ? { style: "thin", color: { argb: "FF5B6570" } } : undefined,
+        };
+      });
+      setKAlign("E13", "left", "middle");
 
-      for(let r=19; r<=21; r++) {
-        ['C','D','E','F'].forEach(c => setKAlign(`${c}${r}`, 'center'));
-      }
+      // Date line aligned over Penerima column
+      const tglPembayaranRef = surat.tglKembali || surat.tglBerangkat || surat.tglSurat;
+      const bulanTahunKw = formatBulanTahunKwitansi(tglPembayaranRef);
+      setKVal("F17", `Jember,    ${bulanTahunKw}`);
+      setKAlign("F17", "center");
 
-      // Identitas
-      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
-      const pptkName = surat.pptk?.nama || defaultPPTK.nama;
+      // 3-Column Signatures Header
+      setKVal("C18", "Bendahara Pengeluaran");
+      setKVal("E18", "Pejabat Pelaksana Teknis Kegiatan");
+      setKVal("F18", "Penerima");
+      ["C18", "E18", "F18"].forEach(c => setKAlign(c, "center"));
+
+      const defaultPPTK = getPPTK(tglPembayaranRef);
+      const pptkName = (surat.pptk?.nama || defaultPPTK.nama).toUpperCase();
       const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
-      const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat;
+      const empNipFormatted = isValidNip(emp.nip) ? formatNIP(emp.nip) : "";
 
-
-      const rSigX = 27;
-      setKVal(`C${rSigX}`, paName);
-      setKVal(`D${rSigX}`, pptkName);
-      setKVal(`E${rSigX}`, bendaharaName);
-      setKVal(`F${rSigX}`, emp.nama);
-      
-      ['C','D','E','F'].forEach(c => {
-        wsKwitansi.getCell(`${c}${rSigX}`).font = { name: 'Arial', size: 9, bold: true, underline: true };
-        wsKwitansi.getCell(`${c}${rSigX}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
+      const rSig3 = 23;
+      setKVal(`C${rSig3}`, bendaharaName.toUpperCase());
+      setKVal(`E${rSig3}`, pptkName);
+      setKVal(`F${rSig3}`, (emp.nama || "").toUpperCase());
+      ["C", "E", "F"].forEach(c => {
+        wsKwitansi.getCell(`${c}${rSig3}`).font = { name: "Arial", size: 9, bold: true, underline: true };
+        setKAlign(`${c}${rSig3}`, "center");
       });
 
-      setKVal(`C${rSigX+1}`, paPangkat);
-      setKVal(`D${rSigX+1}`, pptkPangkat);
-      setKVal(`E${rSigX+1}`, bendaharaPangkat);
-      setKVal(`F${rSigX+1}`, (emp.pangkat && emp.pangkat.trim() !== "-") ? emp.pangkat : "");
+      setKVal(`C${rSig3 + 1}`, `NIP. ${bendaharaNip}`);
+      setKVal(`E${rSig3 + 1}`, `NIP. ${pptkNip}`);
+      setKVal(`F${rSig3 + 1}`, empNipFormatted ? `NIP. ${empNipFormatted}` : "NIP.");
+      ["C", "E", "F"].forEach(c => {
+        wsKwitansi.getCell(`${c}${rSig3 + 1}`).font = { name: "Arial", size: 9 };
+        setKAlign(`${c}${rSig3 + 1}`, "center");
+      });
 
-      setKVal(`C${rSigX+2}`, `NIP. ${paNip}`);
-      setKVal(`D${rSigX+2}`, `NIP. ${pptkNip}`);
-      setKVal(`E${rSigX+2}`, `NIP. ${bendaharaNip}`);
-      setKVal(`F${rSigX+2}`, isValidNip(emp.nip) ? `NIP. ${formatNIP(emp.nip)}` : "");
+      // Bottom Centered Pengguna Anggaran Signature
+      const paStart = 26;
+      wsKwitansi.mergeCells(`C${paStart}:F${paStart}`);
+      setKVal(`C${paStart}`, "Mengetahui dan menyetujui");
+      wsKwitansi.getCell(`C${paStart}`).font = { name: "Arial", size: 9.5, bold: true };
+      setKAlign(`C${paStart}`, "center");
 
-      for(let r=rSigX+1; r<=rSigX+2; r++) {
-        ['C','D','E','F'].forEach(c => {
-            wsKwitansi.getCell(`${c}${r}`).font = { name: 'Arial', size: 9 };
-            setKAlign(`${c}${r}`, 'center');
-        });
-      }
+      wsKwitansi.mergeCells(`C${paStart + 1}:F${paStart + 1}`);
+      setKVal(`C${paStart + 1}`, "PENGGUNA ANGGARAN");
+      wsKwitansi.getCell(`C${paStart + 1}`).font = { name: "Arial", size: 9.5, bold: true };
+      setKAlign(`C${paStart + 1}`, "center");
 
-      // Draw Outer Thick Border
-      const sc='B', ec='G', sr=1, er=32; 
-      for(let r=sr; r<=er; r++) {
-        for(let charCode=sc.charCodeAt(0); charCode<=ec.charCodeAt(0); charCode++) {
-            const c = String.fromCharCode(charCode);
-            const cell = wsKwitansi.getCell(`${c}${r}`);
-            let b: any = {};
-            if (r === sr) b.top = {style: 'medium'};
-            if (r === er) b.bottom = {style: 'medium'};
-            if (c === sc) b.left = {style: 'medium'};
-            if (c === ec) b.right = {style: 'medium'};
-            
-            if(Object.keys(b).length > 0) {
-              cell.border = { ...cell.border, ...b };
-            }
+      wsKwitansi.mergeCells(`C${paStart + 2}:F${paStart + 2}`);
+      setKVal(`C${paStart + 2}`, "Dinas Komunikasi dan Informatika");
+      wsKwitansi.getCell(`C${paStart + 2}`).font = { name: "Arial", size: 9.5 };
+      setKAlign(`C${paStart + 2}`, "center");
+
+      wsKwitansi.mergeCells(`C${paStart + 3}:F${paStart + 3}`);
+      setKVal(`C${paStart + 3}`, "Kabupaten Jember");
+      wsKwitansi.getCell(`C${paStart + 3}`).font = { name: "Arial", size: 9.5 };
+      setKAlign(`C${paStart + 3}`, "center");
+
+      const paNameRow = 34;
+      wsKwitansi.mergeCells(`C${paNameRow}:F${paNameRow}`);
+      setKVal(`C${paNameRow}`, paName.toUpperCase());
+      wsKwitansi.getCell(`C${paNameRow}`).font = { name: "Arial", size: 9.5, bold: true, underline: true };
+      setKAlign(`C${paNameRow}`, "center");
+
+      wsKwitansi.mergeCells(`C${paNameRow + 1}:F${paNameRow + 1}`);
+      setKVal(`C${paNameRow + 1}`, formatPangkatTanpaGolongan(paPangkat) || "Pembina Utama Muda");
+      wsKwitansi.getCell(`C${paNameRow + 1}`).font = { name: "Arial", size: 9 };
+      setKAlign(`C${paNameRow + 1}`, "center");
+
+      wsKwitansi.mergeCells(`C${paNameRow + 2}:F${paNameRow + 2}`);
+      setKVal(`C${paNameRow + 2}`, `NIP. ${paNip}`);
+      wsKwitansi.getCell(`C${paNameRow + 2}`).font = { name: "Arial", size: 9 };
+      setKAlign(`C${paNameRow + 2}`, "center");
+
+      // Draw Outer Double-like Thick Border
+      const sc = "B", ec = "G", sr = 1, er = 37;
+      for (let r = sr; r <= er; r++) {
+        for (let charCode = sc.charCodeAt(0); charCode <= ec.charCodeAt(0); charCode++) {
+          const c = String.fromCharCode(charCode);
+          const cell = wsKwitansi.getCell(`${c}${r}`);
+          const b: any = {};
+          if (r === sr) b.top = { style: "thick" };
+          if (r === er) b.bottom = { style: "thick" };
+          if (c === sc) b.left = { style: "thick" };
+          if (c === ec) b.right = { style: "thick" };
+          if (Object.keys(b).length > 0) {
+            cell.border = { ...cell.border, ...b };
+          }
         }
       }
 
-      // --- SETUP PRINT AREA KWITANSI ---
       wsKwitansi.pageSetup = {
         paperSize: 9, // A4
-        orientation: 'portrait',
-        printArea: `B1:G32`,
+        orientation: "portrait",
+        printArea: `B1:G37`,
         fitToPage: true,
         fitToWidth: 1,
-        fitToHeight: 0,
-        margins: { left: 0.5, right: 0.5, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
+        fitToHeight: 1,
+        margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
         horizontalCentered: true,
-        verticalCentered: false
+        verticalCentered: false,
       };
     }
   } catch (error: any) {

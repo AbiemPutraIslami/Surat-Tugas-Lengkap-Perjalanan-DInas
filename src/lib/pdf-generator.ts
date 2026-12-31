@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate, formatPangkatGol } from "./utils";
+import { formatTanggal, calculateDuration, isValidNip, formatNIP, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatBulanTahunKwitansi, formatPangkatTanpaGolongan, formatUntukPembayaranKwitansi, getBulanString, formatDateRange, parseLocalDate, formatPangkatGol } from "./utils";
 import { Employee, SuratData, BiayaPegawaiMap } from "@/types";
 import { terbilang } from "./terbilang";
 import { isJemberDestination } from "./rate-standards";
@@ -522,192 +522,179 @@ export const generateBiayaPDF = (
       pageCount++;
 
       const kwitansiPageWidth = doc.internal.pageSize.getWidth();
-      // Lebarkan border kuitansi agar leluasa, mepet ke tepi kertas kanan-kiri sesuai instruksi
-      const marginKwitansi = 8 * scale;
+      const marginKwitansi = 20 * scale;
       const frameX = marginKwitansi;
-      const frameW = kwitansiPageWidth - (marginKwitansi * 2);
-      const frameY = 22 * scale;
+      const frameW = kwitansiPageWidth - marginKwitansi * 2;
+      const frameY = 38 * scale;
 
-      const rightBlockX = frameX + frameW - (155 * scale);
-      const rightBlockColon = frameX + frameW - (80 * scale);
-      doc.setFontSize(8.5 * scale);
-      doc.setFont("helvetica", "normal");
-      doc.text("No. Rekening", rightBlockX, frameY + 16 * scale);
-      doc.text(`: ${kodeRekening}`, rightBlockColon, frameY + 16 * scale);
-      doc.text("Tahun Anggaran", rightBlockX, frameY + 28 * scale);
-      doc.text(`: ${suratYear}`, rightBlockColon, frameY + 28 * scale);
-      doc.text("Nomor Bukti", rightBlockX, frameY + 40 * scale);
-      doc.text(": ", rightBlockColon, frameY + 40 * scale);
+      const padX = 16 * scale;
+      const labelX = frameX + padX;
+      const colonX = frameX + 160 * scale;
+      const valueX = frameX + 174 * scale;
+      const valBoxW = frameX + frameW - valueX - padX;
 
-      const kwTitleY = frameY + 66 * scale;
-      doc.setFontSize(12 * scale);
+      // Title: KWITANSI (centered bold uppercase, no underline)
+      const kwTitleY = frameY + 34 * scale;
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(14 * scale);
       doc.setFont("helvetica", "bold");
-      doc.text("KWITANSI / BUKTI PEMBAYARAN", kwitansiPageWidth / 2, kwTitleY, { align: "center" });
-      const kwTitleW = doc.getTextWidth("KWITANSI / BUKTI PEMBAYARAN");
-      doc.setLineWidth(1);
-      doc.line(kwitansiPageWidth / 2 - kwTitleW / 2, kwTitleY + 2.5 * scale, kwitansiPageWidth / 2 + kwTitleW / 2, kwTitleY + 2.5 * scale);
+      doc.text("KWITANSI", kwitansiPageWidth / 2, kwTitleY, { align: "center" });
 
-      const labelX = frameX + 18 * scale;
-      const colonX = frameX + 112 * scale;
-      const valueX = frameX + 122 * scale;
-      const valBoxW = frameX + frameW - valueX - (18 * scale);
       let curY = kwTitleY + 28 * scale;
 
-      // Row 1: Telah terima dari
-      doc.setFontSize(9 * scale);
+      // Row 1: Sudah Terima Dari
+      doc.setFontSize(9.5 * scale);
       doc.setFont("helvetica", "normal");
-      doc.text("Telah terima dari", labelX, curY);
+      doc.text("Sudah Terima Dari", labelX, curY);
       doc.text(":", colonX, curY);
       doc.text("Pengguna Anggaran Dinas Komunikasi dan Informatika", valueX, curY);
 
-      // Row 2: Uang sebanyak.
-      curY += 24 * scale;
-      const terbilangText = `${terbilang(empTotal)} Rupiah`;
-      doc.setFont("helvetica", "bolditalic");
-      const terbilangLines = doc.splitTextToSize(terbilangText, valBoxW - 20);
-      const boxHeight = Math.max(30 * scale, 14 * scale + (terbilangLines.length * 13 * scale));
-
+      // Row 2: Jumlah Uang (rounded soft sage-green box)
+      curY += 16 * scale;
+      const rpBoxH = 26 * scale;
       doc.setFont("helvetica", "normal");
-      doc.text("Uang sebanyak.", labelX, curY + (boxHeight / 2) + 3 * scale);
-      doc.text(":", colonX, curY + (boxHeight / 2) + 3 * scale);
-
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(1.1);
-      doc.rect(valueX, curY, valBoxW, boxHeight);
-      doc.setFont("helvetica", "bolditalic");
-      const textBaseY = curY + (boxHeight / 2) - ((terbilangLines.length - 1) * 6.5 * scale);
-      for (let t = 0; t < terbilangLines.length; t++) {
-        doc.text(terbilangLines[t], valueX + valBoxW / 2, textBaseY + 3.5 * scale + (t * 13 * scale), { align: "center" });
-      }
-
-      curY += boxHeight + 14 * scale;
-
-      // Row 3: Terbilang (Nominal Rp)
-      doc.setFont("helvetica", "italic");
-      doc.setFontSize(9 * scale);
-      doc.text("Terbilang", labelX, curY + 13 * scale);
-      doc.text(":", colonX, curY + 13 * scale);
-
-      const rpBoxWidth = Math.min(240 * scale, valBoxW);
-      doc.setFillColor(225, 225, 225);
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.8);
-      doc.rect(valueX, curY, rpBoxWidth, 22 * scale, "FD");
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(9.5 * scale);
-      doc.text(`Rp. ${formatRp(empTotal)},-`, valueX + 10 * scale, curY + 14.5 * scale);
+      doc.text("Jumlah Uang", labelX, curY + rpBoxH / 2 + 3 * scale);
+      doc.text(":", colonX, curY + rpBoxH / 2 + 3 * scale);
 
-      curY += 22 * scale + 18 * scale;
+      doc.setFillColor(235, 243, 232);
+      doc.setDrawColor(91, 101, 112);
+      doc.setLineWidth(0.9);
+      doc.roundedRect(valueX, curY, valBoxW, rpBoxH, 5 * scale, 5 * scale, "FD");
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12 * scale);
+      doc.text(`Rp. ${formatRp(empTotal)}`, valueX + 10 * scale, curY + rpBoxH / 2 + 4 * scale);
 
-      // Row 4: Guna membayar
+      curY += rpBoxH + 18 * scale;
+
+      // Row 3: Untuk Pembayaran
+      const { mainLine, subLine } = formatUntukPembayaranKwitansi(surat, biayaList);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(9 * scale);
-      doc.text("Guna membayar", labelX, curY);
+      doc.setFontSize(9.2 * scale);
+      doc.text("Untuk Pembayaran", labelX, curY);
       doc.text(":", colonX, curY);
 
-      const gunaMembayarContent = formatGunaMembayar(surat.maksudPerjalanan);
-      const maksudLines = doc.splitTextToSize(gunaMembayarContent, valBoxW);
-      doc.text(maksudLines, valueX, curY);
+      const mainLines = doc.splitTextToSize(mainLine, valBoxW);
+      doc.text(mainLines, valueX, curY);
+      const subY = curY + mainLines.length * 13 * scale + 1 * scale;
+      doc.text(subLine, valueX, subY);
 
-      curY += Math.max(maksudLines.length * 14 * scale, 18 * scale) + 42 * scale;
+      curY = subY + 20 * scale;
 
-      // Signatures - 4 Penandatangan: PA, PPTK, Bendahara, Penerima
-      const sigY = curY;
-      
-      // Distribusikan 4 kolom penandatangan secara proporsional.
-      // Berikan ruang ekstra untuk Kolom 2 (PPTK) dan Kolom 4 (Penerima)
-      // agar nama panjang memiliki ruang leluasa di samping dan tidak pernah menabrak border.
-      const x1 = frameX + (frameW * 0.138);
-      const x2 = frameX + (frameW * 0.380);
-      const x3 = frameX + (frameW * 0.622);
-      const x4 = frameX + (frameW * 0.854);
-
-      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
-      const pptkName = surat.pptk?.nama || defaultPPTK.nama;
-      const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
-      const pptkPangkat = surat.pptk?.pangkat || defaultPPTK.pangkat || "Pembina";
-      const bendaharaName = surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
-      const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
+      // Row 4: Terbilang (rounded soft sage-green box)
+      const terbilangText = `${terbilang(empTotal)} Rupiah,-`;
+      doc.setFont("helvetica", "bolditalic");
+      doc.setFontSize(9.5 * scale);
+      const terbilangLines = doc.splitTextToSize(terbilangText, valBoxW - 20 * scale);
+      const terbilangBoxH = Math.max(40 * scale, 18 * scale + terbilangLines.length * 13 * scale);
 
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.2 * scale);
+      doc.setFontSize(9.5 * scale);
+      doc.text("Terbilang", labelX, curY + 15 * scale);
+      doc.text(":", colonX, curY + 15 * scale);
 
-      // Kolom 1: Pengguna Anggaran
-      doc.text("Mengetahui / Menyetujui :", x1, sigY, { align: "center" });
-      doc.text("Pengguna Anggaran,", x1, sigY + 10 * scale, { align: "center" });
+      doc.setFillColor(235, 243, 232);
+      doc.setDrawColor(91, 101, 112);
+      doc.setLineWidth(0.9);
+      doc.roundedRect(valueX, curY, valBoxW, terbilangBoxH, 5 * scale, 5 * scale, "FD");
 
-      // Kolom 2: PPTK
-      doc.text("Setuju dibayar,", x2, sigY, { align: "center" });
-      doc.text("Pejabat Pelaksana Teknis Kegiatan,", x2, sigY + 10 * scale, { align: "center" });
+      doc.setTextColor(0, 0, 0);
+      doc.setFont("helvetica", "bolditalic");
+      doc.setFontSize(9.8 * scale);
+      const tBaseY = curY + terbilangBoxH / 2 - ((terbilangLines.length - 1) * 6.5 * scale) + 3.5 * scale;
+      for (let t = 0; t < terbilangLines.length; t++) {
+        doc.text(terbilangLines[t], valueX + 10 * scale, tBaseY + t * 13 * scale);
+      }
 
-      // Kolom 3: Bendahara Pengeluaran
-      const tglKwitansi = surat.tglKembali ? formatTanggal(surat.tglKembali) : "........................";
-      doc.text("Lunas dibayar,", x3, sigY - 1 * scale, { align: "center" });
-      doc.text(`Tanggal : ${tglKwitansi}`, x3, sigY + 6 * scale, { align: "center" });
-      doc.text("Bendahara Pengeluaran,", x3, sigY + 14 * scale, { align: "center" });
+      curY += terbilangBoxH + 34 * scale;
 
-      // Kolom 4: Yang Menerima
-      doc.text(`Jember, ${tglKwitansi}`, x4, sigY, { align: "center" });
-      doc.text("Yang Menerima,", x4, sigY + 10 * scale, { align: "center" });
+      // 3-Column Signatures (Bendahara, PPTK, Penerima)
+      const x1 = frameX + frameW * 0.17;
+      const x2 = frameX + frameW * 0.50;
+      const x3 = frameX + frameW * 0.83;
 
-      const nameY = sigY + (54 * scale);
+      const defaultPPTK = getPPTK(surat.tglKembali || surat.tglBerangkat || surat.tglSurat);
+      const pptkName = (surat.pptk?.nama || defaultPPTK.nama).toUpperCase();
+      const pptkNip = surat.pptk?.nip ? formatNIP(surat.pptk.nip) : formatNIP(defaultPPTK.nip);
+      const bendaharaName = (surat.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.").toUpperCase();
+      const bendaharaNip = surat.bendahara?.nip ? formatNIP(surat.bendahara.nip) : "19840421 201903 1 005";
+      const empNameUpper = (emp.nama || "").toUpperCase();
+      const empNipFormatted = isValidNip(emp.nip) ? formatNIP(emp.nip) : "";
 
-      // Helper untuk menggambar nama dalam 1 baris tanpa wrap text dan berjarak aman dari border
+      const tglPembayaranRef = surat.tglKembali || surat.tglBerangkat || surat.tglSurat;
+      const bulanTahunKw = formatBulanTahunKwitansi(tglPembayaranRef);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.8 * scale);
+      doc.setTextColor(0, 0, 0);
+
+      // Date line aligned over Penerima column
+      doc.text(`Jember,    ${bulanTahunKw}`, x3, curY, { align: "center" });
+
+      const sigHeaderY = curY + 18 * scale;
+      doc.text("Bendahara Pengeluaran", x1, sigHeaderY, { align: "center" });
+      doc.text("Pejabat Pelaksana Teknis Kegiatan", x2, sigHeaderY, { align: "center" });
+      doc.text("Penerima", x3, sigHeaderY, { align: "center" });
+
+      const nameY = sigHeaderY + 86 * scale;
+
       const drawSingleLineName = (name: string, centerX: number, y: number, maxHalfW: number) => {
-        let fSize = 7.2 * scale;
+        let fSize = 8.4 * scale;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(fSize);
         let w = doc.getTextWidth(name);
-
-        // Jika nama panjang, perkecil font secara bertahap agar tetap 1 baris tanpa wrap & tidak nabrak border
-        while (w / 2 > maxHalfW && fSize > 5.2 * scale) {
-          fSize -= 0.15;
+        while (w / 2 > maxHalfW && fSize > 6.2 * scale) {
+          fSize -= 0.2;
           doc.setFontSize(fSize);
           w = doc.getTextWidth(name);
         }
-
         doc.text(name, centerX, y, { align: "center" });
+        doc.setLineWidth(0.75);
+        doc.setDrawColor(0, 0, 0);
         doc.line(centerX - w / 2, y + 2, centerX + w / 2, y + 2);
       };
 
-      const maxHalfW1 = x1 - (frameX + 8 * scale);
-      const maxHalfW2 = ((x3 - x1) / 2) - 6 * scale;
-      const maxHalfW3 = ((x4 - x2) / 2) - 6 * scale;
-      const maxHalfW4 = (frameX + frameW - 8 * scale) - x4;
+      const maxHalfColW = frameW * 0.145;
+      drawSingleLineName(bendaharaName, x1, nameY, maxHalfColW);
+      drawSingleLineName(pptkName, x2, nameY, maxHalfColW);
+      drawSingleLineName(empNameUpper, x3, nameY, maxHalfColW);
 
-      drawSingleLineName(paName, x1, nameY, maxHalfW1);
-      drawSingleLineName(pptkName, x2, nameY, maxHalfW2);
-      drawSingleLineName(bendaharaName, x3, nameY, maxHalfW3);
-      drawSingleLineName(emp.nama, x4, nameY, maxHalfW4);
-
-      // Pangkat
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7 * scale);
-      const bendaharaPangkat = surat.bendahara?.pangkat || "Penata Muda Tk. I";
-      doc.text(paPangkat, x1, nameY + 10 * scale, { align: "center" });
-      doc.text(pptkPangkat, x2, nameY + 10 * scale, { align: "center" });
-      doc.text(bendaharaPangkat, x3, nameY + 10 * scale, { align: "center" });
-      const empPangkatClean = (emp.pangkat || "").trim();
-      if (empPangkatClean && empPangkatClean !== "-") {
-        doc.text(empPangkatClean, x4, nameY + 10 * scale, { align: "center" });
-      }
+      doc.setFontSize(8.4 * scale);
+      doc.text(`NIP. ${bendaharaNip}`, x1, nameY + 12 * scale, { align: "center" });
+      doc.text(`NIP. ${pptkNip}`, x2, nameY + 12 * scale, { align: "center" });
+      doc.text(empNipFormatted ? `NIP. ${empNipFormatted}` : "NIP.", x3, nameY + 12 * scale, { align: "center" });
 
-      // NIP
-      doc.text(`NIP. ${paNip}`, x1, nameY + 20 * scale, { align: "center" });
-      doc.text(`NIP. ${pptkNip}`, x2, nameY + 20 * scale, { align: "center" });
-      doc.text(`NIP. ${bendaharaNip}`, x3, nameY + 20 * scale, { align: "center" });
-      if (isValidNip(emp.nip)) {
-        doc.text(`NIP. ${formatNIP(emp.nip)}`, x4, nameY + 20 * scale, { align: "center" });
-      }
+      // Bottom Centered Pengguna Anggaran Signature
+      const paCenterX = kwitansiPageWidth / 2;
+      const paBlockY = nameY + 48 * scale;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.8 * scale);
+      doc.text("Mengetahui dan menyetujui", paCenterX, paBlockY, { align: "center" });
+      doc.text("PENGGUNA ANGGARAN", paCenterX, paBlockY + 12 * scale, { align: "center" });
 
-      // BINGKAI LUAR KWITANSI SESUAI CONTOH RESMI (Dilebarkan & Nyaman)
-      const frameBottom = nameY + 34 * scale;
+      doc.setFont("helvetica", "normal");
+      doc.text("Dinas Komunikasi dan Informatika", paCenterX, paBlockY + 24 * scale, { align: "center" });
+      doc.text("Kabupaten Jember", paCenterX, paBlockY + 36 * scale, { align: "center" });
+
+      const paNameY = paBlockY + 104 * scale;
+      drawSingleLineName(paName.toUpperCase(), paCenterX, paNameY, frameW * 0.35);
+
+      const paPangkatClean = formatPangkatTanpaGolongan(paPangkat) || "Pembina Utama Muda";
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.6 * scale);
+      doc.text(paPangkatClean, paCenterX, paNameY + 12 * scale, { align: "center" });
+      doc.text(`NIP. ${paNip}`, paCenterX, paNameY + 24 * scale, { align: "center" });
+
+      // Thick outer frame + thin inner border matching KWITANSI_e2d5b68f.pdf
+      const frameBottom = paNameY + 36 * scale;
       const frameH = frameBottom - frameY;
       doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(1.4);
+      doc.setLineWidth(2.4);
       doc.rect(frameX, frameY, frameW, frameH);
       doc.setLineWidth(0.5);
-      doc.rect(frameX + 2.5, frameY + 2.5, frameW - 5, frameH - 5);
+      doc.rect(frameX + 2.4, frameY + 2.4, frameW - 4.8, frameH - 4.8);
     }
   }
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Employee, SuratData, BiayaPegawaiMap, BiayaItem, HistoryItem } from "@/types";
 import { generateExcel } from "@/lib/excel-generator";
 import { generateBiayaPDF } from "@/lib/pdf-generator";
-import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatGunaMembayar, getBulanString, formatDateRange, parseLocalDate } from "@/lib/utils";
+import { generateId, calculateDuration, formatTanggal, formatNIP, isValidNip, getPenggunaAnggaran, getPPTK, formatRincianBiayaItem, formatBulanTahunKwitansi, formatPangkatTanpaGolongan, formatUntukPembayaranKwitansi, getBulanString, formatDateRange, parseLocalDate } from "@/lib/utils";
 import { terbilang } from "@/lib/terbilang";
 import { Card, CardHeader, CardTitle, CardContent, Input, Label, Button, Tooltip, ConfirmDialog } from "./ui";
 import { Download, Plus, Trash2, Calculator, FileText, Save, Loader2, CheckCircle2, AlertCircle, Eye, X, ArrowLeft, Printer } from "lucide-react";
@@ -1458,96 +1458,127 @@ export function TabRincianBiaya({ suratData, setSuratData, selectedEmployees, bi
               </div>
 
               {/* PAGE 2: KUITANSI TANDA PEMBAYARAN */}
-              <div className="p-1 sm:p-3 page-break-before">
-                <div className="border-4 border-double border-black p-4 sm:p-6 md:p-7 bg-white shadow-xs">
-                  <div className="flex justify-between items-start mb-6 text-xs">
-                    <div></div>
-                    <div className="text-right space-y-1">
-                      <div>No. Rekening : <span className="font-mono font-medium">{isJemberDestination(suratData.tempatTujuan, suratData.tempat) ? "5.1.02.04.01.0003" : "5.1.02.04.01.0001"}</span></div>
-                      <div>Tahun Anggaran : <span className="font-mono font-medium">{suratData.tglBerangkat ? parseLocalDate(suratData.tglBerangkat).getFullYear() : (suratData.tglSurat ? parseLocalDate(suratData.tglSurat).getFullYear() : 2026)}</span></div>
-                      <div>Nomor Bukti : <span className="font-mono font-medium">-</span></div>
-                    </div>
-                  </div>
+              {(() => {
+                const { mainLine, subLine } = formatUntukPembayaranKwitansi(suratData, items);
+                const tglPembayaranRef = suratData.tglKembali || suratData.tglBerangkat || suratData.tglSurat;
+                const bulanTahunKwitansi = formatBulanTahunKwitansi(tglPembayaranRef);
+                const bendaharaNamaKw = suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom.";
+                const bendaharaNipKw = suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005";
+                const paPangkatClean = formatPangkatTanpaGolongan(defaultPA.pangkat) || "Pembina Utama Muda";
+                const empNipFormatted = isValidNip(emp.nip) ? formatNIP(emp.nip) : "";
 
-                  <div className="text-center mb-8">
-                    <div className="text-base font-bold underline uppercase tracking-wider">KWITANSI / BUKTI PEMBAYARAN</div>
-                  </div>
+                return (
+                  <div className="p-1 sm:p-3 page-break-before">
+                    <div className="border-[3.5px] border-black p-[2px] bg-white shadow-xs">
+                      <div className="border border-black px-5 sm:px-7 py-6 sm:py-7 text-black font-sans">
+                        {/* Title */}
+                        <div className="text-center mb-6">
+                          <div className="text-lg sm:text-xl font-extrabold uppercase tracking-wide">KWITANSI</div>
+                        </div>
 
-                  <div className="space-y-5 text-xs mb-10">
-                    <div className="flex items-start">
-                      <div className="w-40 font-normal">Telah terima dari</div>
-                      <div className="w-4 text-center">:</div>
-                      <div className="flex-1 font-normal">Pengguna Anggaran Dinas Komunikasi dan Informatika</div>
-                    </div>
+                        {/* Form Details */}
+                        <div className="space-y-4 text-xs sm:text-[13px] mb-10">
+                          {/* Row 1: Sudah Terima Dari */}
+                          <div className="flex items-start">
+                            <div className="w-40 sm:w-48 shrink-0 font-normal">Sudah Terima Dari</div>
+                            <div className="w-5 text-center shrink-0">:</div>
+                            <div className="flex-1 font-normal">Pengguna Anggaran Dinas Komunikasi dan Informatika</div>
+                          </div>
 
-                    <div className="flex items-center">
-                      <div className="w-40 font-normal">Uang sebanyak.</div>
-                      <div className="w-4 text-center">:</div>
-                      <div className="flex-1 border-2 border-black p-3.5 font-bold italic text-center bg-white shadow-2xs">
-                        {terbilang(totalEmpBiaya)} Rupiah
+                          {/* Row 2: Jumlah Uang */}
+                          <div className="flex items-center">
+                            <div className="w-40 sm:w-48 shrink-0 font-normal">Jumlah Uang</div>
+                            <div className="w-5 text-center shrink-0">:</div>
+                            <div
+                              className="flex-1 border border-[#5b6570] rounded-lg px-4 py-2.5 font-extrabold text-sm sm:text-base tracking-tight"
+                              style={{ backgroundColor: "#ebf3e8" }}
+                            >
+                              Rp. {totalEmpBiaya.toLocaleString("id-ID")}
+                            </div>
+                          </div>
+
+                          {/* Row 3: Untuk Pembayaran */}
+                          <div className="flex items-start pt-1">
+                            <div className="w-40 sm:w-48 shrink-0 font-normal">Untuk Pembayaran</div>
+                            <div className="w-5 text-center shrink-0">:</div>
+                            <div className="flex-1 leading-relaxed text-justify sm:text-left">
+                              <div>{mainLine}</div>
+                              <div className="mt-0.5">{subLine}</div>
+                            </div>
+                          </div>
+
+                          {/* Row 4: Terbilang */}
+                          <div className="flex items-start pt-1">
+                            <div className="w-40 sm:w-48 shrink-0 font-normal pt-2.5">Terbilang</div>
+                            <div className="w-5 text-center shrink-0 pt-2.5">:</div>
+                            <div
+                              className="flex-1 border border-[#5b6570] rounded-lg px-4 py-3 min-h-[54px] font-bold italic text-xs sm:text-[13px] flex items-center"
+                              style={{ backgroundColor: "#ebf3e8" }}
+                            >
+                              {terbilang(totalEmpBiaya)} Rupiah,-
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Date Line aligned over Penerima column */}
+                        <div className="grid grid-cols-3 gap-3 text-xs text-center mb-1.5 mt-8">
+                          <div />
+                          <div />
+                          <div className="whitespace-nowrap">
+                            Jember,&nbsp;&nbsp;&nbsp;&nbsp;{bulanTahunKwitansi}
+                          </div>
+                        </div>
+
+                        {/* 3-Column Signature Row */}
+                        <div className="grid grid-cols-3 gap-2 sm:gap-4 text-xs text-center avoid-page-break">
+                          <div className="flex flex-col items-center">
+                            <div className="font-normal">Bendahara Pengeluaran</div>
+                            <div className="h-24" />
+                            <div className="font-bold underline uppercase text-[10.5px] sm:text-[11px] leading-tight">
+                              {bendaharaNamaKw}
+                            </div>
+                            <div className="text-[10.5px] sm:text-[11px] mt-0.5">NIP. {bendaharaNipKw}</div>
+                          </div>
+
+                          <div className="flex flex-col items-center">
+                            <div className="font-normal">Pejabat Pelaksana Teknis Kegiatan</div>
+                            <div className="h-24" />
+                            <div className="font-bold underline uppercase text-[10.5px] sm:text-[11px] leading-tight">
+                              {currentPPTK.nama}
+                            </div>
+                            <div className="text-[10.5px] sm:text-[11px] mt-0.5">NIP. {formatNIP(currentPPTK.nip)}</div>
+                          </div>
+
+                          <div className="flex flex-col items-center">
+                            <div className="font-normal">Penerima</div>
+                            <div className="h-24" />
+                            <div className="font-bold underline uppercase text-[10.5px] sm:text-[11px] leading-tight">
+                              {emp.nama}
+                            </div>
+                            <div className="text-[10.5px] sm:text-[11px] mt-0.5">
+                              {empNipFormatted ? `NIP. ${empNipFormatted}` : "NIP."}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Bottom Centered Pengguna Anggaran Signature */}
+                        <div className="mt-10 text-xs text-center avoid-page-break flex flex-col items-center">
+                          <div className="font-bold leading-snug">Mengetahui dan menyetujui</div>
+                          <div className="font-bold uppercase leading-snug">PENGGUNA ANGGARAN</div>
+                          <div className="font-normal leading-snug">Dinas Komunikasi dan Informatika</div>
+                          <div className="font-normal leading-snug">Kabupaten Jember</div>
+                          <div className="h-20" />
+                          <div className="font-bold underline uppercase text-[11px] sm:text-xs leading-tight">
+                            {defaultPA.nama}
+                          </div>
+                          <div className="text-[11px] leading-snug mt-0.5">{paPangkatClean}</div>
+                          <div className="text-[11px] leading-snug">NIP. {defaultPA.nip}</div>
+                        </div>
                       </div>
                     </div>
-
-                    <div className="flex items-center">
-                      <div className="w-40 font-italic italic">Terbilang :</div>
-                      <div className="w-4 text-center"></div>
-                      <div className="w-72 border border-black bg-slate-200/80 p-2.5 font-bold font-mono text-sm">
-                        Rp. {totalEmpBiaya.toLocaleString("id-ID")},-
-                      </div>
-                    </div>
-
-                    <div className="flex items-start">
-                      <div className="w-40 font-normal">Guna membayar</div>
-                      <div className="w-4 text-center">:</div>
-                      <div className="flex-1 leading-relaxed">
-                        {formatGunaMembayar(suratData.maksudPerjalanan)}
-                      </div>
-                    </div>
                   </div>
-
-                  <div className="grid grid-cols-4 gap-2 sm:gap-3 text-xs text-center avoid-page-break mt-12 pt-6">
-                    <div>
-                      <div>Mengetahui / Menyetujui :</div>
-                      <div className="font-semibold">Pengguna Anggaran</div>
-                      <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{defaultPA.nama}</div>
-                      <div className="text-[10px] text-slate-600">{defaultPA.pangkat || "Pembina Utama Muda"}</div>
-                      <div className="text-[10px]">NIP. {defaultPA.nip}</div>
-                    </div>
-
-                    <div>
-                      <div>Setuju Dibayar,</div>
-                      <div className="font-semibold">Pejabat Pelaksana Teknis Kegiatan</div>
-                      <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{currentPPTK.nama}</div>
-                      <div className="text-[10px] text-slate-600">{currentPPTK.pangkat}</div>
-                      <div className="text-[10px]">NIP. {formatNIP(currentPPTK.nip)}</div>
-                    </div>
-
-                    <div>
-                      <div>Lunas Dibayar, Tanggal : {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : "........................"}</div>
-                      <div className="font-semibold">Bendahara Pengeluaran</div>
-                      <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{suratData.bendahara?.nama || "Prasetyo Aji Siswoyo, S.Kom."}</div>
-                      <div className="text-[10px] text-slate-600">{suratData.bendahara?.pangkat || "Penata Muda Tk. I"}</div>
-                      <div className="text-[10px]">NIP. {suratData.bendahara?.nip ? formatNIP(suratData.bendahara.nip) : "19840421 201903 1 005"}</div>
-                    </div>
-
-                    <div>
-                      <div>Jember, {suratData.tglKembali ? formatTanggal(suratData.tglKembali) : "........................"}</div>
-                      <div className="font-semibold">Yang Menerima</div>
-                      <div className="h-20"></div>
-                      <div className="font-bold underline text-[10px] sm:text-[11px] whitespace-nowrap">{emp.nama}</div>
-                      {emp.pangkat && emp.pangkat.trim() !== "-" && (
-                        <div className="text-[10px] text-slate-600">{emp.pangkat}</div>
-                      )}
-                      {isValidNip(emp.nip) && (
-                        <div className="text-[10px]">NIP. {formatNIP(emp.nip)}</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </React.Fragment>
           );
         })}
